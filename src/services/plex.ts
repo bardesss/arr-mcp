@@ -500,8 +500,7 @@ export class PlexAdapter
                     ...this.#commonPlayback(user, item),
                     kind: 'watched' as const,
                     ...(lastPlayed === undefined ? {} : { lastPlayed }),
-                    ...(releaseYear === undefined ? {} : { releaseYear }),
-                    ...(item.type === 'movie' || item.type === 'episode' ? { itemType: item.type } : {})
+                    ...(releaseYear === undefined ? {} : { releaseYear })
                 };
             });
     }

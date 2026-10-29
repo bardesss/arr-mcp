@@ -26,6 +26,13 @@ const record = (entry: PlaybackEntry, extra: Partial<PlayRecord> = {}): PlayReco
 });
 
 describe('PlayHistory', () => {
+    it('says where each play was stored, and leaves rows out of a read by that key', () => {
+        const store = PlayHistory.ephemeral();
+        const kept = store.record('jellyfin', user, [record(film('a', 'Alpha', '2026-01-01T00:00:00.000Z')), record(film('b', 'Beta'))]);
+        expect(kept.map(k => k.key)).toEqual(['a', 'b']);
+        expect(store.read('jellyfin', 'u1', { except: new Set(['a']) }).map(r => r.entry.itemId)).toEqual(['b']);
+    });
+
     it('keeps a play after the server stops returning it', () => {
         const store = PlayHistory.ephemeral();
         store.record('jellyfin', user, [record(film('a', 'Alpha', '2026-01-01T00:00:00.000Z'))]);
@@ -219,13 +226,22 @@ describe('PlayHistory across a deletion', () => {
         expect(keys(store)).toHaveLength(2);
     });
 
-    it('folds a deleted episode whose row lost its title on series, season and episode', () => {
+    it('folds a deleted episode whose row lost its title on series, season and episode, keeping the title it had', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+        const [kept] = store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), title: '' })]);
+        expect(kept?.key).toBe('7');
+        const rows = store.read('plex', 'u1');
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.entry).toMatchObject({ title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-02-01T00:00:00.000Z' });
+    });
+
+    it('folds the episode back into one row when it is added again under a new id', () => {
         const store = PlayHistory.ephemeral();
         store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
         store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), title: '' })]);
-        const rows = store.read('plex', 'u1');
-        expect(rows).toHaveLength(1);
-        expect(rows[0]?.entry).toMatchObject({ seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-02-01T00:00:00.000Z' });
+        store.record('plex', user, [record(episode('15', '2026-03-01T00:00:00.000Z'))]);
+        expect(keys(store)).toEqual(['15']);
     });
 
     it('folds a title row into a sighting with an item id and no title the same way', () => {
@@ -303,18 +319,9 @@ describe('playsFrom', () => {
         expect(play?.entry).not.toHaveProperty('releaseYear');
     });
 
-    it('calls a deleted row with no series, no release year and no film type unknown, not a film', () => {
+    it('calls a deleted row with no series and no release year unknown, not a film', () => {
         const [play] = playsFrom('plex', user, [film('', 'Pilot')], []);
         expect(play?.kind).toBe('unknown');
-        const [typed] = playsFrom('plex', user, [{ ...film('', 'Pilot'), itemType: 'episode' }], []);
-        expect(typed?.kind).toBe('unknown');
-    });
-
-    it("calls such a row a film when Plex's history says it was one, and keeps the type out of the stored row", () => {
-        const [play] = playsFrom('plex', user, [{ ...film('', 'Gone'), itemType: 'movie' }], []);
-        expect(play?.kind).toBe('movie');
-        expect(play?.year).toBeUndefined();
-        expect(play?.entry).not.toHaveProperty('itemType');
     });
 
     it("prefers the library's year over the history row's", () => {

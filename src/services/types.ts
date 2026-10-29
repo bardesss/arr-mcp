@@ -1262,13 +1262,6 @@ export type PlaybackEntry = {
      * to match the film on. `get_playback` never returns it.
      */
     releaseYear?: number;
-    /**
-     * What a history row says its item was, for the play-history store only:
-     * Plex keeps it on a row whose item is deleted, where a film with no year
-     * would otherwise be stored as `unknown`. Only Plex's history sets it.
-     * `get_playback` never returns it.
-     */
-    itemType?: 'movie' | 'episode';
 };
 
 /** `failed`: Seerr could not hand the approved request to Radarr or Sonarr. `completed`: it was fulfilled. */

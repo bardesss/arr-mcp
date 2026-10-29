@@ -478,24 +478,6 @@ describe('PlexAdapter', () => {
             expect(episodeRow?.releaseYear).toBeUndefined();
         });
 
-        it("passes on the type a deleted item's history row keeps, which is all that says a film with no year was a film", async () => {
-            const history = {
-                MediaContainer: {
-                    Metadata: [
-                        { type: 'movie', title: 'Gone Film', librarySectionID: 1, accountID: 1 },
-                        { type: 'episode', grandparentTitle: 'A Show', parentIndex: 1, index: 2, librarySectionID: 2, accountID: 1 },
-                        { title: 'No Type', accountID: 1 }
-                    ]
-                }
-            };
-            const { adapter } = plex({ '/status/sessions/history/all': history });
-            const [filmRow, episodeRow, untyped] = await adapter.getWatchHistory({ id: '1', name: 'Bartus' });
-            expect(filmRow).toMatchObject({ itemId: '', itemType: 'movie' });
-            expect(filmRow?.releaseYear).toBeUndefined();
-            expect(episodeRow).toMatchObject({ itemId: '', itemType: 'episode', title: '', season: 1, episode: 2 });
-            expect(untyped).not.toHaveProperty('itemType');
-        });
-
         it('reads past the bounded scan when asked for the full history', async () => {
             const pages = 30;
             const fetchImpl = (async (input: string | URL | Request) => {

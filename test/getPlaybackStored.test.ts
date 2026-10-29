@@ -36,10 +36,9 @@ describe('get_playback history with a play store', () => {
         expect(result.total).toBe(3);
     });
 
-    it('keeps the store-only releaseYear and itemType out of the answer, even at full detail', async () => {
-        const result = await history(serverReturning([play('', 'Gone', '2026-01-01T00:00:00.000Z', { releaseYear: 2021, itemType: 'movie' })]));
+    it('keeps the store-only releaseYear out of the answer, even at full detail', async () => {
+        const result = await history(serverReturning([play('', 'Gone', '2026-01-01T00:00:00.000Z', { releaseYear: 2021 })]));
         expect(result.items[0]).not.toHaveProperty('releaseYear');
-        expect(result.items[0]).not.toHaveProperty('itemType');
     });
 
     it("returns the server's row, not the stored one, when both have the item", async () => {
@@ -72,6 +71,8 @@ describe('get_playback history with a play store', () => {
         const result = await history(serverReturning([episode('', '', '2026-02-01T00:00:00.000Z')]), plays);
         expect(result.items).toHaveLength(1);
         expect(result.total).toBe(1);
+        // The title the server no longer has is the one the store kept.
+        expect(result.items[0]).toMatchObject({ itemId: '', title: 'Pilot', lastPlayed: '2026-02-01T00:00:00.000Z' });
     });
 
     it('returns what the server said when the store fails', async () => {
