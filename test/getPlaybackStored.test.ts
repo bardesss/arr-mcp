@@ -36,9 +36,10 @@ describe('get_playback history with a play store', () => {
         expect(result.total).toBe(3);
     });
 
-    it('keeps the store-only releaseYear out of the answer, even at full detail', async () => {
-        const result = await history(serverReturning([play('', 'Gone', '2026-01-01T00:00:00.000Z', { releaseYear: 2021 })]));
+    it('keeps the store-only releaseYear and itemType out of the answer, even at full detail', async () => {
+        const result = await history(serverReturning([play('', 'Gone', '2026-01-01T00:00:00.000Z', { releaseYear: 2021, itemType: 'movie' })]));
         expect(result.items[0]).not.toHaveProperty('releaseYear');
+        expect(result.items[0]).not.toHaveProperty('itemType');
     });
 
     it("returns the server's row, not the stored one, when both have the item", async () => {
@@ -62,6 +63,15 @@ describe('get_playback history with a play store', () => {
         await history(serverReturning([deleted]), plays);
         const result = await history(serverReturning([deleted]), plays);
         expect(result.items).toHaveLength(1);
+    });
+
+    it('returns one row for a deleted episode whose history row lost its title, not the stored one beside it', async () => {
+        const plays = PlayHistory.ephemeral();
+        const episode = (itemId: string, title: string, lastPlayed: string) => play(itemId, title, lastPlayed, { seriesTitle: 'A Show', season: 1, episode: 1 });
+        plays.record('jellyfin', user, [{ entry: episode('7', 'Pilot', '2026-01-01T00:00:00.000Z'), kind: 'episode' }]);
+        const result = await history(serverReturning([episode('', '', '2026-02-01T00:00:00.000Z')]), plays);
+        expect(result.items).toHaveLength(1);
+        expect(result.total).toBe(1);
     });
 
     it('returns what the server said when the store fails', async () => {

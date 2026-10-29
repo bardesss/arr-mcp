@@ -102,9 +102,16 @@ export const playKey = (e: PlaybackEntry): string =>
  * matches on title and a year either side, so a remake with the same title
  * stays apart; with no year it does not match at all. An episode matches on
  * series title, title, season and episode.
+ *
+ * A Plex history row for a deleted episode can lose its title and keep its
+ * numbering, so a sighting with no title matches on series title, season and
+ * episode alone, and only with both numbers: without them it could be any
+ * episode of the series. That case is a SELECT of its own, so the usual lookup
+ * keeps its seek on `plays_title`.
  */
 const TWIN_SQL = `
-SELECT item_key, record FROM plays
+SELECT item_key, record FROM (
+SELECT item_key, record, last_played FROM plays
 WHERE server = @server AND user_id = @user AND item_key <> @key
   AND CASE WHEN @wantTitleKey = 1
         -- A row folded from a deletion keeps its old item id as key, but its
@@ -119,6 +126,18 @@ WHERE server = @server AND user_id = @user AND item_key <> @key
          AND json_extract(record, '$.entry.season') IS @season
          AND json_extract(record, '$.entry.episode') IS @episode)
   )
+UNION ALL
+SELECT item_key, record, last_played FROM plays
+WHERE @kind = 'episode' AND @title = '' AND @season IS NOT NULL AND @episode IS NOT NULL
+  AND server = @server AND user_id = @user AND item_key <> @key
+  AND CASE WHEN @wantTitleKey = 1
+        THEN item_key LIKE 'title:%' OR json_extract(record, '$.entry.itemId') = ''
+        ELSE item_key NOT LIKE 'title:%'
+      END
+  AND kind = 'episode' AND series_title = @seriesTitle
+  AND json_extract(record, '$.entry.season') IS @season
+  AND json_extract(record, '$.entry.episode') IS @episode
+)
 ORDER BY last_played IS NULL, last_played DESC
 LIMIT 1`;
 
@@ -342,18 +361,19 @@ export function playsFrom(
         };
     };
 
-    const fromHistory = history.map(({ releaseYear, ...entry }): PlayRecord => {
+    const fromHistory = history.map(({ releaseYear, itemType, ...entry }): PlayRecord => {
         // Removed before it was ever stored: the log's sentence is all there
         // is, and it does not say film or episode.
         if (entry.removedFromLibrary === true) return { entry, kind: 'unknown' };
         if (entry.seriesTitle !== undefined) return { entry, kind: 'episode', ...matchOf(series.get(titleKey(entry.seriesTitle))) };
         // A deleted film has no library row; the history row's own release
         // year is then all it can be matched on. A deleted row with neither a
-        // series nor a release year does not say it was a film: Plex sets the
-        // year on films only, so this is likely an episode that lost its series.
+        // series nor a release year is a film when the history says so: on a
+        // Plex 1.43.5 server every such row was a film that kept only its title
+        // and type. Without that, nothing says which it was.
         const match = matchOf(films.get(entry.itemId));
         const year = match.year ?? releaseYear;
-        if (entry.itemId === '' && year === undefined) return { entry, kind: 'unknown' };
+        if (entry.itemId === '' && year === undefined && itemType !== 'movie') return { entry, kind: 'unknown' };
         return { entry, kind: 'movie', ...match, ...(year === undefined ? {} : { year }) };
     });
 

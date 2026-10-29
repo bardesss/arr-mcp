@@ -40,8 +40,8 @@ const ScopeSchema = z
             'also plays its activity log holds that never got marked played, such as an offline client syncing back.'
     );
 
-const project = ({ releaseYear: _store, ...e }: PlaybackEntry, detail: DetailLevel): PlaybackEntry => {
-    // `releaseYear` is for the play store's matching, not an answer field.
+const project = ({ releaseYear: _year, itemType: _type, ...e }: PlaybackEntry, detail: DetailLevel): PlaybackEntry => {
+    // `releaseYear` and `itemType` are for the play store's matching, not answer fields.
     if (detail === 'full') return e;
     if (detail === 'minimal') {
         return { service: e.service, kind: e.kind, itemId: e.itemId, title: e.title, user: e.user };

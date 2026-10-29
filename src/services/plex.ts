@@ -50,7 +50,7 @@ export type RawPlexItem = {
     parentIndex?: number;
     index?: number;
     year?: number;
-    /** `YYYY-MM-DD`. A history row for a deleted film keeps this and not `year`. */
+    /** `YYYY-MM-DD`. A history row for a deleted film can keep this and not `year`, or neither. */
     originallyAvailableAt?: string;
     summary?: string;
     duration?: number;
@@ -500,7 +500,8 @@ export class PlexAdapter
                     ...this.#commonPlayback(user, item),
                     kind: 'watched' as const,
                     ...(lastPlayed === undefined ? {} : { lastPlayed }),
-                    ...(releaseYear === undefined ? {} : { releaseYear })
+                    ...(releaseYear === undefined ? {} : { releaseYear }),
+                    ...(item.type === 'movie' || item.type === 'episode' ? { itemType: item.type } : {})
                 };
             });
     }

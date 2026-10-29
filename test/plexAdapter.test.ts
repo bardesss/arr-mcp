@@ -460,8 +460,9 @@ describe('PlexAdapter', () => {
         });
 
         it('keeps a deleted film its release year, which its history row still carries', async () => {
-            // A deleted item's history row has no ratingKey, guid or year,
-            // only title, type and originallyAvailableAt (seen on a live server).
+            // A deleted item's history row has no ratingKey, guid or year. A
+            // film's can keep its title, type and originallyAvailableAt, an
+            // episode's its series and numbering too (seen on a live server).
             const history = {
                 MediaContainer: {
                     Metadata: [
@@ -475,6 +476,24 @@ describe('PlexAdapter', () => {
             expect(filmRow).toMatchObject({ itemId: '', releaseYear: 2021 });
             // An episode's date is its air date, not the series' year.
             expect(episodeRow?.releaseYear).toBeUndefined();
+        });
+
+        it("passes on the type a deleted item's history row keeps, which is all that says a film with no year was a film", async () => {
+            const history = {
+                MediaContainer: {
+                    Metadata: [
+                        { type: 'movie', title: 'Gone Film', librarySectionID: 1, accountID: 1 },
+                        { type: 'episode', grandparentTitle: 'A Show', parentIndex: 1, index: 2, librarySectionID: 2, accountID: 1 },
+                        { title: 'No Type', accountID: 1 }
+                    ]
+                }
+            };
+            const { adapter } = plex({ '/status/sessions/history/all': history });
+            const [filmRow, episodeRow, untyped] = await adapter.getWatchHistory({ id: '1', name: 'Bartus' });
+            expect(filmRow).toMatchObject({ itemId: '', itemType: 'movie' });
+            expect(filmRow?.releaseYear).toBeUndefined();
+            expect(episodeRow).toMatchObject({ itemId: '', itemType: 'episode', title: '', season: 1, episode: 2 });
+            expect(untyped).not.toHaveProperty('itemType');
         });
 
         it('reads past the bounded scan when asked for the full history', async () => {
