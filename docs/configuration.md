@@ -31,12 +31,13 @@ services:
     password: "…"
 ```
 
-All twenty-one service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
+All twenty-three service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
 `prowlarr`, `bazarr`, `jellyfin`, `emby`, `seerr`, `sabnzbd`, `nzbget`,
 `transmission`, `qbittorrent`, `deluge`, `plex`, `profilarr`, `cleanuparr`,
-`reclaimerr`, `dispatcharr`, `shelfmark`, `grimmory`. Configure only what you
-run. Running more than one torrent client at once is supported; their queues
-merge, each item labelled with the client it came from.
+`reclaimerr`, `maintainerr`, `dispatcharr`, `shelfmark`, `grimmory`,
+`suggestarr`. Configure only what you run. Running more than one torrent
+client at once is supported; their queues merge, each item labelled with the
+client it came from.
 
 A misspelled key, an unknown service, or an `api_key` on a torrent client or
 NZBGet **fails at startup with the offending field named**, rather than being silently
@@ -450,6 +451,34 @@ cleanup state in `get_media_details`, its lifecycle events in `get_history`,
 and `diagnose_media` uses them to say a file was deleted by a cleanup rule, or is
 about to be. Titles are matched on their TMDB id.
 
+## Maintainerr
+
+```yaml
+services:
+  maintainerr:
+    url: http://192.168.1.20:6246
+```
+
+Maintainerr has no authentication of its own: every route of its API answers
+without a key, so there is none to give. `api_key` is optional and only for a
+reverse proxy in front of Maintainerr that checks one; when set, it is sent as
+`X-Api-Key`. Since anyone who can reach that port can read Maintainerr's
+settings, which include its Plex token and the API key of every *arr it uses,
+keep it off any network you do not trust. arr-mcp never reads that route: it
+sends GET requests only, to `/api/app/status`, `/api/health`, the collections,
+their members and logs, and the exclusions. `permissions` are read as off
+whatever the file says. Single instance only, because one Maintainerr owns one
+media server's collections. Written against Maintainerr 3.33.0, which is also
+the floor: the routes it reads serve Maintainerr's own UI and, by its README,
+are not a compatibility contract.
+
+Its findings and what its collections will delete appear in `get_stack_health`,
+a title's collections in `get_media_details`, its collection logs in
+`get_history`, and `diagnose_media` says when a collection is about to delete a
+title. Titles are matched on their TMDB id. With both Reclaimerr and
+Maintainerr configured, `get_stack_health`, `get_media_details` and
+`diagnose_media` read Reclaimerr's cleanup only; `get_history` reads both.
+
 ## SuggestArr
 
 ```yaml
@@ -621,13 +650,13 @@ which instance you meant. See [writes](writes.md#with-more-than-one-instance-wri
 **Permissions are per instance**: each entry carries its own `permissions`
 block.
 
-**Twelve services stay single.** Jellyfin, Emby and Plex because each is one
+**Thirteen services stay single.** Jellyfin, Emby and Plex because each is one
 server ([running two](#two-media-servers) is a different thing). Seerr
 because a request carries the identity of the person who made it. Whisparr
 because the one deployment that wants two is V2 beside V3 (Eros), and Eros is a
 different API with no adapter. Profilarr because it owns profile config.
-Cleanuparr, Reclaimerr, Dispatcharr, Shelfmark, Grimmory and SuggestArr for the
-reasons in their own sections.
+Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory and
+SuggestArr for the reasons in their own sections.
 
 Everything else takes a list: Radarr, Sonarr, Lidarr, Bazarr, Prowlarr, SABnzbd,
 NZBGet, Transmission, qBittorrent and Deluge.
@@ -1078,22 +1107,61 @@ add a **Generic Destination**:
 | Send All Properties | ticked, with the template left empty |
 | Header | `Authorization`, with the value `Basic ` followed by `arr-mcp:<password>` in base64 |
 
-Only a play that ran to the end is stored; a stop partway through is left to
-the hourly sync. A song is stored with its first artist (the plugin sends no
-album artist or track number) and shows in `get_playback` history, but is never
+Only a play that ran to the end is stored; a stop partway through is left to the
+hourly sync. A song is stored with its first artist (the plugin sends no album
+artist or track number) and shows in `get_playback` history, but is never
 matched against a film or an episode. Music is only kept this way: the hourly
-sync reads films and episodes alone. Anything else the plugin sends is answered 200 and dropped. A
-template instead of Send All Properties works too, as long as it is JSON with
-the plugin's own variable names as keys (`NotificationType`, `ItemId`,
-`ItemType`, `Name`, `SeriesName`, `SeasonNumber`, `EpisodeNumber`, `Year`,
-`Provider_tmdb`, `Provider_imdb`, `Provider_tvdb`, `UserId`,
-`NotificationUsername`, `PlayedToCompletion`, and `Artist` for music). Plex and
-Emby plays are not taken this way yet.
+sync reads films and episodes alone. Anything else the plugin sends is answered
+200 and dropped. A template instead of Send All Properties works too, as long as
+it is JSON with the plugin's own variable names as keys (`NotificationType`,
+`ItemId`, `ItemType`, `Name`, `SeriesName`, `SeasonNumber`, `EpisodeNumber`,
+`Year`, `Provider_tmdb`, `Provider_imdb`, `Provider_tvdb`, `UserId`,
+`NotificationUsername`, `PlayedToCompletion`, and `Artist` for music). Emby
+plays are not taken this way yet; for Plex, see [below](#plays-from-plex).
 
 Turning the log off keeps the secret and the stored events, and stops accepting
 new ones. Events past `retention_days` go when the next event arrives, with a
 limit of 50,000 rows underneath. See
 [Security](security.md#the-library-event-log) for what's stored.
+
+### Plays from Plex
+
+With Plex Pass on the owner account, Plex can report each play to the [play
+store](tools.md#get_playback) the moment it counts it as watched: past 90% of a
+film or an episode by default, and at a song's end. Plex's own history keeps a
+play after its item is deleted, but not the item's ids, so this keeps a film's
+ids even when it is deleted before the next hourly sync, unless that sync is a
+full read (below). A Plex webhook is only a URL, so the same password goes in
+it. In Plex Web, open Settings, Webhooks, and add:
+
+```
+http://arr-mcp:<password>@<arr-mcp as Plex reaches it>:6060/webhooks/plex
+```
+
+Under **Library event log** on the Settings page, this URL is shown with the
+password filled in, built on the address you opened the page on. A password you
+wrote into `config.yaml` yourself has to be percent-encoded in the URL if it
+holds a character such as `@`, `/`, `:`, `?`, `#`, `%` or a space; a generated
+one never does. If you've set [`allowed_hosts`](#access), the host name in the
+URL has to be in the list.
+
+Plex posts every event to that URL, from every server your account plays on.
+Only a `media.scrobble` of your own play on this server is stored, and the rest
+is answered 200 and dropped. A film is stored with the year and ids Plex sends.
+An episode is stored with its series, season and episode, and gets the series'
+year and ids from the next hourly sync if the series is still in the library,
+since the ones Plex sends are the episode's own.
+
+Add `?music=1` to the end of the URL to keep your listening too: a song is
+stored with its artist and its album's year, shows in `get_playback` history,
+and is never matched against a film or an episode. The hourly sync reads films
+and episodes alone, so a song's row only ever comes from the webhook and is
+never refreshed.
+
+A Plex server's first sync reads its whole history and replaces what the store
+holds for it, and so does the first sync after Clear on the Plays tab. What a
+webhook stored before that read finishes goes: a song for good, and a film
+deleted in the meantime comes back from the history without its ids.
 
 ## Appearance
 
