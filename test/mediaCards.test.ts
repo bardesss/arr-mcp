@@ -332,6 +332,13 @@ const declaring = (extensions: Record<string, unknown>) => ({
     mcpReq: { envelope: { 'io.modelcontextprotocol/clientCapabilities': { extensions } } }
 });
 
+/** The same, for a client that puts the capability under `experimental` instead. */
+const declaringExperimental = (experimental: Record<string, unknown>) => ({
+    mcpReq: { envelope: { 'io.modelcontextprotocol/clientCapabilities': { experimental } } }
+});
+
+const UI = { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } };
+
 describe('cards only for a client that can render them', () => {
     const counting = () => {
         const adapter = radarrLibrary();
@@ -361,6 +368,30 @@ describe('cards only for a client that can render them', () => {
         );
         expect(cardsOf(result)?.items.length).toBeGreaterThan(0);
         expect(reads()).toBe(1);
+    });
+
+    it('builds them for a client that declares the UI capability under experimental', async () => {
+        const { adapter, reads } = counting();
+        const result = await toolsOf(s => registerSearchMedia(s, [adapter])).search_media!.handler(search, declaringExperimental(UI));
+        expect(cardsOf(result)?.items.length).toBeGreaterThan(0);
+        expect(reads()).toBe(1);
+    });
+
+    it('builds them for a client that declares it under both', async () => {
+        const result = await toolsOf(s => registerSearchMedia(s, [radarrLibrary()])).search_media!.handler(search, {
+            mcpReq: { envelope: { 'io.modelcontextprotocol/clientCapabilities': { extensions: UI, experimental: UI } } }
+        });
+        expect(cardsOf(result)?.items.length).toBeGreaterThan(0);
+    });
+
+    it('builds none for a client whose experimental holds other capabilities', async () => {
+        const { adapter, reads } = counting();
+        const result = await toolsOf(s => registerSearchMedia(s, [adapter])).search_media!.handler(
+            search,
+            declaringExperimental({ 'io.modelcontextprotocol/something-else': {} })
+        );
+        expect(result._meta).toBeUndefined();
+        expect(reads()).toBe(0);
     });
 
     it('builds them when the client declared nothing the server can read (stateless HTTP)', async () => {
