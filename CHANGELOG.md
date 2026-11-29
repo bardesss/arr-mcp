@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/bardesss/arr-mcp/compare/v2.6.0...v2.6.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **suggestarr:** act on the review notes from [#715](https://github.com/bardesss/arr-mcp/issues/715) ([#724](https://github.com/bardesss/arr-mcp/issues/724)) ([24ae089](https://github.com/bardesss/arr-mcp/commit/24ae0894d782ee10e349ee3b0599f2b52597ea3f))
+
 ## [2.6.0](https://github.com/bardesss/arr-mcp/compare/v2.5.0...v2.6.0) (2026-11-28)
 
 
