@@ -1379,6 +1379,8 @@ export type MediaDetails = {
     sizeBytes?: number;
     quality?: string;
     path?: string;
+    /** An *arr's tag labels for the item, fenced; empty when it has none, absent when the tag list could not be read. */
+    tags?: string[];
     ids: { tmdb?: number; tvdb?: number; imdb?: string; mbid?: string };
     /** Flattened from each service's nested shape to `source → value`. */
     ratings?: Record<string, number>;

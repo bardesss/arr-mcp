@@ -17,7 +17,9 @@ import {
     readProfileNames,
     readQualityProfiles,
     readRootFolders,
+    readTagNames,
     readTags,
+    tagLabels,
     WHISPARR_ADD
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
@@ -94,6 +96,7 @@ type RawSeries = {
     status?: string;
     path?: string;
     added?: string | null;
+    tags?: number[] | null;
     genres?: string[];
     tvdbId?: number;
     imdbId?: string;
@@ -397,7 +400,10 @@ export class WhisparrAdapter
     }
 
     async getMediaDetails(id: string, opts: { includeEpisodes: boolean; episodeLimit: number }): Promise<MediaDetails> {
-        const s = await this.http.get<RawSeries>(`/api/v3/series/${this.numericId('series', id)}`);
+        const [s, tagNames] = await Promise.all([
+            this.http.get<RawSeries>(`/api/v3/series/${this.numericId('series', id)}`),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
         const ratings = flattenSeriesRating(s.ratings);
 
         const base: MediaDetails = {
@@ -413,6 +419,7 @@ export class WhisparrAdapter
             ...(s.status === undefined ? {} : { status: s.status }),
             ...(s.statistics?.sizeOnDisk === undefined ? {} : { sizeBytes: s.statistics.sizeOnDisk }),
             ...(s.path === undefined ? {} : { path: fenceText(s.path, { service: this.id, field: 'path' }) }),
+            ...(tagNames === undefined ? {} : { tags: tagLabels(s.tags, tagNames) }),
             ids: {
                 ...(s.tvdbId === undefined ? {} : { tvdb: s.tvdbId }),
                 ...(s.imdbId === undefined ? {} : { imdb: s.imdbId })
@@ -491,7 +498,11 @@ export class WhisparrAdapter
     }
 
     async listLibrary(): Promise<IndexInput[]> {
-        const [series, profileNames] = await Promise.all([this.#allSeries(), readProfileNames(this.http, this.id, this.libraryCache)]);
+        const [series, profileNames, tagNames] = await Promise.all([
+            this.#allSeries(),
+            readProfileNames(this.http, this.id, this.libraryCache),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
 
         return series.map(s => {
             const seasons = seasonsOf(s);
@@ -502,6 +513,7 @@ export class WhisparrAdapter
                 ...(s.genres === undefined
                     ? {}
                     : { genres: s.genres.map(g => fenceText(g, { service: this.id, field: 'genre' })) }),
+                ...(tagNames === undefined ? {} : { tags: { [this.id]: tagLabels(s.tags, tagNames) } }),
                 ids: {
                     ...(s.tvdbId === undefined ? {} : { tvdb: s.tvdbId }),
                     ...(s.imdbId === undefined ? {} : { imdb: s.imdbId })

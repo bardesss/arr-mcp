@@ -1241,6 +1241,27 @@ it as `id` to change the artist's profiles, folder, monitoring or tags, and
 **A present `qualityProfileId` with no `qualityProfile` means the profile list
 could not be read**, not that the item has no profile.
 
+### Tags
+
+`tag` filters on a Radarr, Sonarr, Whisparr or Lidarr tag by name, ignoring
+case: `tag: "janitorr-keep"` keeps what carries it on any instance, and
+`tag: "!janitorr-keep"` keeps what carries it on none. Media no *arr manages
+and books are in neither answer. A tag no item carries is refused with the
+tags in use, so a typo never reads as "nothing is protected".
+
+With `tag`, and at `detail: "full"`, a row carries `tags`: the tag names keyed
+by instance. An HD and a 4K Radarr join into one row, so each keeps its own
+list, and an instance that holds the title untagged has an empty one:
+
+```json
+"tags": { "radarr": ["janitorr-keep"], "radarr/4k": [] }
+```
+
+A row no instance tags has no `tags` at all. An instance whose tag list could
+not be read has no key, its rows are in neither answer, and it is named in
+`degraded` as `radarr/4k:tags`. `get_media_details` carries the same map when
+asked by title, and a plain `tags` list when asked by `service` and `id`.
+
 ### What am I still waiting for
 
 `has_file: false` with `monitored: true`. Media no *arr manages is excluded

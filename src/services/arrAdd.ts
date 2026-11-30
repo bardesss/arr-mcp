@@ -143,6 +143,28 @@ export async function readProfileNames(
     }
 }
 
+/**
+ * Tag id → fenced label, cached beside the library read as the profile names
+ * are. `undefined` on failure rather than an empty map: an empty map would
+ * read every item as carrying no tags, and `tag: "!keep"` would then list
+ * titles that are protected as unprotected (#727). Absent tags are unread.
+ */
+export async function readTagNames(http: ServiceHttp, service: string, cache: TtlCache): Promise<Map<number, string> | undefined> {
+    try {
+        const tags = await cache.get('tags', LIBRARY_TTL_MS, () => readTags(http, service));
+        return new Map(tags.map(t => [t.id, t.display]));
+    } catch {
+        return undefined;
+    }
+}
+
+/** An item's tag ids as labels, in the service's own order. An id the list no longer names is left out. */
+export const tagLabels = (ids: readonly number[] | null | undefined, names: ReadonlyMap<number, string>): string[] =>
+    (ids ?? []).flatMap(id => {
+        const name = names.get(id);
+        return name === undefined ? [] : [name];
+    });
+
 export async function readRootFolders(http: ServiceHttp, service: string): Promise<RootFolder[]> {
     const rows = await http.getArray<RawRootFolder>(`${http.apiRoot}/rootfolder`);
     return rows

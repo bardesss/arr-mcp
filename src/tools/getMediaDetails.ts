@@ -7,7 +7,7 @@ import { servicesOnly } from '../core/gather.ts';
 import { filmOrSeriesMatch, isFilmOrSeries, type FilmOrSeries } from '../core/resolver.ts';
 import { DetailSchema, LimitSchema, READ_ONLY, listText, toolInput, type DetailLevel } from '../core/shape.ts';
 import { titled } from '../core/labels.ts';
-import { libraryLine } from './getLibrary.ts';
+import { libraryLine, withShownTags } from './getLibrary.ts';
 import { logger } from '../core/logger.ts';
 import { enrichWithImdb } from '../metadata/enrich.ts';
 import { SeerrAdapter } from '../services/seerr.ts';
@@ -256,10 +256,11 @@ export async function buildResolvedMediaDetails(
         .filter(h => h.item !== found && h.rank === bestRank)
         .map(h => h.item)
         .filter(isFilmOrSeries);
-    const best: ResolvedMediaDetails =
+    const best: ResolvedMediaDetails = withShownTags(
         others.length === 0
             ? found
-            : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) };
+            : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) }
+    );
 
     if (opts === undefined || opts.detail !== 'full' || best.kind !== 'series') return best;
 
@@ -357,6 +358,7 @@ function recordLine(result: MediaDetails | ResolvedMediaDetails): string {
     // A book's `monitored` is always false: Grimmory monitors nothing.
     if (result.monitored !== undefined && result.kind !== 'book') facts.push(result.monitored ? 'monitored' : 'unmonitored');
     if (result.quality !== undefined) facts.push(result.quality);
+    if (result.tags !== undefined && result.tags.length > 0) facts.push(`tags: ${result.tags.join(' ')}`);
     return `${titled(result.title, result.year)}: ${[...facts, ...blocklisted].join(', ')}`;
 }
 
