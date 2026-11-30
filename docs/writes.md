@@ -392,8 +392,7 @@ exercise. Where the tool has its own section, the same path carries an
 
 | Tool | Service | What | Why |
 | --- | --- | --- | --- |
-| `update_media` | `sonarr` | Native `automation` profile/custom-format creation, season-pass monitoring and RSS writes | Synthetic unit mocks and generated API types only; no recorded automation fixture and no human live exercise |
-| `get_instance_options` | `sonarr` | Opt-in automation discovery | Synthetic unit mocks only; no recorded automation fixture and no human live exercise |
+| `update_media` | `sonarr` | Downloaded-group inference, preference mode and end-to-end RSS acquisition, group rejection and import | Operator reports explicit required-group configuration on two live series; independent read-back confirmed profile assignments, monitoring and RSS flags. No recorded automation fixture; tests use synthetic mocks |
 | `get_playback` | `plex` | Reading a non-zero `viewOffset` as resume and the rest as next-up, in `/library/onDeck`; the play webhook dropping someone else's play, and a play on another server the account owns | Plex marks neither kind, and nobody has checked the split against a live server with an in-progress item; the read itself is captured. Only the owner's own plays on one server were posted to the webhook, so its drop rests on Plex's `user`, `owner` and `Server.uuid` |
 | `pause_downloads` | `qbittorrent` | Pause, resume and the speed limit, on both the v4 and v5 verbs, and the `arr-mcp-paused` tag | No qBittorrent on the maintainer's stack; written from the WebUI API description |
 | `pause_downloads` | `transmission` | The whole-client pause and resume by the `arr-mcp-paused` label, and the alternative speed mode read | Written from the RPC spec; no label has been written on the live Transmission |

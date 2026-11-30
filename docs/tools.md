@@ -3706,9 +3706,14 @@ reports the completed steps and leaves them in place. A failed request might
 still have reached Sonarr. Inspect the service before retrying. This mode does
 not remove unused profiles or custom formats after preferences change.
 
-**Unverified live** (Sonarr): this mode and its discovery reads use synthetic
-unit mocks and generated API types. No automation fixture has been recorded,
-and no human has exercised it on a live instance.
+The operator reports successful live previews and confirmed configuration of
+two series with explicit required groups. Independent read-back confirmed
+dedicated profile assignments, monitoring and RSS flags. Discovery was also
+exercised live. No automation fixture has been recorded; tests use synthetic
+unit mocks and generated API types.
+
+**Unverified live** (Sonarr): downloaded-group inference, preference mode and
+end-to-end RSS acquisition, rejection of other groups and import.
 
 On **Lidarr**, `id` is an artist, and `metadata_profile` switches Lidarr's
 second profile, which decides the album types and release statuses the artist
