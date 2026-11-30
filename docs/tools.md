@@ -3655,6 +3655,19 @@ The automation object takes:
   a custom format, with `group_score` (default 1000). This is a preference,
   not a requirement: other groups can win on quality or other scores. The
   existing minimum score and upgrade flag are retained.
+- Optional `release_group_mode`: `prefer` (default) or `require`. With
+  `require`, nonmatching or missing parsed groups get a negative score large
+  enough to fail the copied minimum even with every other positive score.
+  Existing scores, the minimum, and quality rules stay in place. The matching
+  group receives no bonus in this mode; `group_score` is used only by `prefer`.
+  An unsafe score total is refused rather than weakening the requirement.
+- Optional `keep_downloaded_group`: default false. Infer the unique release
+  group from Sonarr's imported regular-episode files and **require** it.
+  For example, initial ToonsHub episodes mean future episodes must be ToonsHub.
+  Case differences are accepted; specials are ignored. Mixed groups, any
+  unknown group, or no imported regular episodes require an explicit choice.
+  Use this or `release_group`, not both. For downloads still in the queue,
+  wait for import or supply the agreed group explicitly with mode `require`.
 - `indexer_ids`: the Sonarr indexers to use for RSS.
 - `allow_shared_indexers`: default false. Set true only with approval to
   enable RSS for **every monitored series** using the selected indexers.
@@ -3665,6 +3678,22 @@ It does not change other profiles' scores or search flags, disable other
 indexers, or limit the series exclusively to the named indexers. Existing
 restrictions and delay profiles still apply. Prowlarr full sync can restore
 indexer flags.
+
+For an agent's "keep the group from the first episodes" workflow, read the
+series id and discovery options, then preview `update_media` with
+`automation.keep_downloaded_group: true`, the chosen base profile, allowed
+qualities and indexer ids. The preview names the inferred group and shared
+RSS effects. Obtain approval and confirm the same request. Downloaded file
+group metadata is bound to that confirmation; a change requires a new preview.
+Do not silently choose a group for a mixed library, substitute another group,
+or fall back to preference mode. Ask before explicitly changing the group.
+
+Required-group mode waits if no acceptable release from that group appears.
+It is based on Sonarr's parsed group, not uploader identity or a filename
+guess. The rule applies to the assigned series, not other shows. It does not
+replace existing episodes, cancel queued downloads, or prevent a human from
+forcing a rejected release manually. It is a configuration operation, not
+an automatic hook after every grab; the calling agent must request it.
 
 It monitors the series and newly discovered seasons, then applies Sonarr's
 future-only episode policy: aired episodes and specials become unmonitored,

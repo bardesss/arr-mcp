@@ -139,7 +139,7 @@ const TARGET = serviceTarget({
 
 const UpdateMediaInput = z.object({
     ...targetInput(TARGET, '{{or: radarr=radarr for a film; sonarr=sonarr for a series; lidarr=lidarr for an artist}}.'),
-    automation: AutomationInput.optional().describe('[[sonarr: Sonarr future-episode RSS rules. Dedicated profile; optional group preference. Alone with service/instance/id. Destructive tier.]]'),
+    automation: AutomationInput.optional().describe('[[sonarr: Native future RSS; per-show profile/group rules. Alone with service/instance/id. Destructive.]]'),
     id: z
         .string()
         .min(1)

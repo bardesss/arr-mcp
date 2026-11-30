@@ -12,7 +12,7 @@ import { instancesOf } from './helpers/instances.ts';
 import { jsonResponse } from './helpers/serve.ts';
 
 // Synthetic HTTP responses for unit tests, not recorded service fixtures.
-function stack(failPath?: string, ignoreMonitoring = false, ignoreEpisodes = false) {
+function stack(failPath?: string, ignoreMonitoring = false, ignoreEpisodes = false, ignoreGroupScore = false) {
     const profiles: Record<string, unknown>[] = [{
         id: 4, name: 'Anime', upgradeAllowed: true, cutoff: 3, minFormatScore: 0,
         cutoffFormatScore: 5000, minUpgradeFormatScore: 1,
@@ -34,6 +34,10 @@ function stack(failPath?: string, ignoreMonitoring = false, ignoreEpisodes = fal
         { id: 3, seasonNumber: 1, airDateUtc: null, monitored: false },
         { id: 4, seasonNumber: 0, airDateUtc: null, monitored: true }
     ];
+    const episodeFiles = [
+        { id: 10, seasonNumber: 1, releaseGroup: 'ToonsHub' },
+        { id: 11, seasonNumber: 1, releaseGroup: 'ToonsHub' }
+    ];
     const indexers = [
         { id: 1, name: 'Selected', supportsRss: true, enableRss: false, enableAutomaticSearch: false, enableInteractiveSearch: true,
             fields: [{ name: 'apiKey', value: 'synthetic-provider-credential' }] },
@@ -53,6 +57,7 @@ function stack(failPath?: string, ignoreMonitoring = false, ignoreEpisodes = fal
         if (path === '/series' && method === 'GET') return jsonResponse([series, other]);
         if (path === '/series/7' && method === 'GET') return jsonResponse(series);
         if (path === '/episode' && method === 'GET') return jsonResponse(episodes);
+        if (path === '/episodefile' && method === 'GET') return jsonResponse(episodeFiles);
         if (path === '/rootfolder' || path === '/tag') return jsonResponse([]);
         if (path === '/customformat' && method === 'POST') {
             const created = { ...body, id: 30 };
@@ -61,6 +66,11 @@ function stack(failPath?: string, ignoreMonitoring = false, ignoreEpisodes = fal
         }
         if (path === '/qualityprofile' && method === 'POST') {
             const created = { ...body, id: 5 };
+            if (ignoreGroupScore) {
+                const items = body?.formatItems as { format: number; score: number }[];
+                const group = items.find(f => f.format === 30);
+                if (group !== undefined) group.score = 0;
+            }
             profiles.push(created);
             return jsonResponse(created);
         }
@@ -85,7 +95,7 @@ function stack(failPath?: string, ignoreMonitoring = false, ignoreEpisodes = fal
         permissions: { safe_write: true, destructive: true }
     };
     const adapter = new SonarrAdapter(config, impl);
-    return { adapter, sent, series, other, profiles, formats, indexers, config };
+    return { adapter, sent, series, other, profiles, formats, indexers, config, episodeFiles };
 }
 
 const request: SonarrAutomationRequest = {
@@ -115,6 +125,77 @@ function harness(s: ReturnType<typeof stack>, destructive = true) {
 }
 
 describe('native Sonarr automation', () => {
+    it('locks to the imported group and rejects all other or missing groups despite positive scores', async () => {
+        const s = stack();
+        const r = { ...request, release_group: undefined, keep_downloaded_group: true };
+        const state = await s.adapter.readAutomationState('7');
+        const plan = buildSonarrAutomation(state, r);
+        expect(plan.group).toBe('ToonsHub');
+        expect(plan.strict).toBe(true);
+        expect(plan.groupScore).toBe(-51);
+        expect(plan.profile.formatItems).toEqual(state.profiles[0]?.formatItems);
+        const spec = plan.format?.specifications?.[0];
+        expect(spec).toMatchObject({ implementation: 'ReleaseGroupSpecification', negate: true, required: true });
+        const regex = new RegExp(String(spec?.fields?.[0]?.value), 'i');
+        for (const group of ['Judas', '', 'ToonsHub-other']) {
+            const worstCaseScore = 50 + (!regex.test(group) ? plan.groupScore : 0);
+            expect(worstCaseScore).toBeLessThan(plan.profile.minFormatScore ?? 0);
+        }
+        expect(regex.test('toonshub')).toBe(true);
+        await expect(run(s, r)).resolves.toMatchObject({ verified: true });
+        expect(s.profiles[1]).toMatchObject({
+            minFormatScore: 0,
+            formatItems: [{ format: 20, score: 50 }, { format: 30, score: -51 }]
+        });
+    });
+
+    it('enforces explicit groups even with a negative minimum or many positive scores', async () => {
+        const s = stack();
+        Object.assign(s.profiles[0] ?? {}, {
+            minFormatScore: -200,
+            formatItems: [{ format: 20, score: 10000 }, { format: 21, score: 25000 }, { format: 22, score: -500 }]
+        });
+        const plan = buildSonarrAutomation(await s.adapter.readAutomationState('7'), { ...request, release_group_mode: 'require' });
+        expect(plan.groupScore).toBe(-35201);
+        expect(35000 + plan.groupScore).toBeLessThan(-200);
+        expect(plan.profile.minFormatScore).toBe(-200);
+        expect(plan.profile.formatItems).toHaveLength(3);
+        await expect(run(s, { ...request, release_group_mode: 'require' })).resolves.toMatchObject({ verified: true });
+    });
+
+    it('asks for a choice on mixed, unknown or absent imported groups without writing', async () => {
+        for (const kind of ['mixed', 'unknown', 'absent']) {
+            const s = stack();
+            if (kind === 'mixed') s.episodeFiles.push({ id: 12, seasonNumber: 1, releaseGroup: 'Judas' });
+            if (kind === 'unknown') s.episodeFiles.push({ id: 12, seasonNumber: 1, releaseGroup: '' });
+            if (kind === 'absent') s.episodeFiles.length = 0;
+            await expect(run(s, { ...request, release_group: undefined, keep_downloaded_group: true })).rejects.toThrow(/Ask the user/);
+            expect(s.sent.every(x => x.method === 'GET')).toBe(true);
+        }
+    });
+
+    it('ignores special files and accepts case variants when inferring a group', async () => {
+        const s = stack();
+        s.episodeFiles.push({ id: 12, seasonNumber: 0, releaseGroup: 'Judas' });
+        s.episodeFiles.push({ id: 13, seasonNumber: 1, releaseGroup: 'toonshub' });
+        await expect(run(s, { ...request, release_group: undefined, keep_downloaded_group: true })).resolves.toMatchObject({ verified: true });
+    });
+
+    it('refuses conflicting group inputs, missing required groups and unsafe score totals', async () => {
+        const state = await stack().adapter.readAutomationState('7');
+        expect(() => buildSonarrAutomation(state, { ...request, keep_downloaded_group: true })).toThrow(/not both/);
+        expect(() => buildSonarrAutomation(state, { ...request, release_group: undefined, release_group_mode: 'require' })).toThrow(/needs/);
+        const base = state.profiles[0];
+        if (base !== undefined) base.formatItems = [{ format: 20, score: 1000000 }];
+        expect(() => buildSonarrAutomation(state, { ...request, release_group_mode: 'require' })).toThrow(/score budget/);
+    });
+
+    it('does not enable RSS when Sonarr fails to retain the strict group score', async () => {
+        const s = stack(undefined, false, false, true);
+        await expect(run(s, { ...request, release_group_mode: 'require' })).rejects.toThrow(/did not finish/);
+        expect(s.indexers[0]?.enableRss).toBe(false);
+    });
+
     it('requires explicit shared RSS approval and validates exact quality names', async () => {
         const state = await stack().adapter.readAutomationState('7');
         expect(() => buildSonarrAutomation(state, { ...request, allow_shared_indexers: false })).toThrow(/ALL|every monitored/i);
@@ -220,6 +301,19 @@ describe('native Sonarr automation', () => {
 });
 
 describe('update_media automation safety envelope', () => {
+    it('previews the inferred strict rule and invalidates approval if downloaded groups change', async () => {
+        const s = stack();
+        const call = harness(s);
+        const automation = { ...request, release_group: undefined, keep_downloaded_group: true };
+        const preview = await call({ automation });
+        expect(preview.structuredContent.effects.join(' ')).toMatch(/Requires.*ToonsHub/);
+        expect(preview.structuredContent.effects.join(' ')).toMatch(/no automatic fallback/);
+        s.episodeFiles.forEach(f => { f.releaseGroup = 'Judas'; });
+        const result = await call({ automation, confirm: preview.structuredContent.confirm_token });
+        expect(result.structuredContent.applied).toBe(false);
+        expect(s.sent.every(x => x.method === 'GET')).toBe(true);
+    });
+
     it('previews shared effects without writing or returning provider fields', async () => {
         const s = stack();
         const result = await harness(s)({ dry_run: true });

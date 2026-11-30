@@ -131,6 +131,11 @@ The preview names those series, requires explicit `allow_shared_indexers`
 consent when RSS is off, and binds confirmation to the read state. Future-only
 monitoring also replaces the selected show's episode flags, including
 unmonitoring aired episodes and specials. No files are removed.
+Required release-group rules live in the dedicated series profile. Inferring
+the group from imported episodes fails on mixed or unknown groups, rather
+than silently picking one. The preview identifies the group, and confirmation
+also binds the imported file group metadata. These rules do not cancel
+downloads that were already queued or replace files already on disk.
 
 `update_book` edits a Grimmory book's title, authors, series and
 categories, and Grimmory may write the change into the book file and move it to
