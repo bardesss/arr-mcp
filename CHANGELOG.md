@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.7.0](https://github.com/bardesss/arr-mcp/compare/v2.6.1...v2.7.0) (2026-11-30)
+
+
+### Features
+
+* **library:** filter and show *arr tags per instance ([#730](https://github.com/bardesss/arr-mcp/issues/730)) ([d5d6610](https://github.com/bardesss/arr-mcp/commit/d5d66103b7c8e7ac535202928d24fd6bc7a1efa7))
+
+
+### Bug Fixes
+
+* **apps:** read the UI capability from experimental as well ([#728](https://github.com/bardesss/arr-mcp/issues/728)) ([6fdcf64](https://github.com/bardesss/arr-mcp/commit/6fdcf6448455462a0c24c818db677f2bd8d05835)), closes [#726](https://github.com/bardesss/arr-mcp/issues/726)
+
 ## [2.6.1](https://github.com/bardesss/arr-mcp/compare/v2.6.0...v2.6.1) (2026-11-29)
 
 
