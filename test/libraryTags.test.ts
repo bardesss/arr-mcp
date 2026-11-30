@@ -134,7 +134,10 @@ describe('get_library tag filter (#727)', () => {
     });
 
     it('refuses a tag no item carries, naming the tags in use, for "!" too', async () => {
-        await expect(buildGetLibrary(twoRadarrs(), { ...base, tag: 'janitor-keep' })).rejects.toThrow(/No item carries the tag "janitor-keep".*Tags in use: janitorr-keep, kids/);
+        const refusal = buildGetLibrary(twoRadarrs(), { ...base, tag: 'janitor-keep' });
+        await expect(refusal).rejects.toThrow(/No item carries the tag "janitor-keep"/);
+        // The labels stay fenced: they are service data in a message the model reads.
+        await expect(refusal).rejects.toThrow(`Tags in use: ${fenced('radarr', 'janitorr-keep', 'kids').join(', ')}.`);
         await expect(buildGetLibrary(twoRadarrs(), { ...base, tag: '!janitor-keep' })).rejects.toThrow(/No item carries the tag/);
     });
 

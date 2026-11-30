@@ -309,7 +309,14 @@ function unreadTagLists(items: readonly MergedItem[]): string[] {
  */
 function rejectUnusedTag(items: readonly MergedItem[], tag: TagFilter, unread: readonly string[]): void {
     if (items.some(i => carriesTag(i, tag.label))) return;
-    const inUse = [...new Set(items.flatMap(i => Object.values(i.tags ?? {}).flatMap(list => (list ?? []).map(t => unfenced(t)))))].sort();
+    // Deduplicated on the bare label, listed fenced: a tag name is service data,
+    // and this message reaches the model as prose.
+    const byLabel = new Map<string, string>();
+    for (const i of items) for (const list of Object.values(i.tags ?? {})) for (const t of list ?? []) {
+        const key = unfenced(t).toLowerCase();
+        if (!byLabel.has(key)) byLabel.set(key, t);
+    }
+    const inUse = [...byLabel].sort(([a], [b]) => a.localeCompare(b)).map(([, fenced]) => fenced);
     const missing = unread.length === 0 ? '' : ` The tags of ${unread.map(u => u.replace(/:tags$/, '')).join(', ')} could not be read.`;
     throw new Error(
         `No item carries the tag "${tag.label}" on any instance.${missing} ` +
