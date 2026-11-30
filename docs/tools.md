@@ -3633,6 +3633,54 @@ its own flag, and a new episode of a monitored season is still monitored
 and so is the field on a Sonarr that reports no rule (Sonarr 3). `add_media`
 takes it too.
 
+### Native Sonarr automation
+
+For an existing Sonarr 4 series, `automation` configures Sonarr's own RSS
+acquisition. It is sent alone with `service`, optional `instance`, and `id`.
+It needs destructive permission and the normal preview/confirmation flow.
+There is no arr-mcp scheduler and no search command.
+
+Read `get_instance_options` with `automation: true` first. It adds exact
+quality names and Sonarr indexer ids with their RSS and search flags, never
+provider fields or credentials. These are not Prowlarr ids.
+
+The automation object takes:
+
+- `base_profile`: existing profile name or id to copy.
+- `qualities`: exact quality names to allow, such as `WEBDL-1080p`. The
+  copied ordering and scores stay in place. Disallowed siblings are moved
+  outside quality groups. The cutoff stays if allowed, otherwise it becomes
+  the lowest allowed quality or group.
+- Optional `release_group`: a literal parsed release group to prefer through
+  a custom format, with `group_score` (default 1000). This is a preference,
+  not a requirement: other groups can win on quality or other scores. The
+  existing minimum score and upgrade flag are retained.
+- `indexer_ids`: the Sonarr indexers to use for RSS.
+- `allow_shared_indexers`: default false. Set true only with approval to
+  enable RSS for **every monitored series** using the selected indexers.
+  The preview lists the currently monitored series.
+
+It creates or reuses a dedicated profile for this series and these preferences.
+It does not change other profiles' scores or search flags, disable other
+indexers, or limit the series exclusively to the named indexers. Existing
+restrictions and delay profiles still apply. Prowlarr full sync can restore
+indexer flags.
+
+It monitors the series and newly discovered seasons, then applies Sonarr's
+future-only episode policy: aired episodes and specials become unmonitored,
+while future and undated regular episodes are monitored. Existing files stay
+on disk. Future monitoring is read back before shared RSS is enabled. RSS
+handles new feed entries; it does not backfill releases outside the feed.
+
+These are multiple API writes, not a transaction. RSS is enabled last; a failure
+reports the completed steps and leaves them in place. A failed request might
+still have reached Sonarr. Inspect the service before retrying. This mode does
+not remove unused profiles or custom formats after preferences change.
+
+**Unverified live** (Sonarr): this mode and its discovery reads use synthetic
+unit mocks and generated API types. No automation fixture has been recorded,
+and no human has exercised it on a live instance.
+
 On **Lidarr**, `id` is an artist, and `metadata_profile` switches Lidarr's
 second profile, which decides the album types and release statuses the artist
 gets. The write starts no refresh, so a new metadata
