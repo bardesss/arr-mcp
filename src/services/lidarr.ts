@@ -6,7 +6,7 @@ import { ArrAdapterBase } from './arrBase.ts';
 import { LIDARR_EXCLUSIONS, addExclusion, findExclusion, removeExclusion } from './arrExclusions.ts';
 import type { ImportExclusion } from './types.ts';
 import type { IndexInput } from '../core/resolver.ts';
-import { readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFolders, readTags } from './arrAdd.ts';
+import { readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFolders, readTagNames, readTags, tagLabels } from './arrAdd.ts';
 import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from './arrBlocklist.ts';
 import { awaitArrCommand, postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
@@ -340,9 +340,10 @@ export class LidarrAdapter
     }
 
     async listLibrary(): Promise<IndexInput[]> {
-        const [artists, profileNames] = await Promise.all([
+        const [artists, profileNames, tagNames] = await Promise.all([
             this.#allArtists(),
-            readProfileNames(this.http, this.id, this.libraryCache)
+            readProfileNames(this.http, this.id, this.libraryCache),
+            readTagNames(this.http, this.id, this.libraryCache)
         ]);
 
         return artists
@@ -355,6 +356,7 @@ export class LidarrAdapter
                     kind: 'artist' as const,
                     title: fenceText(artist.artistName ?? '', { service: this.id, field: 'title' }),
                     ids: artistIds(artist),
+                    ...(tagNames === undefined ? {} : { tags: { [this.id]: tagLabels(artist.tags, tagNames) } }),
                     acquisition: {
                         service: this.id,
                         id: String(artist.id),
@@ -467,7 +469,10 @@ export class LidarrAdapter
         opts: { includeEpisodes: boolean; episodeLimit: number }
     ): Promise<MediaDetails> {
         const artistId = this.numericId('artist', id);
-        const artist = await this.http.get<RawArtist>(`/api/v1/artist/${artistId}`);
+        const [artist, tagNames] = await Promise.all([
+            this.http.get<RawArtist>(`/api/v1/artist/${artistId}`),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
         const title = fenceText(artist.artistName ?? '', { service: this.id, field: 'title' });
 
         const albums = opts.includeEpisodes ? (await this.#albumsOf(artistId)).filter(a => (a.id ?? 0) > 0) : [];
@@ -482,6 +487,7 @@ export class LidarrAdapter
             hasFile: (artist.statistics?.trackFileCount ?? 0) > 0,
             ...(artist.statistics?.sizeOnDisk === undefined ? {} : { sizeBytes: artist.statistics.sizeOnDisk }),
             ...(artist.path === undefined ? {} : { path: fenceText(artist.path, { service: this.id, field: 'path' }) }),
+            ...(tagNames === undefined ? {} : { tags: tagLabels(artist.tags, tagNames) }),
             ids: artistIds(artist),
             ...(artist.statistics?.albumCount === undefined ? {} : { albumCount: artist.statistics.albumCount }),
             ...(opts.includeEpisodes

@@ -307,7 +307,7 @@ describe('LidarrAdapter', () => {
                 seen
             ).listLibrary();
 
-            expect(seen).toEqual(['/api/v1/artist', '/api/v1/qualityprofile']);
+            expect(seen).toEqual(['/api/v1/artist', '/api/v1/qualityprofile', '/api/v1/tag']);
             expect(rows).toHaveLength(1);
             expect(rows[0]).toMatchObject({
                 kind: 'artist',
@@ -428,7 +428,7 @@ describe('LidarrAdapter', () => {
             });
 
             expect(rows.albums).toBeUndefined();
-            expect(seen).toEqual(['/api/v1/artist/4']);
+            expect(seen).toEqual(['/api/v1/artist/4', '/api/v1/tag']);
         });
     });
 });

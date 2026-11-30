@@ -125,6 +125,15 @@ export type MergedItem = {
      * Recorded here as a correction to the design rather than bolted on later.
      */
     genres?: string[];
+    /**
+     * *arr tag labels, fenced, keyed by the instance id that assigned them
+     * (#727). Per instance because an HD and a 4K Radarr join into one row and
+     * tag it separately. Every instance that holds the item has a key, with an
+     * empty list when it assigns none, so "tagged in HD, not in 4K" can be
+     * read. An instance whose tag list could not be read has no key: unread,
+     * never "no tags".
+     */
+    tags?: Partial<Record<string, string[]>>;
     ids: ExternalIds;
     acquisition?: {
         service: string;
@@ -320,6 +329,8 @@ function mergeInto(
     if (target.genres === undefined && input.genres !== undefined) target.genres = input.genres;
 
     target.ids = { ...target.ids, ...input.ids };
+    // Joined, not replaced: each instance contributes its own key.
+    if (input.tags !== undefined) target.tags = { ...target.tags, ...input.tags };
     if (input.acquisition !== undefined) target.acquisition = input.acquisition;
     if (input.playback !== undefined) target.playback = input.playback;
     if (input.seasons !== undefined) target.seasons = mergeSeasons(target.seasons, input.seasons);
