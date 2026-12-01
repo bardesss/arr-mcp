@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.1](https://github.com/bardesss/arr-mcp/compare/v2.7.0...v2.7.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** bump the non-major group with 9 updates ([#737](https://github.com/bardesss/arr-mcp/issues/737)) ([86adbba](https://github.com/bardesss/arr-mcp/commit/86adbba40992b234a0fdc778f18d24d43887374b))
+* **tools:** keep a field a call must pass in the advertised schema ([#738](https://github.com/bardesss/arr-mcp/issues/738)) ([1e85824](https://github.com/bardesss/arr-mcp/commit/1e8582448351047637cf35bfd973c1301442baf1)), closes [#733](https://github.com/bardesss/arr-mcp/issues/733)
+
 ## [2.7.0](https://github.com/bardesss/arr-mcp/compare/v2.6.1...v2.7.0) (2026-11-30)
 
 
