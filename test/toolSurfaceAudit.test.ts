@@ -242,3 +242,22 @@ describe('scoped text on any stack', () => {
         expect([...new Set(found)]).toEqual([]);
     });
 });
+
+describe('a field a call must pass', () => {
+    it('stays advertised on every stack', { timeout: 120_000 }, async () => {
+        const schema = (tool: Tool) => (tool.inputSchema ?? {}) as { required?: string[]; properties?: Record<string, unknown> };
+        // What a call must pass is the same on every stack: the zod objects are
+        // untouched by the trimming. A field the client cannot see is a field
+        // it omits, and the call is then refused for the field it was never
+        // offered (#733).
+        const needed = new Map((await listTools({})).map(tool => [tool.name, schema(tool).required ?? []]));
+        const lost: string[] = [];
+        for (const [stack, services] of Object.entries(SHAPES)) {
+            for (const tool of await listTools(services)) {
+                const offered = Object.keys(schema(tool).properties ?? {});
+                lost.push(...(needed.get(tool.name) ?? []).filter(field => !offered.includes(field)).map(field => `${stack} ${tool.name}: ${field}`));
+            }
+        }
+        expect(lost).toEqual([]);
+    });
+});
