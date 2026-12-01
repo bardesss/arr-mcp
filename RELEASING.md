@@ -122,6 +122,30 @@ BREAKING CHANGE line that a later PR made out of date.
 - It only takes effect when something next merges to `main`. Check the
   release PR after that run.
 
+## If the release PR is BEHIND main
+
+release-please rewrites its branch only when the release it would cut changes.
+A merge that adds no changelog entry, a `chore(deps)` bump for instance, leaves
+the PR as it stands, so its branch keeps the base it was cut from and
+`mergeStateStatus` turns `BEHIND`. Since `main` wants `check` and `docker` on a
+branch that is current with it, the merge is refused even though the PR is
+green and nothing is failing:
+
+```bash
+gh pr view <n> --json mergeable,mergeStateStatus   # MERGEABLE/BEHIND
+gh pr update-branch <n>
+```
+
+Then wait for the new `check` and `docker` and merge. The merge commit the
+update adds disappears in the squash, and the release itself is untouched: the
+version files and `CHANGELOG.md` were written when the PR was cut.
+
+Update it last, once everything else has merged. A merge that does change the
+release makes release-please force-push the branch, which throws the update
+away and starts the runs over. 2.7.1 is the case to remember: it was cut when
+the last fix merged, a `chore(deps)` bump went in after it, and the PR then sat
+BEHIND until its branch was updated.
+
 ## If the release PR is BLOCKED with nothing failing
 
 `main` requires the `check` and `docker` status checks, with `enforce_admins:

@@ -7,8 +7,8 @@ import { fenceText } from '../core/fence.ts';
 import { ServiceError, type ServiceErrorKind } from '../core/errors.ts';
 import { ServiceHttp } from '../core/http.ts';
 import { logger } from '../core/logger.ts';
-// A rematch can outlast the default timeout; the value and reasoning are documented on Jellyfin's.
-import { METADATA_REPAIR_TIMEOUT_MS } from './jellyfin.ts';
+// A rematch can outlast the default timeout; the value and reasoning are documented in mediaBrowser.ts.
+import { METADATA_REPAIR_TIMEOUT_MS } from './mediaBrowser.ts';
 import {
     diagnoseConnection,
     type CommandHandle,
@@ -50,6 +50,8 @@ export type RawPlexItem = {
     parentIndex?: number;
     index?: number;
     year?: number;
+    /** `YYYY-MM-DD`. A history row for a deleted film keeps this and not `year`. */
+    originallyAvailableAt?: string;
     summary?: string;
     duration?: number;
     viewOffset?: number;
@@ -103,6 +105,12 @@ export const msToSeconds = (ms: number | undefined): number | undefined =>
  */
 export const epochToIso = (seconds: number | undefined): string | undefined =>
     typeof seconds === 'number' && seconds > 0 ? new Date(seconds * 1000).toISOString() : undefined;
+
+/** The year of a `YYYY-MM-DD` date, or nothing for anything else. */
+export const yearOf = (date: string | undefined): number | undefined => {
+    const match = /^(\d{4})-\d{2}-\d{2}/.exec(date ?? '');
+    return match === null ? undefined : Number(match[1]);
+};
 
 /** Digits required, not just finiteness: `Number('')` is 0 and would join
  *  against every other item missing an id. */
@@ -158,7 +166,7 @@ export function externalIds(item: RawPlexItem): { tmdb?: number; tvdb?: number; 
     return out;
 }
 
-type RawIdentity = { MediaContainer?: { version?: string } };
+type RawIdentity = { MediaContainer?: { version?: string; machineIdentifier?: string } };
 type RawAccount = { id?: number; name?: string };
 type RawSection = {
     key?: string;
@@ -220,8 +228,12 @@ const PLEX_TYPE_ARTIST = 8;
 const PAGE_SIZE = 500;
 const LOCK_READ_BATCH = 8;
 
-/** The server owner's fixed id in Plex's `/accounts` response. */
-const OWNER_ACCOUNT_ID = 1;
+/**
+ * The server owner's fixed id in Plex's `/accounts` response, and the
+ * `accountID` its history gives the owner's plays. A play from a webhook is
+ * kept under it too, so it lands on the row the hourly sync keeps.
+ */
+export const OWNER_ACCOUNT_ID = 1;
 
 export class PlexAdapter
     implements
@@ -240,9 +252,11 @@ export class PlexAdapter
     readonly type: ServiceId = 'plex';
     readonly id: string = 'plex';
     readonly tokenOwnerOnly = true;
+    readonly unlockHow = 'Edit, then the lock icon beside the field';
     readonly #http: ServiceHttp;
     readonly #defaultUser: string | undefined;
     #warnedUnverifiedOwner = false;
+    #machineIdentifier: string | undefined;
 
     constructor(config: Omit<ConfigByService['plex'], 'allow_metadata_repair'>, fetchImpl: typeof fetch = fetch) {
         this.#http = new ServiceHttp('plex', config, plexToken(config.api_key), fetchImpl);
@@ -251,11 +265,32 @@ export class PlexAdapter
 
     async getVersion(): Promise<string> {
         const body = await this.#http.get<RawIdentity>('/identity');
+        this.#keepMachineIdentifier(body);
         const version = body.MediaContainer?.version;
         if (version === undefined) {
             throw new ServiceError('UpstreamError', this.id, '/identity returned no version field');
         }
         return version;
+    }
+
+    /**
+     * The server's own id, which a webhook names as `Server.uuid`. Kept once
+     * read, here or by `getVersion` from the same endpoint, so a webhook costs
+     * no request after the first. A failed or empty read is not kept, so the
+     * next call asks again.
+     */
+    async machineIdentifier(): Promise<string> {
+        if (this.#machineIdentifier !== undefined) return this.#machineIdentifier;
+        this.#keepMachineIdentifier(await this.#http.get<RawIdentity>('/identity'));
+        if (this.#machineIdentifier === undefined) {
+            throw new ServiceError('UpstreamError', this.id, '/identity returned no machineIdentifier');
+        }
+        return this.#machineIdentifier;
+    }
+
+    #keepMachineIdentifier(body: RawIdentity): void {
+        const id = body.MediaContainer?.machineIdentifier;
+        if (typeof id === 'string' && id !== '') this.#machineIdentifier = id;
     }
 
     /**
@@ -351,9 +386,9 @@ export class PlexAdapter
      * which is which: unverified against a live server (question 3 for the
      * tester). Until answered: a non-zero `viewOffset` reads as `resume`, its
      * absence (or zero) as `next_up`. `getPlayback` reads this concurrently
-     * with sessions, exactly as `jellyfin.ts` reads `/Sessions` alongside its
-     * resumable list, and keeps only the resume half; `getNextUp` reads the
-     * same endpoint again and keeps only the other half.
+     * with sessions, exactly as `mediaBrowser.ts` reads `/Sessions` alongside
+     * its resumable list, and keeps only the resume half; `getNextUp` reads
+     * the same endpoint again and keeps only the other half.
      *
      * onDeck rows carry no per-user field in the documented shape: unlike
      * sessions, which are server-wide. A local token names exactly one
@@ -415,7 +450,14 @@ export class PlexAdapter
      *  a user with little or no history of their own. See F4. */
     static readonly #MAX_HISTORY_PAGES = 20;
 
-    async getWatchHistory(user: ServiceUser): Promise<PlaybackEntry[]> {
+    /**
+     * Pages a full history read may make: 200,000 server-wide rows. The read
+     * runs once per server and user, in the background, so it can be long; the
+     * cap is only there so a server that never stops answering cannot hold it.
+     */
+    static readonly #MAX_FULL_HISTORY_PAGES = 400;
+
+    async getWatchHistory(user: ServiceUser, opts: { full?: boolean; onTruncated?: () => void } = {}): Promise<PlaybackEntry[]> {
         // No accountID, no attribution: excluding is safer than guessing
         // whose watch this was.
         const isMine = (item: RawPlexItem): boolean => item.accountID !== undefined && String(item.accountID) === user.id;
@@ -436,18 +478,31 @@ export class PlexAdapter
         const rows = await this.#paged(
             start =>
                 `/status/sessions/history/all?X-Plex-Container-Start=${start}&X-Plex-Container-Size=${PAGE_SIZE}&sort=viewedAt:desc`,
-            { maxPages: PlexAdapter.#MAX_HISTORY_PAGES, stopEarly: collected => collected.filter(isMine).length >= PAGE_SIZE }
+            opts.full === true
+                ? { maxPages: PlexAdapter.#MAX_FULL_HISTORY_PAGES, stopEarly: () => false }
+                : { maxPages: PlexAdapter.#MAX_HISTORY_PAGES, stopEarly: collected => collected.filter(isMine).length >= PAGE_SIZE }
         );
 
-        return rows.filter(isMine).map(item => {
-            // viewedAt preferred: see the field comment on RawPlexItem.
-            const lastPlayed = epochToIso(item.viewedAt ?? item.lastViewedAt);
-            return {
-                ...this.#commonPlayback(user, item),
-                kind: 'watched' as const,
-                ...(lastPlayed === undefined ? {} : { lastPlayed })
-            };
-        });
+        // Every page full means the read stopped at the backstop, not at the end.
+        if (opts.full === true && rows.length >= PlexAdapter.#MAX_FULL_HISTORY_PAGES * PAGE_SIZE) opts.onTruncated?.();
+
+        // Music and other non-video plays share this history. A track carries
+        // its artist in `grandparentTitle`, so it would read as an episode.
+        const isVideo = (item: RawPlexItem): boolean => item.type === undefined || item.type === 'movie' || item.type === 'episode';
+
+        return rows
+            .filter(item => isMine(item) && isVideo(item))
+            .map(item => {
+                // viewedAt preferred: see the field comment on RawPlexItem.
+                const lastPlayed = epochToIso(item.viewedAt ?? item.lastViewedAt);
+                const releaseYear = item.type === 'movie' ? (item.year ?? yearOf(item.originallyAvailableAt)) : undefined;
+                return {
+                    ...this.#commonPlayback(user, item),
+                    kind: 'watched' as const,
+                    ...(lastPlayed === undefined ? {} : { lastPlayed }),
+                    ...(releaseYear === undefined ? {} : { releaseYear })
+                };
+            });
     }
 
     /**
@@ -637,7 +692,7 @@ export class PlexAdapter
      * Per-season watch state for every series in a show section.
      *
      * A second, independent read from `listUserLibrary`: deliberately not
-     * shared, the same reasoning `jellyfin.ts` documents on its own
+     * shared, the same reasoning `mediaBrowser.ts` documents on its own
      * `listUserSeasons`: independent failure is the point. Episodes come from
      * `?type=4` on the same paged endpoint, standard Plex library-type
      * filtering (1 movie, 2 show, 3 season, 4 episode), and carry
@@ -688,7 +743,7 @@ export class PlexAdapter
                     .sort((a, b) => a.season - b.season)
             }))
             // No external id, no join: see the identical filter in
-            // jellyfin.ts's listUserSeasons for why this is dropped rather
+            // mediaBrowser.ts's listUserSeasons for why this is dropped rather
             // than emitted as a second, seasons-only copy of the title.
             .filter(row => Object.keys(row.ids).length > 0);
     }
@@ -746,7 +801,7 @@ export class PlexAdapter
         const file = item.Media?.[0]?.Part?.[0];
         return {
             service: this.id,
-            // Mirrors jellyfin.ts: only a confirmed 'movie' or 'show' earns
+            // Mirrors mediaBrowser.ts: only a confirmed 'movie' or 'show' earns
             // that kind. Guessing 'movie' for anything else (an episode, a
             // season) would make diagnose/evidence.ts scan the wrong index
             // and silently miss real hits.

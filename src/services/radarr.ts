@@ -15,7 +15,9 @@ import {
     readProfileNames,
     readQualityProfiles,
     readRootFolders,
-    readTags
+    readTagNames,
+    readTags,
+    tagLabels
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
 import { readArrHistory } from './arrHistory.ts';
@@ -112,6 +114,7 @@ type RawMovie = {
     runtime?: number;
     images?: RawImage[] | null;
     added?: string | null;
+    tags?: number[] | null;
     movieFile?: { size?: number; quality?: { quality?: { name?: string } }; mediaInfo?: RawMediaInfo };
 };
 
@@ -317,7 +320,10 @@ export class RadarrAdapter
     }
 
     async getMediaDetails(id: string): Promise<MediaDetails> {
-        const m = await this.http.get<RawMovie>(`/api/v3/movie/${this.numericId('movie', id)}`);
+        const [m, tagNames] = await Promise.all([
+            this.http.get<RawMovie>(`/api/v3/movie/${this.numericId('movie', id)}`),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
         const ratings = flattenRatings(m.ratings);
         // No second read, unlike Sonarr's: Radarr embeds the file in the movie.
         const audioLanguages = readAudioLanguages(m.movieFile?.mediaInfo);
@@ -340,6 +346,7 @@ export class RadarrAdapter
                 ? {}
                 : { quality: m.movieFile.quality.quality.name }),
             ...(m.path === undefined ? {} : { path: fenceText(m.path, { service: this.id, field: 'path' }) }),
+            ...(tagNames === undefined ? {} : { tags: tagLabels(m.tags, tagNames) }),
             ids: {
                 ...(m.tmdbId === undefined ? {} : { tmdb: m.tmdbId }),
                 ...(m.imdbId === undefined ? {} : { imdb: m.imdbId })
@@ -420,7 +427,11 @@ export class RadarrAdapter
      * this is the same `/api/v3/movie` read `search` already does, via `#allMovies`.
      */
     async listLibrary(): Promise<IndexInput[]> {
-        const [movies, profileNames] = await Promise.all([this.#allMovies(), readProfileNames(this.http, this.id, this.libraryCache)]);
+        const [movies, profileNames, tagNames] = await Promise.all([
+            this.#allMovies(),
+            readProfileNames(this.http, this.id, this.libraryCache),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
 
         return movies.map(m => ({
             kind: 'movie' as const,
@@ -432,6 +443,7 @@ export class RadarrAdapter
             ...(m.genres === undefined
                 ? {}
                 : { genres: m.genres.map(g => fenceText(g, { service: this.id, field: 'genre' })) }),
+            ...(tagNames === undefined ? {} : { tags: { [this.id]: tagLabels(m.tags, tagNames) } }),
             ids: {
                 ...(m.tmdbId === undefined ? {} : { tmdb: m.tmdbId }),
                 ...(m.imdbId === undefined ? {} : { imdb: m.imdbId })

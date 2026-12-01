@@ -10,18 +10,22 @@ export const ServiceIdSchema = z.enum([
     'prowlarr',
     'bazarr',
     'jellyfin',
+    'emby',
     'seerr',
     'sabnzbd',
     'nzbget',
     'transmission',
     'qbittorrent',
+    'deluge',
     'plex',
     'profilarr',
     'cleanuparr',
     'reclaimerr',
+    'maintainerr',
     'dispatcharr',
     'shelfmark',
-    'grimmory'
+    'grimmory',
+    'suggestarr'
 ]);
 export type ServiceId = z.infer<typeof ServiceIdSchema>;
 
@@ -29,7 +33,7 @@ export type ServiceId = z.infer<typeof ServiceIdSchema>;
  * The download clients, as against the *arrs that send them releases: the
  * services pause_downloads takes, and the ones diagnose_media reads as a client.
  */
-export const DOWNLOAD_CLIENTS: readonly ServiceId[] = ['sabnzbd', 'nzbget', 'transmission', 'qbittorrent'];
+export const DOWNLOAD_CLIENTS: readonly ServiceId[] = ['sabnzbd', 'nzbget', 'transmission', 'qbittorrent', 'deluge'];
 
 /** Marks which services a `service` field takes; read and removed by `mcp/leanSchema.ts`. */
 export const SERVICES_KEY = 'x-arr-services';
@@ -83,7 +87,8 @@ export type KeyedServiceConfig = z.infer<typeof KeyedServiceSchema>;
 
 /**
  * Shelfmark, whose default is no authentication at all: every route is open and
- * there is no key to give.
+ * there is no key to give. Maintainerr has no authentication of its own, so its
+ * key is only for a proxy in front of it.
  */
 const OptionalKeyServiceSchema = z.strictObject({ ...BaseServiceShape, api_key: ApiKeyShape.api_key.optional() });
 type OptionalKeyServiceConfig = z.infer<typeof OptionalKeyServiceSchema>;
@@ -195,7 +200,7 @@ export type Instanced<T> = T & { readonly name?: string | undefined };
 export type BaseServiceConfig = Pick<KeyedServiceConfig, 'url' | 'timeout_ms' | 'permissions'>;
 
 /**
- * Jellyfin and Seerr only; the two services with their own
+ * Jellyfin, Emby and Seerr only; the services with their own
  * user concepts.
  *
  * `default_user` is optional on purpose: configuring a service purely so it
@@ -211,7 +216,7 @@ const MultiUserServiceSchema = z.strictObject({
 });
 export type MultiUserServiceConfig = z.infer<typeof MultiUserServiceSchema>;
 
-/** Plex alone gets the repair switch; Jellyfin repairs without one. */
+/** Plex alone gets the repair switch; Jellyfin and Emby repair without one. */
 const PlexServiceSchema = z.strictObject({
     ...MultiUserServiceSchema.shape,
     allow_metadata_repair: z.boolean().default(true)
@@ -259,7 +264,14 @@ const QbittorrentServiceSchema = z.strictObject({
 });
 type QbittorrentServiceConfig = z.infer<typeof QbittorrentServiceSchema>;
 
-export type AnyServiceConfig = KeyedServiceConfig | MultiUserServiceConfig | PlexServiceConfig | CredentialServiceConfig | QbittorrentServiceConfig;
+/** Deluge's Web UI: one password and no user name, which `auth.login` takes. */
+const PasswordServiceSchema = z.strictObject({
+    ...BaseServiceShape,
+    password: z.string().min(1)
+});
+type PasswordServiceConfig = z.infer<typeof PasswordServiceSchema>;
+
+export type AnyServiceConfig = KeyedServiceConfig | MultiUserServiceConfig | PlexServiceConfig | CredentialServiceConfig | QbittorrentServiceConfig | PasswordServiceConfig;
 
 /**
  * Which config shape each service id carries.
@@ -302,16 +314,20 @@ export type ConfigByService = {
     sabnzbd: For<'sabnzbd', Instanced<KeyedServiceConfig>>;
     nzbget: For<'nzbget', Instanced<CredentialServiceConfig>>;
     jellyfin: For<'jellyfin', MultiUserServiceConfig>;
+    emby: For<'emby', MultiUserServiceConfig>;
     seerr: For<'seerr', MultiUserServiceConfig>;
     plex: For<'plex', PlexServiceConfig>;
     transmission: For<'transmission', Instanced<CredentialServiceConfig>>;
     qbittorrent: For<'qbittorrent', Instanced<QbittorrentServiceConfig>>;
+    deluge: For<'deluge', Instanced<PasswordServiceConfig>>;
     profilarr: For<'profilarr', KeyedServiceConfig>;
     cleanuparr: For<'cleanuparr', KeyedServiceConfig>;
     reclaimerr: For<'reclaimerr', KeyedServiceConfig>;
+    maintainerr: For<'maintainerr', OptionalKeyServiceConfig>;
     dispatcharr: For<'dispatcharr', KeyedServiceConfig>;
     shelfmark: For<'shelfmark', OptionalKeyServiceConfig>;
     grimmory: For<'grimmory', GrimmoryServiceConfig>;
+    suggestarr: For<'suggestarr', KeyedServiceConfig>;
 };
 
 /**
@@ -459,9 +475,11 @@ const SERVICES = {
     sabnzbd: multi(KeyedServiceSchema),
     nzbget: multi(CredentialServiceSchema),
     jellyfin: single(MultiUserServiceSchema),
+    emby: single(MultiUserServiceSchema),
     seerr: single(MultiUserServiceSchema),
     transmission: multi(CredentialServiceSchema),
     qbittorrent: multi(QbittorrentServiceSchema),
+    deluge: multi(PasswordServiceSchema),
     plex: single(PlexServiceSchema),
     // Single only: Profilarr is the one place that owns profile config,
     // so two of them would mean two sources of truth.
@@ -470,12 +488,16 @@ const SERVICES = {
     cleanuparr: readOnly(KeyedServiceSchema),
     // Single only: one Reclaimerr owns one library's cleanup rules.
     reclaimerr: readOnly(KeyedServiceSchema),
+    // Single only: one Maintainerr owns one media server's cleanup rules.
+    maintainerr: readOnly(OptionalKeyServiceSchema),
     // Single only: one Dispatcharr serves one set of playlists.
     dispatcharr: readOnly(KeyedServiceSchema),
     // Single only: one Shelfmark holds one download queue and one set of requests.
     shelfmark: single(OptionalKeyServiceSchema),
     // Single only: one Grimmory is the book library, and get_library's book rows need one source.
-    grimmory: single(GrimmoryServiceSchema)
+    grimmory: single(GrimmoryServiceSchema),
+    // Single only: one SuggestArr files one stack's automated requests into one Seerr.
+    suggestarr: readOnly(KeyedServiceSchema)
 } satisfies Record<ServiceId, { schema: z.ZodType; traits: ServiceTraits }>;
 
 export const serviceTraits = (type: ServiceId): ServiceTraits => SERVICES[type].traits;
@@ -499,7 +521,7 @@ const ServicesSchema = z
     )
     .superRefine((services, ctx) => {
         /**
-         * Jellyfin and Seerr issue one admin-scoped key that can answer for
+         * Jellyfin, Emby and Seerr issue one admin-scoped key that can answer for
          * anybody, which is what `allow_other_users` governs. A Plex
          * `X-Plex-Token` is scoped to a single account (`PlexAdapter` never
          * reads this flag and always reports account 1 as the only user) so
@@ -726,8 +748,11 @@ export const AuthSchema = z.strictObject({
     management_keys: z.array(ManagementKeySchema).optional()
 });
 
-export const MediaServerIdSchema = z.enum(['jellyfin', 'plex']);
+export const MediaServerIdSchema = z.enum(['jellyfin', 'emby', 'plex']);
 export type MediaServerId = z.infer<typeof MediaServerIdSchema>;
+
+/** What messages call each media server. */
+export const MEDIA_SERVER_NAMES: Readonly<Record<MediaServerId, string>> = { jellyfin: 'Jellyfin', emby: 'Emby', plex: 'Plex' };
 
 export const mediaServersIn = (services: Readonly<Record<string, unknown>>): MediaServerId[] =>
     MediaServerIdSchema.options.filter(id => services[id] !== undefined);
@@ -862,17 +887,25 @@ function unknownTopLevelKeys(keys: readonly string[]): string {
 export const ConfigSchema = z.strictObject(ConfigShape, {
     error: issue => (issue.code === 'unrecognized_keys' ? unknownTopLevelKeys(issue.keys) : undefined)
 }).superRefine((config, ctx) => {
-    // `jellyfin` and `plex` are distinct, individually valid keys, so the two
-    // together are admitted, and this rule says which one the tools default to.
-    // Refused rather than guessed: a silent default would send a Plex question
-    // to Jellyfin, or the reverse.
+    // `jellyfin`, `emby` and `plex` are distinct, individually valid keys, so
+    // two of them together are admitted, and this rule says which one the tools
+    // default to. Refused rather than guessed: a silent default would send a
+    // Plex question to Jellyfin, or the reverse. A third is refused outright:
+    // the tools hold one primary and one secondary media server.
     const configured = mediaServersIn(config.services);
     const primary = config.primary_media_server;
+    if (configured.length > 2) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['services'],
+            message: `at most two of ${configured.join(', ')} can be configured together: remove one`
+        });
+    }
     if (configured.length === 2 && primary === undefined) {
         ctx.addIssue({
             code: 'custom',
             path: ['primary_media_server'],
-            message: 'set to jellyfin or plex: both are configured, so arr-mcp needs to know which one the tools default to'
+            message: `set to ${configured.join(' or ')}: both are configured, so arr-mcp needs to know which one the tools default to`
         });
     }
     if (primary !== undefined && !configured.includes(primary)) {

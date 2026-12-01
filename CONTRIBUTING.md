@@ -28,7 +28,8 @@ the test.
 - **Plex.** Other versions and library layouts, especially managed user tokens.
 - **Whisparr V2.** History, wanted, manual import and a few others are missing
   because they need captures from a live instance.
-- **Cleanuparr with Transmission.** Only tested with qBittorrent so far.
+- **Cleanuparr with Transmission or Deluge.** Only tested with qBittorrent so
+  far.
 - **Proxmox installer.** One person has reported a working install, and arm64
   is untested.
 
@@ -38,11 +39,9 @@ test a branch, ask for a preview image (see
 [Adding a service adapter](#adding-a-service-adapter)).
 
 Adapters I would accept but will not build myself, because I don't run them:
-Emby ([#500](../../issues/500)), Deluge ([#499](../../issues/499)),
-Maintainerr ([#441](../../issues/441)), Sportarr
-([#431](../../issues/431)) and Listenarr ([#432](../../issues/432)). Listenarr
-also needs an argument for a stability waiver, since every release so far is
-beta or canary.
+Sportarr ([#431](../../issues/431)) and Listenarr ([#432](../../issues/432)).
+Listenarr also needs an argument for a stability waiver, since every release so
+far is beta or canary.
 
 ## The three gates
 
@@ -116,12 +115,6 @@ deliberately will not do on its own:
   so they are ignored in both the `npm` and `docker` ecosystems. Bumping Node
   is a deliberate, hand-written change.
 
-`package.json` carries one npm override. `minimatch` is forced to `^11` to
-clear GHSA-g3hv-75wg-m249 while eslint, `@eslint/config-array` and
-typescript-eslint still asked for `^10`. Remove the override once
-`npm view eslint dependencies.minimatch` and the same for the other two all
-accept 11, and drop it as a `chore(deps)` commit.
-
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/): release-please
@@ -161,14 +154,22 @@ tool's own description text and an entry in `DEPRECATIONS`
 A new write tool needs a `TOOL_SERVICES` entry and a `WRITE_TOOLS` entry, or it
 is listed on every stack.
 
-Tool count has a ceiling because model accuracy degrades measurably past roughly
-40 tools. There are 53 now, so the ceiling is passed and `test/app.test.ts`
-fails on a fifty-fourth. New capability extends an existing
-tool wherever it can.
-Where it can't, a new tool is possible, but raising the ceiling needs a good
-reason: the pull request says why no existing tool can carry the capability and
-why it is worth the cost to every other tool, and it raises the limit in that
-test as a visible part of the change.
+Fewer tools is better, and the bar for adding one is high. Every tool's name,
+description and schema is sent on every request a client makes, so each tool is
+a standing cost on the context of everyone using the server, and model accuracy
+degrades measurably past roughly 40 tools. There are 53 now, so the ceiling is
+passed and `test/app.test.ts` fails on a fifty-fourth. Descriptions are capped
+there too, 1,000 characters each and 33,000 together, so new text needs a
+matching trim somewhere else.
+
+New capability extends an existing tool wherever it can: another parameter or
+mode on a tool a client already knows costs far less than another entry point.
+Two tools that overlap enough to merge, and a tool nothing needs, are worth a
+pull request of their own. Where a capability genuinely cannot live on an
+existing tool, a new tool is possible, but it has to make its case: the pull
+request says why no existing tool can carry it and why it is worth the cost to
+every other tool, and it raises the limit in that test as a visible part of the
+change. Room under a raised ceiling is not itself a reason.
 
 **Prompt names are public surface too.** A client that has surfaced
 `whats_wrong` as a slash command breaks when it is renamed, exactly as a saved
@@ -266,11 +267,11 @@ service in no slot at all is a different product.
 
   **The design constraint.** Music sits in the merged index as its own `kind`,
   `artist`, and joins because its identity is a MusicBrainz MBID: a GUID, where
-  films and series key on integer TMDB, TVDB and IMDb ids. Jellyfin publishes the
-  same GUID on an album artist and Plex on an artist in a music section, so the
-  join works, and it is namespaced by kind, so an MBID can never collide with
-  the integer spaces. `get_media_details` answers for an artist by Lidarr id,
-  and refuses one asked for by title, naming `get_media_details` with
+  films and series key on integer TMDB, TVDB and IMDb ids. Jellyfin and Emby
+  publish the same GUID on an album artist and Plex on an artist in a music
+  section, so the join works, and it is namespaced by kind, so an MBID can never
+  collide with the integer spaces. `get_media_details` answers for an artist by
+  Lidarr id, and refuses one asked for by title, naming `get_media_details` with
   `detail: "full"` for the albums and `get_library`'s `kind: "artist"` for the
   artist list, rather than reporting it as absent. `diagnose_media` walks an artist,
   by name or by Lidarr id. `fix_metadata` repairs an artist's music by
@@ -291,20 +292,8 @@ service in no slot at all is a different product.
   and no per-album quality, which is why the library rows on artists and albums
   live under `get_media_details`.
 
-**Downloaded: where a grab actually lands**
-
-- **Deluge** ([#499](../../issues/499)). The last mainstream client this server cannot talk to. Same slot
-  as SABnzbd, NZBGet, Transmission and qBittorrent, documented JSON-RPC, no new
-  tool.
-  Its one wrinkle is that the Web UI talks to a separate daemon, so a reachable
-  Web UI with a disconnected daemon is a failure mode `testConnection` has to
-  report as itself rather than as a generic upstream error.
-
 **Imported and played: the library a person opens**
 
-- **Emby** ([#500](../../issues/500)). Jellyfin's ancestor, near-identical API, and therefore the cheapest
-  adapter on this list, plausibly a variant of the Jellyfin one rather than a
-  new file.
 - **Plex: more testers.** The adapter has shipped. Its nine read endpoints
   were captured from a volunteer's live 1.43.3.10896 and are contracted in
   `test/contract.test.ts`; `trigger_scan` and `fix_metadata` have run on live
@@ -430,11 +419,12 @@ around them.
    `src/services/sonarr.ts` is the simplest example; `src/services/transmission.ts`
    and `src/services/qbittorrent.ts` are the most unusual.
    A media server implements `PlaybackCapable`, `UserLibraryCapable` and
-   `UserDirectoryCapable` (together `MediaServerAdapter`) and exactly one may
-   be configured, because `get_library`'s `presence` join needs a single
+   `UserDirectoryCapable` (together `MediaServerAdapter`). At most two may be
+   configured, and with two `primary_media_server` names the one
+   `get_library`'s `presence` join reads, because that join needs a single
    counterparty.
 6. **Decide whether it can be configured twice**, and say so in the adapter.
-   Nine of the nineteen services can be. Copying `jellyfin.ts` gets you
+   Ten of the twenty-three services can be. Copying `plex.ts` gets you
    `readonly id: string = '<type>'`, the *single*-instance shape, which fails
    closed if wrong. Making it multi-instance is four moves:
 
@@ -492,10 +482,10 @@ tasks whose names contain "Refresh", only one of which is the library scan, and
 Jellyfin's task names are localised (a Dutch server returns "Mediabibliotheek
 scannen").
 
-Eight of the nineteen services publish no usable OpenAPI spec, and two more
-have hand-written adapters anyway, so the adapter
-interface is defined by us and must stay hand-writable. Code generation is an
-implementation detail inside an adapter, never the shape of the contract.
+Nine of the twenty-three services publish no usable OpenAPI spec, and five more
+have hand-written adapters anyway, so the adapter interface is defined by us and
+must stay hand-writable. Code generation is an implementation detail inside an
+adapter, never the shape of the contract.
 
 A spec-less service has nothing for the nightly drift job to fetch: its
 contract is the fields declared in `test/contract.test.ts`, checked against
@@ -586,15 +576,22 @@ when either changes, so **review `specs/` in that diff**; the generated files
 are output, not meant to be read by hand.
 
 Radarr, Sonarr, Whisparr, Lidarr, Prowlarr, Jellyfin, Seerr, Profilarr and Grimmory are generated.
-Bazarr, SABnzbd, NZBGet, Transmission, qBittorrent, Plex and Cleanuparr publish no usable spec
-and are hand-written against recorded fixtures. Reclaimerr publishes OpenAPI at
-`/api/v1/openapi.json`, but its adapter reads seven endpoints and is
-hand-written too, against fixtures captured from 0.6.5. Dispatcharr serves
-OpenAPI only at runtime (`/api/swagger.json`), with nothing committed for the
-nightly check to fetch, so its adapter is hand-written against fixtures
-captured from 0.33.0 and pins the minor it was written for instead. Shelfmark
-publishes no spec, only a written API page, and is hand-written against fixtures
-captured from v1.6.1.
+Bazarr, SABnzbd, NZBGet, Transmission, qBittorrent, Deluge, Plex and Cleanuparr
+publish no usable spec and are hand-written against recorded fixtures.
+Reclaimerr publishes OpenAPI at `/api/v1/openapi.json`, but its adapter reads
+seven endpoints and is hand-written too, against fixtures captured from 0.6.5.
+Dispatcharr serves OpenAPI only at runtime (`/api/swagger.json`), with nothing
+committed for the nightly check to fetch, so its adapter is hand-written against
+fixtures captured from 0.33.0 and pins the minor it was written for instead.
+Shelfmark publishes no spec, only a written API page, and is hand-written
+against fixtures captured from v1.6.1. SuggestArr serves OpenAPI at runtime on
+its public `/api/v1`, and its adapter reads few enough fields that it is not
+vendored either, against fixtures captured from v3.5.0. Maintainerr serves
+OpenAPI only at
+runtime (`/api/swagger-json`), so its adapter is hand-written against fixtures
+captured from 3.33.0. Emby serves its swagger only from the running server, so
+its dialect of the Jellyfin adapter is contracted against fixtures captured
+from 4.10.2.0.
 
 ### The nightly compatibility check
 
@@ -607,8 +604,8 @@ mapper. A red run means either; the PR body names the failing entries.
 
 The PR is opened with the default `GITHUB_TOKEN`, which GitHub refuses to let
 trigger other workflows, so it arrives with no status checks. Close and reopen
-it to run CI. The eight hand-written services are invisible to this check: only a
-live call catches their drift.
+it to run CI. The twelve hand-written services are invisible to this check: only
+a live call catches their drift.
 
 Two things worth knowing before you touch this:
 

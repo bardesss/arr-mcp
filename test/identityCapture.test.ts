@@ -329,9 +329,10 @@ describe('the other anonymisers', () => {
         expect(registered("{ name: 'history', path: '/api/v1/history?pageSize=20', anonymise: anonymiseProwlarrHistory },")).toBe(1);
         expect(registered("            path: '/api/v1/indexer',\n            anonymise: body => (Array.isArray(body) ? (body as Row[]).map(anonymiseProwlarrIndexer) : body)")).toBe(1);
         expect(registered("{ name: 'system-info', path: '/System/Info', anonymise: anonymiseJellyfinSystemInfo },")).toBe(1);
+        expect(registered("emby: scrubbed([\n        { name: 'system-info', path: '/System/Info' },")).toBe(1);
         expect(registered("{ name: 'configuration-seeker', path: '/api/configuration/seeker', anonymise: anonymiseCleanuparrSeeker },")).toBe(1);
         // No other capture of these endpoints goes around them.
-        expect(source.match(/\{ name: '(?:indexerstats|system-info|configuration-seeker|server-stats|warnings)'/g)).toHaveLength(5);
+        expect(source.match(/\{ name: '(?:indexerstats|system-info|configuration-seeker|server-stats|warnings)'/g)).toHaveLength(6);
         expect(source.match(/path: '\/api\/v1\/history/g)).toHaveLength(1);
     });
 

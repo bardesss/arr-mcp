@@ -7,7 +7,7 @@ import { servicesOnly } from '../core/gather.ts';
 import { filmOrSeriesMatch, isFilmOrSeries, type FilmOrSeries } from '../core/resolver.ts';
 import { DetailSchema, LimitSchema, READ_ONLY, listText, toolInput, type DetailLevel } from '../core/shape.ts';
 import { titled } from '../core/labels.ts';
-import { libraryLine } from './getLibrary.ts';
+import { libraryLine, withShownTags } from './getLibrary.ts';
 import { logger } from '../core/logger.ts';
 import { enrichWithImdb } from '../metadata/enrich.ts';
 import { SeerrAdapter } from '../services/seerr.ts';
@@ -34,7 +34,7 @@ export async function buildGetMediaDetails(
     const adapter = resolveInstance(adapters, opts.service, opts.instance);
     if (!hasMediaDetails(adapter)) {
         throw new ServiceError('NotFound', adapter.id, `${adapter.id} has no media details to return`, {
-            remedy: 'Only radarr, sonarr, whisparr, lidarr, jellyfin, plex and grimmory can answer get_media_details.'
+            remedy: 'Only radarr, sonarr, whisparr, lidarr, jellyfin, emby, plex and grimmory can answer get_media_details.'
         });
     }
 
@@ -256,10 +256,11 @@ export async function buildResolvedMediaDetails(
         .filter(h => h.item !== found && h.rank === bestRank)
         .map(h => h.item)
         .filter(isFilmOrSeries);
-    const best: ResolvedMediaDetails =
+    const best: ResolvedMediaDetails = withShownTags(
         others.length === 0
             ? found
-            : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) };
+            : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) }
+    );
 
     if (opts === undefined || opts.detail !== 'full' || best.kind !== 'series') return best;
 
@@ -357,6 +358,7 @@ function recordLine(result: MediaDetails | ResolvedMediaDetails): string {
     // A book's `monitored` is always false: Grimmory monitors nothing.
     if (result.monitored !== undefined && result.kind !== 'book') facts.push(result.monitored ? 'monitored' : 'unmonitored');
     if (result.quality !== undefined) facts.push(result.quality);
+    if (result.tags !== undefined && result.tags.length > 0) facts.push(`tags: ${result.tags.join(' ')}`);
     return `${titled(result.title, result.year)}: ${[...facts, ...blocklisted].join(', ')}`;
 }
 
@@ -368,7 +370,7 @@ const GetMediaDetailsInput = toolInput({
         .describe(
             'A title, matched against every title the services know (original and alternate titles too). When other items match equally well, the answer carries `ambiguous: true` and their `candidates`. A title not in your library is refused with what a metadata lookup knows of it, so no other search is needed.'
         ),
-    service: serviceOf(['radarr', 'sonarr', 'whisparr', 'lidarr', 'jellyfin', 'plex', 'grimmory']).optional().describe('With `id`: one service’s own view.'),
+    service: serviceOf(['radarr', 'sonarr', 'whisparr', 'lidarr', 'jellyfin', 'emby', 'plex', 'grimmory']).optional().describe('With `id`: one service’s own view.'),
     instance: z.string().optional().describe(INSTANCE_PARAM_DESCRIPTION),
     id: z.string().min(1).optional().describe("The item's id within that service."),
     detail: DetailSchema,
@@ -396,7 +398,7 @@ export function registerGetMediaDetails(
             annotations: READ_ONLY,
             ...(mediaCards ? { _meta: mediaCardsToolMeta() } : {}),
             description:
-                'Everything known about one item. A title as `query` returns the merged record (acquisition, watch state, ratings, presence across services); `service` plus `id` returns that service\'s raw view, for checking a join that looks wrong. A series carries `seasons` with per-season watched, on-disk, aired and total counts[[sonarr|whisparr: , and `monitored`, the *arr\'s own flag: check it before delete_episode_files, because deleting a monitored season\'s files makes it download them again]]. At `detail: "full"` a series lists its episodes[[lidarr:  and a Lidarr artist its albums with their ids]]. `audioLanguages` (per episode for a series, on the record for a film) are the tracks read off the file: that, not a `MULTi` release name, answers "is the dub here". [[reclaimerr: With Reclaimerr, `cleanup` says what will delete or move it, and when.]] Field reference: arr://docs/get_media_details.' +
+                'Everything known about one item. A title as `query` returns the merged record (acquisition, watch state, ratings, presence across services); `service` plus `id` returns that service\'s raw view, for checking a join that looks wrong. A series carries `seasons` with per-season watched, on-disk, aired and total counts[[sonarr|whisparr: , and `monitored`, the *arr\'s own flag: check it before delete_episode_files, because deleting a monitored season\'s files makes it download them again]]. At `detail: "full"` a series lists its episodes[[lidarr:  and a Lidarr artist its albums with their ids]]. `audioLanguages` (per episode for a series, on the record for a film) are the tracks read off the file: that, not a `MULTi` release name, answers "is the dub here". [[reclaimerr|maintainerr: With {{or: reclaimerr=Reclaimerr; maintainerr=Maintainerr}}, `cleanup` says what will delete or move it, and when.]] Field reference: arr://docs/get_media_details.' +
                 withBoth(mediaServerIds, 'With two media servers, `media_servers` says which has it and under which `itemId`.'),
             /**
              * One item, and the only tool answering in two different shapes:

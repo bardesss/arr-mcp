@@ -46,6 +46,10 @@ export const ICONS: Record<ServiceId, string> = {
             '<path d="M6.5 11.5h4M13.5 11.5h4"/>'
     ),
     jellyfin: draw('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8.5 6 3.5-6 3.5z"/>'),
+    // A play button on a stand: a media server again, and Jellyfin's square and
+    // Plex's tall shelf are taken, so the outline is the round one, with a line
+    // under it for the box it runs on. Not Emby's own mark, which is a brand.
+    emby: draw('<circle cx="12" cy="11" r="8"/><path d="m10 7.5 5 3.5-5 3.5z"/><path d="M8 21.5h8"/>'),
     // Jellyfin is a screen mid-playback; this one is the server behind it, a
     // library you browse (the two lines) over a title you play (the triangle),
     // split by one shelf. Not Plex's arc-and-triangle mark, which this avoids.
@@ -73,6 +77,8 @@ export const ICONS: Record<ServiceId, string> = {
         '<rect x="3" y="3" width="18" height="18" rx="3"/>' +
             '<path d="M9 7.5v9m0 0-2.5-2.5M9 16.5l2.5-2.5"/><path d="M15 16.5v-9m0 0-2.5 2.5M15 7.5l2.5 2.5"/>'
     ),
+    // A drop, for the flood in Deluge's name, with a download arrow inside it.
+    deluge: draw('<path d="M12 2.5c-3 4-6.5 7.5-6.5 11.5a6.5 6.5 0 0 0 13 0c0-4-3.5-7.5-6.5-11.5Z"/><path d="M12 9v7.5"/><path d="m9 13.5 3 3 3-3"/>'),
     // Sliders, not a chart: Profilarr's category is config management, and the
     // old mark (lines plus a jagged trend) read as analytics instead.
     profilarr: draw(
@@ -82,12 +88,15 @@ export const ICONS: Record<ServiceId, string> = {
     cleanuparr: draw('<path d="M19 3 11 11"/><path d="M8 10.5 13.5 16l-2 5.5c-3-.5-6.5-2.5-8.5-6.5Z"/><path d="m8.5 16 2-2"/>'),
     // A bin: rules decide what goes in it.
     reclaimerr: draw('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 14h10l1-14"/><path d="M10 11v6M14 11v6"/>'),
+    // An hourglass: cleanup that waits out a collection's days before it acts.
+    maintainerr: draw('<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>'),
     // A TV: the category is live TV.
     dispatcharr: draw('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m8 2 4 4 4-4"/>'),
     // An open book: the category is books.
     shelfmark: draw('<path d="M12 7c-2-2-5-2.5-9-2.5v14c4 0 7 .5 9 2.5 2-2 5-2.5 9-2.5v-14c-4 0-7 .5-9 2.5Z"/><path d="M12 7v14"/>'),
     // An open book on a shelf: the category is a book library.
-    grimmory: draw('<path d="M12 4c-1.5-1.5-3.5-2-6.5-2v11c3 0 5 .5 6.5 2 1.5-1.5 3.5-2 6.5-2V2c-3 0-5 .5-6.5 2Z"/><path d="M12 4v11"/><path d="M3 18.5h18"/><path d="M5 22v-3.5M19 22v-3.5"/>')
+    grimmory: draw('<path d="M12 4c-1.5-1.5-3.5-2-6.5-2v11c3 0 5 .5 6.5 2 1.5-1.5 3.5-2 6.5-2V2c-3 0-5 .5-6.5 2Z"/><path d="M12 4v11"/><path d="M3 18.5h18"/><path d="M5 22v-3.5M19 22v-3.5"/>'),
+    suggestarr: draw('<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15v4M17 17h4"/>')
 };
 
 /**

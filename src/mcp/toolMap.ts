@@ -18,11 +18,13 @@ const NAMES: ReadonlyArray<readonly [ServiceId, string]> = [
     ['whisparr', 'Whisparr'],
     ['lidarr', 'Lidarr'],
     ['jellyfin', 'Jellyfin'],
+    ['emby', 'Emby'],
     ['plex', 'Plex'],
     ['sabnzbd', 'SABnzbd'],
     ['nzbget', 'NZBGet'],
     ['transmission', 'Transmission'],
     ['qbittorrent', 'qBittorrent'],
+    ['deluge', 'Deluge'],
     ['shelfmark', 'Shelfmark'],
     ['grimmory', 'Grimmory'],
     ['seerr', 'Seerr'],
@@ -31,6 +33,8 @@ const NAMES: ReadonlyArray<readonly [ServiceId, string]> = [
     ['bazarr', 'Bazarr'],
     ['cleanuparr', 'Cleanuparr'],
     ['reclaimerr', 'Reclaimerr'],
+    ['maintainerr', 'Maintainerr'],
+    ['suggestarr', 'SuggestArr'],
     ['dispatcharr', 'Dispatcharr']
 ];
 

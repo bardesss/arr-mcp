@@ -17,6 +17,7 @@ import type { Config, ServiceId } from '../src/config/schema.ts';
 import {
     apiKeyHeader,
     basicAuth,
+    delugeSession,
     embyToken,
     plexToken,
     grimmorySession,
@@ -28,7 +29,11 @@ import {
 } from '../src/core/auth.ts';
 import { parseEventStream } from '../src/core/eventStream.ts';
 import { ServiceHttp } from '../src/core/http.ts';
+import { EMBY } from '../src/services/emby.ts';
+import { JELLYFIN } from '../src/services/jellyfin.ts';
 import { parseServiceFilter } from './lib/captureArgs.ts';
+import { DELUGE_ENDPOINTS } from './lib/delugeCapture.ts';
+import { anonymiseActivityLog, anonymiseLogUser, EmbyScrubber } from './lib/embyCapture.ts';
 import {
     anonymiseLidarrAlbum,
     anonymiseLidarrArtist,
@@ -68,6 +73,7 @@ import {
     anonymiseNzbgetRows,
     anonymiseNzbgetStatus,
     createAccountIdMapper,
+    fakeTrackerHosts,
     hostsInAuthorityPosition,
     hostsOf,
     neutralisePlexWatchState,
@@ -152,6 +158,27 @@ const firstSeriesWithFiles = (body: unknown): number | undefined => {
     }
     return undefined;
 };
+
+/**
+ * The user Emby's per-user captures read as: the first who is not an
+ * administrator, else the first. The API key's own administrator is often an
+ * account nobody watches on, and a per-user fixture from a user with no watch
+ * state has no rows to contract against.
+ */
+const embyViewer = (captured: Map<string, unknown>): string | undefined => {
+    const users = captured.get('users');
+    if (!Array.isArray(users)) return undefined;
+    type User = { Id?: string; Policy?: { IsAdministrator?: boolean } };
+    const viewer = (users as User[]).find(u => u.Policy?.IsAdministrator === false) ?? (users as User[])[0];
+    return viewer?.Id;
+};
+
+const embyScrubber = new EmbyScrubber();
+/** A session's user, which the scrub has made `User 2`, in the `userN` shape the fixture guard asks of a `UserName`. */
+const userNameOf = (name: string, fallback: number): string => `user${/^User (\d+)$/.exec(name)?.[1] ?? fallback}`;
+/** The scrub every Emby capture gets (see `EmbyScrubber`), then the endpoint's own anonymiser. */
+const scrubbed = (endpoints: Endpoint[]): Endpoint[] =>
+    endpoints.map(e => ({ ...e, anonymise: (body, captured) => (e.anonymise ?? (b => b))(embyScrubber.scrub(body), captured) }));
 
 /**
  * The captured series most likely to actually enumerate episodes.
@@ -255,7 +282,10 @@ const neutraliseResumeState = (body: unknown): unknown => {
                           PlayCount: 1,
                           IsFavorite: false,
                           LastPlayedDate: `2026-01-0${i + 1}T20:00:00.0000000Z`,
-                          PlaybackPositionTicks: 18_000_000_000 * (i + 1),
+                          // Zero stays zero: Emby puts a series' next episode
+                          // in this read at position zero, and that zero is
+                          // what tells it from a part-watched row.
+                          PlaybackPositionTicks: (item.UserData as Row).PlaybackPositionTicks === 0 ? 0 : 18_000_000_000 * (i + 1),
                           ...('PlayedPercentage' in (item.UserData as Row) ? { PlayedPercentage: 25 * (i + 1) } : {})
                       }
         }))
@@ -330,17 +360,7 @@ const anonymiseTorrents = (body: unknown): unknown => {
     if (!Array.isArray(body)) return body;
     const seen = new Set<unknown>();
     const kept = (body as Row[]).filter(row => !seen.has(row.state) && seen.add(row.state));
-    const hosts = new Map<string, string>();
-    const trackerHost = (url: unknown): string => {
-        let host = '';
-        try {
-            host = new URL(String(url)).hostname;
-        } catch {
-            /* an unparseable tracker still gets a host of its own */
-        }
-        if (!hosts.has(host)) hosts.set(host, `tracker-${hosts.size + 1}.example.test`);
-        return hosts.get(host)!;
-    };
+    const trackerHost = fakeTrackerHosts();
     return kept.slice(0, 5).map((row, i) => anonymiseTorrent(row, i, trackerHost));
 };
 
@@ -990,6 +1010,163 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: neutraliseWatchState
         }
     ],
+    // Every one also goes through `EmbyScrubber`, in this order.
+    emby: scrubbed([
+        { name: 'system-info', path: '/System/Info' },
+        {
+            name: 'users',
+            path: '/Users',
+            // `Prefix` is the first letter of the name it replaces. The scrub
+            // replaces each name in the fixtures after this one too.
+            anonymise: body =>
+                Array.isArray(body)
+                    ? (body as Row[]).map((u, i) => {
+                          if (typeof u.Name === 'string') embyScrubber.rename(u.Name, `User ${i + 1}`);
+                          return { ...u, Name: replaceIfString(u.Name, `User ${i + 1}`), ...(u.Prefix === undefined ? {} : { Prefix: 'U' }) };
+                      })
+                    : body
+        },
+        // Not anonymised beyond the scrub, as for Jellyfin: `Key` is what identifies the scan.
+        { name: 'scheduled-tasks', path: '/ScheduledTasks' },
+        // Captured while a client is playing something, so a row carries `NowPlayingItem`.
+        {
+            name: 'sessions',
+            path: '/Sessions',
+            anonymise: body =>
+                Array.isArray(body)
+                    ? (body as Row[]).map((s, i) => (typeof s.UserName === 'string' ? { ...s, UserName: userNameOf(s.UserName, i + 1) } : s))
+                    : body
+        },
+        {
+            name: 'items-search',
+            // `de`, not Jellyfin's `a`: Emby matches the start of a word, from
+            // two letters, and a single letter finds nothing. `ProductionYear`
+            // is in `Fields` because Emby sends no year without it (see
+            // EMBY.yearField). EnableImages=false is the capture-only trim
+            // items-library uses.
+            path: '/Items?searchTerm=de&Recursive=true&IncludeItemTypes=Movie,Series&Limit=5&Fields=ProviderIds,ProductionYear&EnableImages=false'
+        },
+        {
+            name: 'items-library',
+            path: captured => {
+                const id = embyViewer(captured);
+                return id === undefined
+                    ? undefined
+                    : `/Items?userId=${id}&Recursive=true&IncludeItemTypes=Movie,Series` +
+                      '&Fields=ProviderIds,Genres,OriginalTitle,RecursiveItemCount,ProductionYear&EnableUserData=true&EnableImages=false&Limit=20';
+            },
+            anonymise: neutraliseWatchState
+        },
+        {
+            name: 'watch-target',
+            // Emby's per-user item read: `/Items/{id}?userId=` answers 404 here.
+            path: captured => {
+                const userId = embyViewer(captured);
+                const items = (captured.get('items-library') as { Items?: { Id?: string }[] } | undefined)?.Items;
+                const itemId = Array.isArray(items) ? items[0]?.Id : undefined;
+                return userId === undefined || itemId === undefined ? undefined : `/Users/${userId}/Items/${itemId}`;
+            },
+            anonymise: body => ({ ...(body as Row), UserData: { Played: false } })
+        },
+        {
+            name: 'album-artists',
+            path: captured => {
+                const id = embyViewer(captured);
+                return id === undefined
+                    ? undefined
+                    : `/Artists/AlbumArtists?userId=${id}&Recursive=true&Fields=ProviderIds&Limit=20&StartIndex=0`;
+            },
+            // A public-domain recording on the test server, so the scrub is all it needs.
+        },
+        {
+            name: 'resume',
+            // `MediaTypes=Video` is what makes Emby answer at all: see EMBY.resume.
+            path: captured => {
+                const id = embyViewer(captured);
+                return id === undefined ? undefined : `/Users/${id}/Items/Resume?MediaTypes=Video&Limit=500&EnableImages=false`;
+            },
+            anonymise: neutraliseResumeState
+        },
+        {
+            name: 'next-up',
+            path: captured => {
+                const id = embyViewer(captured);
+                return id === undefined ? undefined : `/Shows/NextUp?userId=${id}&LegacyNextUp=true&EnableImages=false`;
+            }
+        },
+        {
+            name: 'show-episodes',
+            path: captured => {
+                const userId = embyViewer(captured);
+                const seriesId = richestSeriesId(captured.get('items-library'));
+                return userId === undefined || seriesId === undefined
+                    ? undefined
+                    : `/Shows/${seriesId}/Episodes?userId=${userId}&EnableUserData=true&EnableImages=false&Fields=Path`;
+            },
+            anonymise: neutraliseWatchState
+        },
+        // fix_metadata's reads, as the adapter makes them. `Settings` is what
+        // carries the locks Emby's re-identify would clear, which the repair
+        // checks before it offers a token: a series' own and its episodes' as
+        // the server holds them, with no user.
+        {
+            name: 'episode-metadata',
+            path: captured => {
+                const userId = embyViewer(captured);
+                const seriesId = richestSeriesId(captured.get('items-library'));
+                return userId === undefined || seriesId === undefined
+                    ? undefined
+                    : `/Shows/${seriesId}/Episodes?userId=${userId}&Fields=Path,ProviderIds,Settings&EnableImages=false`;
+            },
+            anonymise: neutraliseWatchState
+        },
+        {
+            name: 'series-locks',
+            path: captured => {
+                const seriesId = richestSeriesId(captured.get('items-library'));
+                return seriesId === undefined ? undefined : `/Items?ids=${seriesId}&Fields=Settings&EnableImages=false`;
+            }
+        },
+        {
+            name: 'episode-locks',
+            path: captured => {
+                const seriesId = richestSeriesId(captured.get('items-library'));
+                return seriesId === undefined ? undefined : `/Shows/${seriesId}/Episodes?Fields=Settings&EnableImages=false`;
+            }
+        },
+        {
+            name: 'film-metadata',
+            path: captured => {
+                const userId = embyViewer(captured);
+                const items = (captured.get('items-library') as { Items?: { Id?: string; Type?: string }[] } | undefined)?.Items;
+                const filmId = Array.isArray(items) ? items.find(i => i.Type === 'Movie')?.Id : undefined;
+                return userId === undefined || filmId === undefined
+                    ? undefined
+                    : `/Items?userId=${userId}&ids=${filmId}&Fields=Path,ProviderIds,Settings,ProductionYear&EnableImages=false`;
+            },
+            anonymise: neutraliseWatchState
+        },
+        // Nothing reads an Emby log entry's sentence: a play of an item deleted
+        // since is left out there. A play's is kept as Emby writes it once the
+        // scrub has renamed its user; the rest become placeholders, and
+        // `Overview` goes in the scrub.
+        {
+            name: 'activity-log',
+            path: '/System/ActivityLog/Entries?hasUserId=true&limit=20',
+            anonymise: anonymiseActivityLog
+        },
+        {
+            name: 'log-user',
+            // The log names a user by an internal number; this is the read that
+            // turns one into the `/Users` id.
+            path: captured => {
+                const items = (captured.get('activity-log') as { Items?: { UserId?: string }[] } | undefined)?.Items;
+                const logId = Array.isArray(items) ? items.find(e => typeof e.UserId === 'string')?.UserId : undefined;
+                return logId === undefined ? undefined : `/Users/${logId}`;
+            },
+            anonymise: anonymiseLogUser
+        }
+    ]),
     seerr: [
         { name: 'status', path: '/api/v1/status' },
         {
@@ -1135,6 +1312,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: body => ({ save_path: (body as { save_path?: unknown }).save_path ?? '' })
         }
     ],
+    deluge: DELUGE_ENDPOINTS,
     plex: [
         // machineIdentifier is the server's own real, stable 40-hex id —
         // getVersion reads only `version` from this endpoint.
@@ -1341,6 +1519,25 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: anonymiseReclaimerr
         }
     ],
+    // No authentication of its own. Never captured: /api/settings, which answers with the Plex token and every *arr's API key.
+    maintainerr: [
+        { name: 'status', path: '/api/app/status' },
+        { name: 'health', path: '/api/health' },
+        { name: 'collections', path: '/api/collections' },
+        { name: 'exclusions', path: '/api/rules/exclusion' },
+        { name: 'collection-media', path: captured => maintainerrCollection(captured, 'movie', id => `/api/collections/media?collectionId=${id}`) },
+        {
+            name: 'collection-content',
+            path: captured => maintainerrCollection(captured, 'movie', id => `/api/collections/media/${id}/content/1?size=100&sort=deleteSoonest&sortOrder=asc`)
+        },
+        // A show collection too: its content can hold fewer rows than its members (see the adapter).
+        { name: 'collection-media-show', path: captured => maintainerrCollection(captured, 'show', id => `/api/collections/media?collectionId=${id}`) },
+        {
+            name: 'collection-content-show',
+            path: captured => maintainerrCollection(captured, 'show', id => `/api/collections/media/${id}/content/1?size=100&sort=deleteSoonest&sortOrder=asc`)
+        },
+        { name: 'collection-logs', path: captured => maintainerrCollection(captured, 'movie', id => `/api/collections/logs/${id}/content/1?size=100&filter=1`) }
+    ],
     dispatcharr: [
         { name: 'version', path: '/api/core/version/' },
         // Scrubbed in lib/dispatcharrCapture.ts: these bodies hold IPTV provider credentials.
@@ -1427,8 +1624,54 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             },
             anonymise: anonymiseShelfmarkReleases
         }
+    ],
+    // The public /api/v1 with an X-Api-Key from Profile, plus /api/health, which needs none. Never captured:
+    // /api/config/*, whose bodies hold the TMDB, Seerr and media server keys.
+    suggestarr: [
+        { name: 'status', path: '/api/v1/status' },
+        { name: 'health', path: '/api/health' },
+        { name: 'me', path: '/api/v1/me', anonymise: anonymiseSuggestarr },
+        { name: 'jobs', path: '/api/v1/jobs?per_page=100', anonymise: anonymiseSuggestarr },
+        { name: 'runs', path: '/api/v1/runs?per_page=20', anonymise: anonymiseSuggestarr },
+        {
+            name: 'run',
+            // The newest run, for the per-run deliveries only one run's read carries.
+            path: captured => {
+                const id = (captured.get('runs') as { data?: { id?: unknown }[] } | undefined)?.data?.[0]?.id;
+                return typeof id === 'number' ? `/api/v1/runs/${id}` : undefined;
+            },
+            anonymise: anonymiseSuggestarr
+        },
+        { name: 'requests', path: '/api/v1/requests?per_page=50', anonymise: anonymiseSuggestarr },
+        { name: 'requests-stats', path: '/api/v1/requests/stats' },
+        { name: 'suggestions', path: '/api/v1/suggestions?status=all&per_page=50', anonymise: anonymiseSuggestarr },
+        { name: 'installation-stats', path: '/api/v1/installation/stats' }
     ]
 };
+
+/** SuggestArr names the media server's users; the ids and names become stand-ins, kept apart by first sight. */
+const suggestarrUsers = new Map<string, string>();
+function anonymiseSuggestarr(body: unknown): unknown {
+    const user = (v: unknown): unknown => {
+        if (typeof v !== 'string' && typeof v !== 'number') return v;
+        const key = String(v);
+        if (!suggestarrUsers.has(key)) suggestarrUsers.set(key, `user${suggestarrUsers.size + 1}`);
+        return suggestarrUsers.get(key);
+    };
+    const walk = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(walk);
+        if (typeof v !== 'object' || v === null) return v;
+        const out: Row = {};
+        for (const [k, x] of Object.entries(v as Row)) {
+            if (k === 'username' || k === 'user_name' || k === 'media_user_id' || k === 'user_id') out[k] = user(x);
+            else if (k === 'user_ids' && Array.isArray(x)) out[k] = x.map(user);
+            else if (k === 'media_user' && typeof x === 'object' && x !== null) out[k] = { ...(x as Row), id: user((x as Row).id) };
+            else out[k] = walk(x);
+        }
+        return out;
+    };
+    return walk(body);
+}
 
 /**
  * Reclaimerr names what is in the library, and its reasons name the people who
@@ -1469,6 +1712,13 @@ function anonymiseReclaimerrRow(row: Row): Row {
 function anonymiseReclaimerr(body: unknown): unknown {
     if (!isRow(body) || !Array.isArray(body.items)) return body;
     return { ...body, items: (body.items as unknown[]).map(item => (isRow(item) ? anonymiseReclaimerrRow(item) : item)) };
+}
+
+/** The first Maintainerr collection of `type` in the captured list, put into `path`. */
+function maintainerrCollection(captured: Map<string, unknown>, type: string, path: (id: number) => string): string | undefined {
+    const list = captured.get('collections');
+    const row = (Array.isArray(list) ? list : []).find((c: unknown) => isRow(c) && c.type === type) as { id?: unknown } | undefined;
+    return typeof row?.id === 'number' ? path(row.id) : undefined;
 }
 
 /** A blocklist can live on the operator's own host or under their home directory; keep only URL-or-file. */
@@ -1581,13 +1831,17 @@ function strategyFor(id: ServiceId, service: NonNullable<Config['services'][Serv
             ...(q.password === undefined ? {} : { password: q.password })
         });
     }
+    if (id === 'deluge') {
+        const d = service as { url: string; timeout_ms: number; password: string };
+        return delugeSession({ id, url: d.url, timeoutMs: d.timeout_ms, password: d.password });
+    }
     if (id === 'grimmory') {
         const g = service as { url: string; timeout_ms: number; username: string; password: string };
         return grimmorySession({ id, url: g.url, timeoutMs: g.timeout_ms, username: g.username, password: g.password });
     }
-    if (id === 'shelfmark' && (service as { api_key?: string }).api_key === undefined) return noAuth;
+    if ((id === 'shelfmark' || id === 'maintainerr') && (service as { api_key?: string }).api_key === undefined) return noAuth;
     const key = (service as { api_key: string }).api_key;
-    if (id === 'jellyfin') return embyToken(key);
+    if (id === 'jellyfin' || id === 'emby') return embyToken(key, (id === 'emby' ? EMBY : JELLYFIN).apiKeys);
     if (id === 'plex') return plexToken(key);
     if (id === 'sabnzbd') return queryParamKey('apikey', key);
     if (id === 'bazarr') return apiKeyHeader('X-API-KEY', key);

@@ -20,18 +20,22 @@ const DISPLAY: Record<ServiceId, string> = {
     prowlarr: 'Prowlarr',
     bazarr: 'Bazarr',
     jellyfin: 'Jellyfin',
+    emby: 'Emby',
     seerr: 'Seerr',
     sabnzbd: 'SABnzbd',
     nzbget: 'NZBGet',
     transmission: 'Transmission',
     qbittorrent: 'qBittorrent',
+    deluge: 'Deluge',
     plex: 'Plex',
     profilarr: 'Profilarr',
     cleanuparr: 'Cleanuparr',
     reclaimerr: 'Reclaimerr',
+    maintainerr: 'Maintainerr',
     dispatcharr: 'Dispatcharr',
     shelfmark: 'Shelfmark',
-    grimmory: 'Grimmory'
+    grimmory: 'Grimmory',
+    suggestarr: 'SuggestArr'
 };
 
 const read = (p: string): string => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');

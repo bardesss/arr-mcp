@@ -60,10 +60,10 @@ export const TOOL_SERVICES: Readonly<Record<string, readonly ServiceId[]>> = {
     request_media: ['seerr'],
     pause_downloads: DOWNLOAD_CLIENTS,
     retry_download: ['sabnzbd', 'nzbget', 'shelfmark'],
-    get_playback: ['jellyfin', 'plex'],
-    set_watched: ['jellyfin', 'grimmory'],
-    get_metadata_issues: ['jellyfin', 'plex', 'grimmory'],
-    fix_metadata: ['jellyfin', 'plex', 'grimmory', 'lidarr'],
+    get_playback: ['jellyfin', 'emby', 'plex'],
+    set_watched: ['jellyfin', 'emby', 'grimmory'],
+    get_metadata_issues: ['jellyfin', 'emby', 'plex', 'grimmory'],
+    fix_metadata: ['jellyfin', 'emby', 'plex', 'grimmory', 'lidarr'],
     get_profile_issues: ['radarr', 'sonarr', 'whisparr'],
     fix_profile: ['radarr', 'sonarr', 'whisparr'],
     get_instance_options: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
@@ -73,14 +73,14 @@ export const TOOL_SERVICES: Readonly<Record<string, readonly ServiceId[]>> = {
     remove_blocklist_item: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
     trigger_search: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
     add_media: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'shelfmark'],
-    trigger_scan: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'jellyfin', 'plex', 'grimmory', 'prowlarr'],
-    remove_queue_item: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'sabnzbd', 'nzbget', 'transmission', 'qbittorrent', 'shelfmark', 'grimmory'],
+    trigger_scan: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'jellyfin', 'emby', 'plex', 'grimmory', 'prowlarr'],
+    remove_queue_item: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'sabnzbd', 'nzbget', 'transmission', 'qbittorrent', 'deluge', 'shelfmark', 'grimmory'],
     set_monitoring: ['sonarr', 'whisparr', 'lidarr'],
     delete_episode_files: ['sonarr', 'whisparr'],
     update_media: ['radarr', 'sonarr', 'lidarr'],
     delete_media: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'grimmory'],
     get_releases: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'shelfmark'],
-    grab_release: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'shelfmark', 'transmission', 'qbittorrent'],
+    grab_release: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'shelfmark', 'transmission', 'qbittorrent', 'deluge'],
     recheck_torrents: ['qbittorrent'],
     add_torrent: ['qbittorrent'],
     set_torrent_location: ['qbittorrent'],
@@ -232,12 +232,13 @@ export function leanJsonSchema(schema: unknown, io: 'input' | 'output', opts: Su
         const map = out[key];
         if (!isNode(map)) continue;
         // A property whose whole description is scoped to a service this stack
-        // does not run is left out. Validation is unchanged: the zod object is
-        // untouched, so a call that names it is still checked and refused.
-        const gone = key === 'properties' ? Object.keys(map).filter(k => whollyScoped(map[k], opts)) : [];
-        if (gone.length > 0 && Array.isArray(out['required'])) {
-            out['required'] = (out['required'] as unknown[]).filter(r => !gone.includes(r as string));
-        }
+        // does not run is left out, unless the call has to pass it: a field a
+        // client cannot see is a field it omits, and the zod object still
+        // requires it, so the call is refused for a field it was never offered
+        // (#733). Validation is unchanged either way: the zod object is
+        // untouched, so a call that names a left-out field is still checked.
+        const needed = Array.isArray(out['required']) ? (out['required'] as unknown[]) : [];
+        const gone = key === 'properties' ? Object.keys(map).filter(k => !needed.includes(k) && whollyScoped(map[k], opts)) : [];
         out[key] = Object.fromEntries(
             Object.entries(map)
                 .filter(([k]) => !gone.includes(k))

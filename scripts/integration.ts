@@ -41,6 +41,8 @@ import { TOOL_NAMES } from '../src/tools/register.ts';
 import { ProfilarrAdapter } from '../src/services/profilarr.ts';
 import { CleanuparrAdapter } from '../src/services/cleanuparr.ts';
 import { ReclaimerrAdapter } from '../src/services/reclaimerr.ts';
+import { MaintainerrAdapter } from '../src/services/maintainerr.ts';
+import { SuggestarrAdapter } from '../src/services/suggestarr.ts';
 import { DispatcharrAdapter } from '../src/services/dispatcharr.ts';
 import { ShelfmarkAdapter } from '../src/services/shelfmark.ts';
 import { BOOK_MATCH_THRESHOLD, GrimmoryAdapter } from '../src/services/grimmory.ts';
@@ -739,7 +741,7 @@ if ('lidarr' in (config.services ?? {})) {
  * trigger_scan and trigger_subtitle_search, dry run only — a real scan costs a
  * maintainer disk I/O on every run, and a real subtitle search hits providers.
  */
-const scannable = ['jellyfin', 'radarr', 'sonarr', 'whisparr'].find(id => id in (config.services ?? {}));
+const scannable = ['jellyfin', 'emby', 'radarr', 'sonarr', 'whisparr'].find(id => id in (config.services ?? {}));
 
 if (scannable === undefined) {
     console.log('SKIP trigger_scan — no service with a library to scan is configured.');
@@ -919,22 +921,26 @@ if (floorFinding === undefined) {
 }
 
 /**
- * set_watched needs a **Jellyfin** item id, which is exactly the constraint
- * the tool exists to enforce — so it is driven off get_playback's `itemId`,
- * the place its own description sends a caller.
+ * set_watched needs the media server's own item id (Jellyfin's or Emby's),
+ * which is exactly the constraint the tool exists to enforce, so it is driven
+ * off get_playback's `itemId`, the place its own description sends a caller.
  */
 const playing = (playbackResult?.structuredContent as { items?: unknown[] } | undefined)?.items?.[0] as
     | { itemId?: unknown }
     | undefined;
 
-// Falls back to a Jellyfin search hit, whose `id` is the same item id — a
-// stack with nothing currently playing is the normal case, and skipping the
-// tool every time on a healthy stack is coverage that never runs.
-const jellyfinHit = ((searchResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(
-    (h): h is { service: string; id: string } =>
-        (h as SearchHitLike).service === 'jellyfin' && typeof (h as SearchHitLike).id === 'string'
+// Falls back to a search hit from the same server, whose `id` is the same
+// item id: a stack with nothing currently playing is the normal case, and
+// skipping the tool every time on a healthy stack is coverage that never runs.
+// The server set_watched writes to: the primary when it keeps watch state.
+const watchServer = [config.primary_media_server, 'jellyfin', 'emby'].find(
+    id => (id === 'jellyfin' || id === 'emby') && id in (config.services ?? {})
 );
-const watchableId = typeof playing?.itemId === 'string' ? playing.itemId : jellyfinHit?.id;
+const serverHit = ((searchResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(
+    (h): h is { service: string; id: string } =>
+        (h as SearchHitLike).service === watchServer && typeof (h as SearchHitLike).id === 'string'
+);
+const watchableId = typeof playing?.itemId === 'string' ? playing.itemId : serverHit?.id;
 
 if (watchableId !== undefined) {
     await run(
@@ -943,15 +949,25 @@ if (watchableId !== undefined) {
         'DRY RUN ONLY — never applied from this script'
     );
     // The refusal that is the whole reason this tool validates ids: a Radarr
-    // id here has to name where a real one comes from, not 404.
-    await expectError(
-        'set_watched',
-        { item_id: '12', watched: true, dry_run: true },
-        /get_playback/,
-        'a Radarr-shaped id is refused, naming where a Jellyfin one comes from'
-    );
+    // id here has to name where a real one comes from, not 404. Emby's ids
+    // are whole numbers too, so there `12` may be a real item.
+    if (watchServer === 'jellyfin') {
+        await expectError(
+            'set_watched',
+            { item_id: '12', watched: true, dry_run: true },
+            /get_playback/,
+            'a Radarr-shaped id is refused, naming where a Jellyfin one comes from'
+        );
+    } else {
+        await expectError(
+            'set_watched',
+            { item_id: 'not-an-id', watched: true, dry_run: true },
+            /get_playback/,
+            'a malformed id is refused, naming where an Emby one comes from'
+        );
+    }
 } else {
-    console.log('SKIP set_watched — neither get_playback nor search_media returned a Jellyfin item id.');
+    console.log('SKIP set_watched — neither get_playback nor search_media returned a media server item id.');
 }
 
 /**
@@ -978,7 +994,7 @@ if (withTmdb?.ids?.tmdb !== undefined) {
  * pause_downloads names one client, so this picks the first configured one
  * rather than assuming any particular stack has SABnzbd.
  */
-const client = (['sabnzbd', 'nzbget', 'transmission', 'qbittorrent'] as const).find(
+const client = (['sabnzbd', 'nzbget', 'transmission', 'qbittorrent', 'deluge'] as const).find(
     id => config.services?.[id] !== undefined
 );
 if (client !== undefined) {
@@ -1065,6 +1081,63 @@ if (config.services?.reclaimerr !== undefined) {
     }
 } else {
     console.log('SKIP reclaimerr — not configured.');
+}
+
+/**
+ * Maintainerr, read only: its version, health findings, what its collections
+ * will delete, one member's status by TMDB id, and its recent log rows.
+ */
+if (config.services?.maintainerr !== undefined) {
+    const started = performance.now();
+    try {
+        const maintainerr = new MaintainerrAdapter(config.services.maintainerr);
+        const connection = await maintainerr.testConnection();
+        if (!connection.ok) throw new Error(connection.error?.detail ?? 'connection test failed');
+        const findings = await maintainerr.getFailedHealthChecks();
+        const overview = await maintainerr.readCleanupOverview(20);
+        const first = overview.candidates?.items.find(c => c.tmdbId !== undefined);
+        const status = first?.tmdbId === undefined ? undefined : await maintainerr.readCleanupStatus(first.kind, first.tmdbId);
+        const history = await maintainerr.readHistory({ want: 20 });
+        const ms = Math.round(performance.now() - started);
+        console.log(
+            `PASS maintainerr ${connection.version ?? ''}: ${findings.length} finding(s), ${overview.candidates?.total ?? 0} candidate(s), ${overview.going?.count ?? 0} set to go, ${overview.rules?.length ?? 0} collection(s), ${status?.candidates.length ?? 0} found again by TMDB id, ${history.items.length} recent log row(s) (${ms}ms)`
+        );
+        passes += 1;
+    } catch (err) {
+        console.error(`FAIL maintainerr: ${redactHosts((err as Error).message, hosts)}`);
+        failures += 1;
+    }
+} else {
+    console.log('SKIP maintainerr: not configured.');
+}
+
+/**
+ * SuggestArr, read only: the key check, health findings, its jobs and their
+ * limits, and the requests it filed. GETs only; no run is started.
+ */
+if (config.services?.suggestarr !== undefined) {
+    const started = performance.now();
+    try {
+        const suggestarr = new SuggestarrAdapter(config.services.suggestarr);
+        const diagnosis = await suggestarr.testConnection();
+        if (!diagnosis.ok) throw new Error(diagnosis.error?.detail ?? 'connection test failed');
+        const findings = await suggestarr.getFailedHealthChecks();
+        const overview = await suggestarr.readAutomationOverview(20);
+        const history = await suggestarr.readHistory({ want: 20 });
+        const first = history.items[0]?.externalIds?.tmdb;
+        const kind = history.items[0]?.id.startsWith('tv:') ? 'series' : 'movie';
+        const origin = first === undefined ? undefined : await suggestarr.readRequestOrigin(kind, first);
+        const ms = Math.round(performance.now() - started);
+        console.log(
+            `PASS suggestarr: ${findings.length} finding(s), ${overview.jobs.total} job(s), ${history.items.length} request(s), newest ${origin?.reason ?? 'none'} (${ms}ms)`
+        );
+        passes += 1;
+    } catch (err) {
+        console.error(`FAIL suggestarr: ${redactHosts((err as Error).message, hosts)}`);
+        failures += 1;
+    }
+} else {
+    console.log('SKIP suggestarr: not configured.');
 }
 
 /**

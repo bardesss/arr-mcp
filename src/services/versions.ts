@@ -40,6 +40,14 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     // `/UserItems/Resume`. 10.8 answers none of the three, so it never fully
     // worked: this floor only stops it failing halfway through.
     jellyfin: '10.9.0',
+    // 4.9.1.80 is the oldest Emby this adapter was exercised against: the
+    // fixtures come from 4.10.2.0, and every read and write was run on
+    // 4.9.1.80, 4.9.5.0 and 4.10.2.0, with captures from the two older ones
+    // differing only in fields nothing reads. It is also the first stable
+    // release whose activity log names the item a play was of: 4.8.11.0 logs
+    // a stop as `VideoPlaybackStopped` or `AudioPlaybackStopped` with no
+    // `ItemId`, which the history's log half cannot match to anything.
+    emby: '4.9.1.80',
     // Seerr forked from Overseerr in February 2026; 1.0 is its first release.
     seerr: '1.0.0',
     // output=json on the query-parameter API.
@@ -52,6 +60,18 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     transmission: '3.0.0',
     // The v2 WebUI API, which 4.1.0 introduced and nothing before it has.
     qbittorrent: '4.1.0',
+    // 2.0.3 is the oldest Deluge this adapter was exercised against: the
+    // fixtures come from 2.2.0 and every call was run live on both. The calls
+    // used here answer alike on the two. A queue read just after a pause or
+    // resume can show the torrent as it was until Deluge has handled
+    // libtorrent's alert, and for longer on 2.0.3, which polls the alerts every
+    // 0.3 seconds where 2.2.0 waits on them, and updates its cached torrent
+    // status only on a status request. Under a session pause it is 2.2.0 that
+    // can lag longer, since libtorrent 1.2 and later raise no alert there for
+    // one torrent's pause or resume. 2.0.3 is what Debian 12 and Ubuntu 22.04
+    // still ship. Its version string
+    // (2.0.3-2-201906121747-ubuntu18.04.1) parses to 2.0.3.
+    deluge: '2.0.3',
     // Plex has not pinned a minimum; 1.0.0 is a placeholder. The one version
     // this has actually been verified against is 1.43.3.10896 (issue #180):
     // a single data point, not enough to raise the floor from.
@@ -65,6 +85,10 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     // 0.6.0 added `rules:read` and GET /api/v1/rules; candidates, events and
     // protections are older. Checked live on 0.6.5.
     reclaimerr: '0.6.0',
+    // Written against tag v3.33.0 and captured live on 3.33.0. Its collection and
+    // log routes serve its own UI and are not a compatibility contract by its
+    // README, and a minor ships about every two weeks, so no older one is claimed.
+    maintainerr: '3.33.0',
     // Written against tag v0.33.0 and checked live on 0.33.0. Pre-1.0, a
     // minor about every three weeks: minors may break the API.
     dispatcharr: '0.33.0',
@@ -74,7 +98,10 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     // /api/stats is refused on the 404 instead.
     shelfmark: '1.5.0',
     // Written against tag v3.5.0 and captured live on v3.5.0 (2026-11-07).
-    grimmory: '3.5.0'
+    grimmory: '3.5.0',
+    // 2.11.0 (2026-08-03) added the public /api/v1 and named API keys, the only routes this adapter
+    // reads besides /api/health. Neither reports a version, so this floor goes unchecked on a live server.
+    suggestarr: '2.11.0'
 };
 
 /** Digits only; a build suffix such as Transmission's "(838877323f)" is dropped. */

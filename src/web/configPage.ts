@@ -3,6 +3,7 @@ import { listInstances, type ServiceInstance } from '../config/instances.ts';
 import { isMultiInstance } from '../config/instances.ts';
 import { describeSource, secretSource } from '../config/secretSources.ts';
 import {
+    MEDIA_SERVER_NAMES,
     MediaServerIdSchema,
     mediaServersIn,
     MULTI_INSTANCE,
@@ -67,16 +68,22 @@ const SERVICE_IDS_ALPHABETICAL: readonly ServiceId[] = [...SERVICE_IDS].sort();
 /**
  * The types the add dialog offers. A service that cannot have a second
  * instance and already has one is not a choice: offering it only to answer
- * "already configured" wastes the click. The multi-instance types are always
- * here, so this list is never empty.
+ * "already configured" wastes the click. Nor is a third media server beside
+ * two, which saving refuses. The multi-instance types are always here, so this
+ * list is never empty.
  */
 export function offerableTypes(config: Config): ServiceId[] {
     const configured = new Set(listInstances(config).map(i => i.type));
-    return SERVICE_IDS_ALPHABETICAL.filter(id => isMultiInstance(id) || !configured.has(id));
+    const mediaServersFull = mediaServersIn(config.services).length >= 2;
+    const isMediaServer = (id: ServiceId): boolean => MediaServerIdSchema.safeParse(id).success;
+    return SERVICE_IDS_ALPHABETICAL.filter(id => isMultiInstance(id) || !(configured.has(id) || (mediaServersFull && isMediaServer(id))));
 }
 
-/** The services that sign in with a username and password rather than an API key. */
+/** The services that sign in with a password rather than an API key. */
 const PASSWORD_SERVICES: readonly ServiceId[] = SERVICE_IDS.filter(id => secretFieldOf(id) === 'password');
+
+/** The password services that take a username with it: all but Deluge, whose Web UI has a password alone. */
+const USERNAME_SERVICES: readonly ServiceId[] = PASSWORD_SERVICES.filter(id => serviceTraits(id).fields.has('username'));
 
 type AnyService = {
     url: string;
@@ -158,8 +165,8 @@ const checkbox = (id: string, name: string, label: string, checked: boolean, dis
  */
 export function defaultUserNote(type: string, users: readonly string[] | undefined | 'pending'): string {
     const purpose =
-        type === 'jellyfin'
-            ? 'Optional. Without it, get_library returns the Radarr and Sonarr halves with Jellyfin marked degraded.'
+        type === 'jellyfin' || type === 'emby'
+            ? `Optional. Without it, get_library returns the Radarr and Sonarr halves with ${MEDIA_SERVER_NAMES[type]} marked degraded.`
             : 'Optional.';
 
     if (users === 'pending') {
@@ -201,7 +208,9 @@ function serviceFields(instance: ServiceInstance, prefix: string): SafeHtml {
               });
 
     return html`${secret === 'password'
-        ? html`${field({ id: `${prefix}.username`, name: 'username', label: required.has('username') ? 'Username' : 'Username (optional)', value: service.username ?? '' })}
+        ? html`${fields.has('username')
+              ? field({ id: `${prefix}.username`, name: 'username', label: required.has('username') ? 'Username' : 'Username (optional)', value: service.username ?? '' })
+              : raw('')}
           ${secretInput('Password', 'password')}`
         : secretInput('API key', 'key')}
     ${fields.has('default_user')
@@ -593,12 +602,20 @@ function addDialog(
                     ? raw('')
                     : html`<p class="note">
                           ${(() => {
-                              const alreadyConfigured = SERVICE_IDS_ALPHABETICAL.filter(id => !offerable.includes(id));
+                              const alreadyConfigured = SERVICE_IDS_ALPHABETICAL.filter(id => !offerable.includes(id) && configured.has(id));
                               return alreadyConfigured.length === 0
                                   ? raw('')
                                   : html`Already configured, and limited to one instance:
                                         <span class="mono">${alreadyConfigured.join(', ')}</span>. Edit those on the
                                         card above. `;
+                          })()}
+                          ${(() => {
+                              const thirdServer = SERVICE_IDS_ALPHABETICAL.filter(id => !offerable.includes(id) && !configured.has(id));
+                              return thirdServer.length === 0
+                                  ? raw('')
+                                  : html`At most two of <span class="mono">${MediaServerIdSchema.options.join(', ')}</span> can
+                                        be configured together, so <span class="mono">${thirdServer.join(', ')}</span> is not
+                                        offered.`;
                           })()}
                       </p>`}
             </div>
@@ -625,7 +642,7 @@ function addDialog(
                       name: 'username',
                       label: 'Username',
                       note: 'Optional for Transmission, qBittorrent and NZBGet. Grimmory needs one.',
-                      only: PASSWORD_SERVICES
+                      only: USERNAME_SERVICES
                   })}
                   ${field({
                       id: 'add.password',
@@ -780,12 +797,120 @@ const REGENERATE = raw(
 );
 
 /**
+ * How to point Jellyfin's Webhook plugin at the play store, shown once there is
+ * a Jellyfin to point. The header value is given whole, already encoded, since
+ * the plugin takes a raw header and nobody should have to base64 a password.
+ */
+function jellyfinPlays(config: Config, secret: string): SafeHtml {
+    const servers = listInstances(config).filter(i => i.type === 'jellyfin');
+    if (servers.length === 0) return raw('');
+    const header = `Basic ${Buffer.from(`${WEBHOOK_USERNAME}:${secret}`).toString('base64')}`;
+    return html`<h3>Jellyfin plays</h3>
+        <p class="note">
+            Jellyfin's Webhook plugin can report each finished play the moment it ends, so a title watched and
+            deleted before the next hourly sync is still kept. In the plugin, add a Generic Destination with the
+            address arr-mcp has on Jellyfin's network followed by the path below.
+        </p>
+        <ul class="note">
+            ${servers.map(i => html`<li>${i.id}: <span class="mono">/webhooks/${i.id}</span></li>`)}
+        </ul>
+        <p class="note">
+            Notification Type: Playback Stop. Item Type: Movies and Episodes, and Music too if you want your
+            listening kept. Tick Send All Properties and leave the template empty. Then add a request header named
+            <span class="mono">Authorization</span> with this value:
+        </p>
+        <div class="field">
+            <label for="webhooks.jellyfin-header">Authorization header</label>
+            <div class="token">
+                <input id="webhooks.jellyfin-header" class="secret" type="text" readonly value="${header}" ${IGNORE}>
+                <button
+                    class="ghost"
+                    type="button"
+                    data-icon
+                    data-reveal="webhooks.jellyfin-header"
+                    data-what="header"
+                    aria-pressed="false"
+                    aria-label="Show header"
+                    title="Show header"
+                >${EYE}</button>
+                <button
+                    class="ghost"
+                    type="button"
+                    data-icon
+                    data-copy="webhooks.jellyfin-header"
+                    aria-label="Copy header"
+                    title="Copy header"
+                >${COPY}</button>
+            </div>
+        </div>`;
+}
+
+/**
+ * Plex takes a webhook as a URL and nothing else, so the password goes in it,
+ * percent-encoded for a hand-written one. Built on the address this page was
+ * opened on, as the MCP endpoint is: Plex has to reach arr-mcp there.
+ */
+function plexPlays(config: Config, secret: string, mcpUrl: string | undefined): SafeHtml {
+    const servers = listInstances(config).filter(i => i.type === 'plex');
+    if (servers.length === 0) return raw('');
+    const page = mcpUrl === undefined ? undefined : new URL(mcpUrl);
+    return html`<h3>Plex plays</h3>
+        <p class="note">
+            With Plex Pass on the owner account, Plex can report each play the moment it counts it as watched, film
+            ids and all. In Plex Web, open Settings, Webhooks, and add the URL below. Add
+            <span class="mono">?music=1</span> to its end to keep your listening too, which the hourly sync does not
+            read.
+        </p>
+        ${page === undefined
+            ? servers.map(
+                  i => html`<p class="note">
+                      Use <span class="mono">http://${WEBHOOK_USERNAME}:&lt;password&gt;@&lt;address&gt;/webhooks/${i.id}</span>,
+                      with the password above, percent-encoded, and the address arr-mcp has on Plex's network.
+                  </p>`
+              )
+            : servers.map(i => {
+                  const url = `${page.protocol}//${WEBHOOK_USERNAME}:${encodeURIComponent(secret)}@${page.host}/webhooks/${i.id}`;
+                  return html`<div class="field">
+                      <label for="webhooks.${i.id}-url">Webhook URL</label>
+                      <div class="token">
+                          <input id="webhooks.${i.id}-url" class="secret" type="text" readonly value="${url}" ${IGNORE}>
+                          <button
+                              class="ghost"
+                              type="button"
+                              data-icon
+                              data-reveal="webhooks.${i.id}-url"
+                              data-what="URL"
+                              aria-pressed="false"
+                              aria-label="Show URL"
+                              title="Show URL"
+                          >${EYE}</button>
+                          <button
+                              class="ghost"
+                              type="button"
+                              data-icon
+                              data-copy="webhooks.${i.id}-url"
+                              aria-label="Copy URL"
+                              title="Copy URL"
+                          >${COPY}</button>
+                      </div>
+                  </div>
+                  <p class="note">
+                      Plex has to reach arr-mcp at this address. If it reaches it under another name, change the address
+                      between the @ and <span class="mono">/webhooks</span>, and add that name to Allowed hosts if you
+                      have set any.
+                  </p>`;
+              })}`;
+}
+
+/**
  * The opt-in for the event log, and what to paste into each service once it is on.
  *
  * Paths rather than full addresses: what an *arr has to use is however it reaches
- * this server, which in Docker is usually not the host name in this browser.
+ * this server, which in Docker is usually not the host name in this browser. Plex
+ * is the exception, since it takes nothing but a URL: its card gives a whole one on
+ * this page's address and says which part to change.
  */
-function webhooksCard(config: Config, keys: SafeHtml, confirmingNewSecret: boolean): SafeHtml {
+function webhooksCard(config: Config, keys: SafeHtml, confirmingNewSecret: boolean, mcpUrl: string | undefined): SafeHtml {
     const webhooks = config.webhooks;
     const targets = listInstances(config).filter(i => Object.hasOwn(WEBHOOK_SERVICES, i.type));
 
@@ -797,6 +922,7 @@ function webhooksCard(config: Config, keys: SafeHtml, confirmingNewSecret: boole
             Keeps a log of what Radarr, Sonarr and Lidarr report: grabs, imports, renames and deletes. The services
             lose a title's history when it's deleted, so this is how arr-mcp can still tell you
             what happened to it. Off by default, and it needs a webhook connection in each service.
+            Jellyfin and Plex can use its password to report plays to the play store.
         </p>
         ${field({
             id: 'webhooks.retention_days',
@@ -864,7 +990,9 @@ function webhooksCard(config: Config, keys: SafeHtml, confirmingNewSecret: boole
                                     Save or reload to cancel.
                                 </p>`
                           : raw('')}
-                  </div>`
+                  </div>
+                  ${jellyfinPlays(config, webhooks.secret)}
+                  ${plexPlays(config, webhooks.secret, mcpUrl)}`
             : raw('')}
         <div class="row" style="margin-top:1rem">
             <button type="submit">Save event log settings</button>
@@ -1074,7 +1202,9 @@ export function configPage(opts: {
     addPrefill?: { type: ServiceId; url: string } | undefined;
 }): string {
     const instances = listInstances(opts.config);
-    const bothMediaServers = mediaServersIn(opts.config.services).length === MediaServerIdSchema.options.length;
+    // Two of the three at most (ConfigSchema), so two is both.
+    const configuredMediaServers = mediaServersIn(opts.config.services);
+    const bothMediaServers = configuredMediaServers.length === 2;
     // The etag is what lets a save tell that the config moved since this page was built.
     const keys = html`<input type="hidden" name="csrf" value="${opts.csrf}">
         <input type="hidden" name="etag" value="${configEtag(opts.config)}">`;
@@ -1190,7 +1320,7 @@ export function configPage(opts: {
                   <div class="field">
                       <label for="primary_media_server">Primary</label>
                       <select id="primary_media_server" name="primary_media_server">
-                          ${MediaServerIdSchema.options.map(id => html`<option value="${id}" ${opts.config.primary_media_server === id ? raw('selected') : raw('')}>${id}</option>`)}
+                          ${configuredMediaServers.map(id => html`<option value="${id}" ${opts.config.primary_media_server === id ? raw('selected') : raw('')}>${id}</option>`)}
                       </select>
                   </div>
                   <p class="note">The one every tool reads by default. The other still answers when a tool is given its name.</p>
@@ -1403,7 +1533,7 @@ export function configPage(opts: {
         access: () =>
             html`${accessIntro}${tokens}${managementApi}${oauthCard(opts.config, keys, opts.oauth ?? {})}${hostAndProxy}${signIn}`,
         settings: () =>
-            html`${savedAlone}${appearance}${mediaServers}${imdb}${webhooksCard(opts.config, keys, opts.confirmingNewSecret === true)}`
+            html`${savedAlone}${appearance}${mediaServers}${imdb}${webhooksCard(opts.config, keys, opts.confirmingNewSecret === true, opts.mcpUrl)}`
     };
 
     // No tab row: each tab is its own entry in the sidebar.

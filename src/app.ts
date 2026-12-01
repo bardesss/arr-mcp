@@ -51,7 +51,7 @@ const VERSION = process.env.ARR_MCP_VERSION ?? '0.0.0-dev';
  */
 export const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-/** The largest captured payload is under 5 KiB. */
+/** The largest request captured, a Plex `media.play` with its poster, is 26 KiB. */
 const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
 
 /**
@@ -96,6 +96,7 @@ const ROLES: readonly (readonly [ServiceId, string])[] = [
     ['profilarr', 'Profilarr quality profiles'],
     ['bazarr', 'Bazarr subtitles'],
     ['jellyfin', 'Jellyfin playback'],
+    ['emby', 'Emby playback'],
     ['plex', 'Plex playback'],
     ['seerr', 'Seerr requests'],
     ['grimmory', 'Grimmory books'],
@@ -104,8 +105,11 @@ const ROLES: readonly (readonly [ServiceId, string])[] = [
     ['nzbget', 'NZBGet downloads'],
     ['transmission', 'Transmission downloads'],
     ['qbittorrent', 'qBittorrent downloads'],
+    ['deluge', 'Deluge downloads'],
     ['cleanuparr', 'Cleanuparr cleanup'],
     ['reclaimerr', 'Reclaimerr cleanup'],
+    ['maintainerr', 'Maintainerr cleanup'],
+    ['suggestarr', 'SuggestArr automated requests'],
     ['dispatcharr', 'Dispatcharr live TV']
 ];
 
@@ -367,8 +371,9 @@ export function buildApp(opts: {
                 )
         })
     );
-    // A webhook is a few kilobytes and has a secret instead of a session, so it gets
-    // less room than a config form. Nested inside the limit above.
+    // The largest webhook captured is 26 KiB, and a webhook has a secret instead
+    // of a session, so it gets less room than a config form. Nested inside the
+    // limit above.
     app.use(
         '/webhooks/*',
         bodyLimit({ maxSize: MAX_WEBHOOK_BODY_BYTES, onError: c => c.text('the body is too large', 413) })
@@ -475,7 +480,7 @@ export function buildApp(opts: {
     }
 
     // After the Host allowlist, like everything else but /healthz.
-    registerWebhookRoutes(app, { runtime, events });
+    registerWebhookRoutes(app, { runtime, events, ...(opts.plays === undefined ? {} : { plays: opts.plays }) });
     registerWebRoutes(app, { runtime, audit, logs, events, ...(opts.plays === undefined ? {} : { plays: opts.plays }), version: VERSION, discovery: opts.discovery ?? new Discovery() });
     registerApiRoutes(app, { runtime, logs, version: VERSION });
 

@@ -3,13 +3,17 @@ import type { Config } from '../config/schema.ts';
 import { resolveSecrets } from '../config/secretSources.ts';
 import { BazarrAdapter } from './bazarr.ts';
 import { CleanuparrAdapter } from './cleanuparr.ts';
+import { DelugeAdapter } from './deluge.ts';
 import { DispatcharrAdapter } from './dispatcharr.ts';
+import { EmbyAdapter } from './emby.ts';
 import { JellyfinAdapter } from './jellyfin.ts';
 import { LidarrAdapter } from './lidarr.ts';
 import { NzbgetAdapter } from './nzbget.ts';
 import { PlexAdapter } from './plex.ts';
 import { ProfilarrAdapter } from './profilarr.ts';
 import { ReclaimerrAdapter } from './reclaimerr.ts';
+import { MaintainerrAdapter } from './maintainerr.ts';
+import { SuggestarrAdapter } from './suggestarr.ts';
 import { ProwlarrAdapter } from './prowlarr.ts';
 import { QbittorrentAdapter } from './qbittorrent.ts';
 import { RadarrAdapter } from './radarr.ts';
@@ -61,8 +65,12 @@ function buildAdapter(instance: ServiceInstance): ServiceAdapter {
             return new BazarrAdapter(instance.config);
         case 'cleanuparr':
             return new CleanuparrAdapter(instance.config);
+        case 'deluge':
+            return new DelugeAdapter(instance.config);
         case 'dispatcharr':
             return new DispatcharrAdapter(instance.config);
+        case 'emby':
+            return new EmbyAdapter(instance.config);
         case 'jellyfin':
             return new JellyfinAdapter(instance.config);
         case 'lidarr':
@@ -71,6 +79,8 @@ function buildAdapter(instance: ServiceInstance): ServiceAdapter {
             return new NzbgetAdapter(instance.config);
         case 'reclaimerr':
             return new ReclaimerrAdapter(instance.config);
+        case 'maintainerr':
+            return new MaintainerrAdapter(instance.config);
         case 'profilarr':
             return new ProfilarrAdapter(instance.config);
         case 'prowlarr':
@@ -95,5 +105,7 @@ function buildAdapter(instance: ServiceInstance): ServiceAdapter {
             return new PlexAdapter(instance.config);
         case 'whisparr':
             return new WhisparrAdapter(instance.config);
+        case 'suggestarr':
+            return new SuggestarrAdapter(instance.config);
     }
 }

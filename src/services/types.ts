@@ -1,6 +1,6 @@
 import type { ServiceId } from '../config/schema.ts';
 import type { CleanuparrRule, RuleAction, TorrentFacts, UnmatchedReason } from '../core/cleanuparrRules.ts';
-import type { EpisodeRecord, MovieRecord } from '../core/episodeMismatch.ts';
+import type { EpisodeRecord, ItemLocks, MovieRecord } from '../core/episodeMismatch.ts';
 import type { Display } from '../core/display.ts';
 import type { IndexInput, LibraryKind } from '../core/resolver.ts';
 import { ServiceError, type ServiceErrorKind } from '../core/errors.ts';
@@ -44,7 +44,7 @@ export type DiskSpace = {
     path?: string;
     label: string;
     freeSpace: number;
-    /** Optional: Transmission reports free space without a total. */
+    /** Optional: Transmission and Deluge report free space without a total. */
     totalSpace?: number;
 };
 
@@ -368,8 +368,16 @@ export const hasSubtitleSearch = (a: ServiceAdapter): a is ServiceAdapter & Subt
  */
 export type QueueHold = 'queue' | 'postProcessing' | 'postPaused' | 'queueAndPostPaused';
 
+/**
+ * What a queue row or a pause state can name as holding it: a `QueueHold`, or
+ * on Deluge `scheduler`, an hour its Scheduler plugin's Schedule marks Paused.
+ * The plugin pauses the session then, and would pause a resume again the next
+ * time it runs in a Paused hour, so this server refuses one.
+ */
+export type ClientHold = QueueHold | 'scheduler';
+
 /** `heldBy` to spread into a row or a pause state, when something holds it. */
-export const withHold = <H extends QueueHold>(hold: H | undefined): { heldBy?: H } => (hold === undefined ? {} : { heldBy: hold });
+export const withHold = <H extends ClientHold>(hold: H | undefined): { heldBy?: H } => (hold === undefined ? {} : { heldBy: hold });
 
 export type QueueItem = {
     service: string;
@@ -388,8 +396,8 @@ export type QueueItem = {
     orphaned?: boolean;
     /** Internal, Lidarr only: the row names an artist but no album, so Lidarr cannot ignore the download. Never returned by a tool. */
     noAlbum?: true;
-    /** Internal, SABnzbd and NZBGet rows only: what holds it in the client, as `QueueHold` says. Never returned by a tool. */
-    heldBy?: QueueHold;
+    /** Internal, SABnzbd, NZBGet and Deluge rows only: what holds it in the client, as `ClientHold` says. Never returned by a tool. */
+    heldBy?: ClientHold;
     /** `trackedDownloadState`; `importBlocked` is the stuck one. */
     importState?: string;
     /** The download client's own id for this grab: what `import_download`'s
@@ -708,7 +716,12 @@ export type CleanupOverview = {
      */
     going?: { count: number; firstAt?: string; capped?: true };
     protections?: number;
-    /** More candidates than one read takes: `items` past the ones set to go cover only the ones read. */
+    /**
+     * The read hit its page cap, so this is a partial answer. On Reclaimerr the
+     * candidate list itself is cut: `items` past the ones set to go cover only
+     * the ones read. On Maintainerr every member is listed and what is missing
+     * is the titles of the ones past the cap.
+     */
     capped?: true;
 };
 
@@ -726,8 +739,81 @@ export interface CleanupCapable {
     readCleanupStatus(kind: 'movie' | 'series', tmdbId: number): Promise<CleanupStatus>;
 }
 
-export const hasCleanup = (a: ServiceAdapter): a is ServiceAdapter & CleanupCapable =>
+/** Module-local: every reader wants `cleanupSource`, which decides between two of these. */
+const hasCleanup = (a: ServiceAdapter): a is ServiceAdapter & CleanupCapable =>
     typeof (a as Partial<CleanupCapable>).readCleanupStatus === 'function';
+
+/**
+ * Which cleanup service answers, when a stack runs more than one. Reclaimerr
+ * first: its `readCleanupStatus` carries protections and removals, and
+ * Maintainerr's cannot (it keys an exclusion by media-server id and logs a
+ * removal by title alone), so preferring Reclaimerr never drops a field that
+ * was there before. `get_history` is unaffected and reads every one of them.
+ *
+ * Stated here rather than left to `find`, which took whichever adapter came
+ * first and so decided it by `listInstances`' alphabetical order: once
+ * Maintainerr joined Reclaimerr as `CleanupCapable`, that silently handed the
+ * slot to Maintainerr on a stack running both.
+ */
+const CLEANUP_PREFERENCE: readonly ServiceId[] = ['reclaimerr', 'maintainerr'];
+
+export const cleanupSource = (adapters: readonly ServiceAdapter[]): (ServiceAdapter & CleanupCapable) | undefined => {
+    const sources = adapters.filter(hasCleanup);
+    const preferred = CLEANUP_PREFERENCE.map(type => sources.find(a => a.type === type)).find(a => a !== undefined);
+    return preferred ?? sources[0];
+};
+
+/**
+ * Why an automation service (SuggestArr) filed a request. `similar`: TMDB
+ * recommended it from a title someone watched, `sourceTmdbId`, of the same
+ * kind. The other reasons are SuggestArr's job types with no watched title.
+ */
+export type RequestOrigin = {
+    service: string;
+    requestedAt: string;
+    reason: 'similar' | 'discover' | 'list_import' | 'trakt' | 'ai' | 'unknown';
+    sourceTmdbId?: number;
+};
+
+/** One automation job and the limits that cap what one run of it requests. */
+export type AutomationJob = {
+    id: string;
+    name: string; // fenced
+    /** SuggestArr's job type: recommendation, discover, trakt_recommendations or list_import. */
+    type: string;
+    enabled: boolean;
+    /** `daily`, or a cron expression. */
+    schedule: string;
+    mediaType: string;
+    /** Titles one run may consider. */
+    maxResults?: number;
+    /** Requests per watched title: films and series. Absent when the job takes SuggestArr's global setting, which its API does not expose. */
+    maxSimilarMovie?: number;
+    maxSimilarTv?: number;
+    /** Per media user in `requestLimitWindowHours`; absent when the guardrail is off. */
+    maxRequestsPerUser?: number;
+    requestLimitWindowHours?: number;
+    /** The newest run. `at` is the service's local time, which it writes with no offset. */
+    lastRun?: { status: string; at: string; requested: number; error?: string };
+};
+
+export type AutomationOverview = {
+    service: string;
+    /** Enabled jobs first, cut to `want`; `total` counts every job. */
+    jobs: Window<AutomationJob>;
+    /** Counted over every job, not only the ones `jobs` returns. */
+    enabled: { count: number; lastRunFailed: number };
+    requests?: { today: number; thisWeek: number; thisMonth: number; total: number };
+};
+
+export interface RequestAutomationCapable {
+    readAutomationOverview(want: number): Promise<AutomationOverview>;
+    /** The newest request this service filed for the title, or `undefined` when it filed none. */
+    readRequestOrigin(kind: 'movie' | 'series', tmdbId: number): Promise<RequestOrigin | undefined>;
+}
+
+export const hasRequestAutomation = (a: ServiceAdapter): a is ServiceAdapter & RequestAutomationCapable =>
+    typeof (a as Partial<RequestAutomationCapable>).readRequestOrigin === 'function';
 
 /**
  * A torrent indexer's seed criteria. An *arr hands these to the client with
@@ -790,7 +876,8 @@ export const HISTORY_EVENT_TYPES = [
     'scheduled',
     'protected',
     'metadata',
-    'scanned'
+    'scanned',
+    'requested'
 ] as const;
 export type HistoryEventType = (typeof HISTORY_EVENT_TYPES)[number];
 
@@ -1001,6 +1088,9 @@ export interface MetadataInspectCapable {
     /** Locked fields per item, for servers whose list reads leave them out.
      *  Absent where the reads above already carry them. */
     readLockedFields?(itemIds: readonly string[]): Promise<Map<string, string[]>>;
+
+    /** How the server's own UI clears a lock, in its own labels, for a remedy to quote. */
+    readonly unlockHow: string;
 }
 
 export const hasMetadataInspect = (a: ServiceAdapter): a is ServiceAdapter & MetadataInspectCapable =>
@@ -1029,7 +1119,29 @@ export interface MetadataRepairCapable {
         itemId: string,
         opts: { tvdbId?: number; tmdbId?: number }
     ): Promise<{ settled: boolean; matchedTo?: { name: string; year?: string } }>;
+
+    /**
+     * What a repair that pins a provider id would take from the item's locks,
+     * on a server whose identify does not respect them. `parts` are the
+     * records `MetadataInspectCapable` read for the item, so a film costs no
+     * request; a series costs two, for its own locks and its episodes'. Empty,
+     * without a request, where the server's identify keeps every lock.
+     */
+    identifyLockLoss?(item: { itemId: string; kind: 'movie' | 'series' }, parts: readonly { id: string; locks?: ItemLocks }[]): Promise<LockLoss>;
+
+    /** True where that identify clears the locks it meets, so `fix_metadata` refuses a locked item. */
+    readonly identifyClearsLocks?: boolean;
 }
+
+/**
+ * The item's own locks (`item` for the whole-item lock, else the field's
+ * name) and the episodes under it locked as a whole (`name` fenced); or
+ * `unread` when the server did not report its locks, so no loss can be ruled
+ * out.
+ */
+export type LockLoss =
+    | { own: readonly string[]; wholeLockedEpisodes: readonly { id: string; name: string; season?: number; episode?: number }[] }
+    | { unread: true };
 
 /**
  * One audio file whose embedded tags differ from Lidarr's metadata, as
@@ -1154,6 +1266,12 @@ export type PlaybackEntry = {
     percentComplete?: number;
     lastPlayed?: string;
     device?: string;
+    /**
+     * A film history row's release year, for the play-history store only:
+     * Plex keeps it on a row whose item is deleted, when nothing else is left
+     * to match the film on. `get_playback` never returns it.
+     */
+    releaseYear?: number;
 };
 
 /** `failed`: Seerr could not hand the approved request to Radarr or Sonarr. `completed`: it was fulfilled. */
@@ -1271,6 +1389,8 @@ export type MediaDetails = {
     sizeBytes?: number;
     quality?: string;
     path?: string;
+    /** An *arr's tag labels for the item, fenced; empty when it has none, absent when the tag list could not be read. */
+    tags?: string[];
     ids: { tmdb?: number; tvdb?: number; imdb?: string; mbid?: string };
     /** Flattened from each service's nested shape to `source → value`. */
     ratings?: Record<string, number>;
@@ -1378,8 +1498,9 @@ export const hasSearch = (a: ServiceAdapter): a is ServiceAdapter & SearchCapabl
  */
 export type CommandHandle = {
     service: string;
-    /** Absent when the service gave none to follow: Plex and Jellyfin never
-     *  do, and an *arr that answers without one has still queued the work. */
+    /** Absent when the service gave none to follow: Plex, Jellyfin and Emby
+     *  never do, and an *arr that answers without one has still queued the
+     *  work. */
     commandId?: number;
     name: string;
     status?: string;
@@ -1655,6 +1776,10 @@ export const SAB_WAIT_SWITCH = '"Pause Downloading During Post-Processing"';
 /** SABnzbd's wait for post-processing, in the words every tool that names it uses (`sabWaiting`). */
 export const sabWaits = (client: string): string => `${client} pauses its queue while it post-processes (${SAB_WAIT_SWITCH})`;
 
+/** An hour Deluge's Scheduler marks Paused, in the words pause_downloads and diagnose_media use (`ClientHold`). */
+export const schedulerHolds = (client: string): string =>
+    `${client}'s Scheduler plugin pauses its whole session this hour, as its Schedule says, until the plugin next runs in an hour the Schedule marks Normal or Throttled, or this hour is changed there, or the plugin is turned off`;
+
 /**
  * What holds an NZBGet download in post-processing, as pause_downloads and
  * retry_download word it: a paused queue holding the repair files it asked
@@ -1896,7 +2021,7 @@ export const hasEpisodeFiles = (a: ServiceAdapter): a is ServiceAdapter & Episod
     typeof (a as Partial<EpisodeFileCapable>).listEpisodeFiles === 'function';
 
 export type RemoveQueueOptions = {
-    /** Also tell the download client to drop it, and delete partial data. */
+    /** Also tell the download client to drop it, and delete its files. */
     removeFromClient: boolean;
     /**
      * Blocklist the release so the *arr will not grab it again. Meaningless on
@@ -1927,28 +2052,54 @@ export const hasQueueRemove = (a: ServiceAdapter): a is ServiceAdapter & QueueRe
 /**
  * What a client reports about its own paused state, and what that state is
  * *of*, "the SABnzbd queue", "2 torrents", so a preview can say it. `heldBy`,
- * on a one-item read from SABnzbd or NZBGet, is what else holds that item, so
- * resuming the item alone does not start it; on SABnzbd's whole queue, the
- * wait for post-processing it shows, with `paused` true only where a pause by
- * hand shows beside it.
+ * on a one-item read from SABnzbd, NZBGet or Deluge, is what else holds that
+ * item, so resuming the item alone does not start it, and is left out for a
+ * Deluge torrent in error at its stop ratio, which resuming that would not
+ * start either; on SABnzbd's whole queue, the wait for post-processing it
+ * shows, with `paused` true only where a pause by hand shows beside it.
  * `postProcessing`, on a one-item read from NZBGet, is a download in
  * post-processing, whose repair files NZBGet pauses and unpauses itself: where
  * it is, in words, and whether NZBGet's post-processing is paused; `heldBy` is
  * then a paused queue holding repair files a repair asked for.
+ *
+ * A field a client adds for its own quirks follows one rule: a flag, or one of
+ * a few fixed values, where the tool can word the sentence for every client
+ * (`endsOnRestart`, `scheduler` and `heldBy` here, `scheduled` and
+ * `sessionChange` on `SpeedLimit`), and a string where the client knows
+ * something the tool should not (`resumeNoop` and `resumeNote`, written by the
+ * adapter: a torrent's stop ratio, its error, a move under way).
  */
 export type PauseState = {
     paused: boolean;
     scope: string;
-    heldBy?: 'queue' | 'postProcessing';
+    heldBy?: Extract<ClientHold, 'queue' | 'postProcessing' | 'scheduler'>;
     postProcessing?: { stage: string; paused: boolean };
     /**
-     * A torrent client's whole-client read. Neither has a client-wide pause, so
-     * a pause stops the running torrents and marks them with `PAUSE_MARK`, and
-     * resume starts the marked ones only; `paused` is "some are marked".
-     * `mark` names the marker in the client's own word. The ids are what a
-     * pause or resume acts on, so a confirm token can bind to them.
+     * qBittorrent's and Transmission's whole-client read. Neither has a
+     * client-wide pause, so a pause stops the running torrents and marks them
+     * with `PAUSE_MARK`, and resume starts the marked ones only; `paused` is
+     * "some are marked". Deluge has one, its session pause, and leaves this
+     * unset. `mark` names the marker in the client's own word. The ids are
+     * what a pause or resume acts on, so a confirm token can bind to them.
      */
     torrents?: { running: number; stopped: number; marked: number; mark: string; runningIds: string[]; markedIds: string[] };
+    /** Whole-client: the client's daemon does not save its pause, so a restart of the daemon ends the pause. Deluge's session pause. */
+    endsOnRestart?: true;
+    /** One item: why resuming it does nothing, worded to follow "<scope> on <client>". Deluge's. */
+    resumeNoop?: string;
+    /**
+     * A sentence on what a resume restarts or leaves as it was, in place of the
+     * bandwidth line; the line then opens "Resumes", naming the call. Deluge's:
+     * for the session, the torrents paused on their own; for one torrent, an
+     * error a resume may not clear, or a move that hides what holds it.
+     */
+    resumeNote?: string;
+    /**
+     * Whole client: the client's own timetable is on, and for this hour it
+     * stops the client or runs it, which it puts back whenever it runs in an
+     * hour marked the same. Deluge's, from its Scheduler plugin.
+     */
+    scheduler?: 'stop' | 'run';
 };
 
 /** The qBittorrent tag or Transmission label a whole-client pause leaves on what
@@ -1958,8 +2109,8 @@ export const PAUSE_MARK = 'arr-mcp-paused';
 /**
  * Stopping and restarting a download client.
  *
- * Only the three download clients have it; the *arrs do not. Pausing SABnzbd
- * does not stop Radarr grabbing; it stops the grabs being *downloaded*, and
+ * Only the download clients have it; the *arrs do not. Pausing SABnzbd does
+ * not stop Radarr grabbing; it stops the grabs being *downloaded*, and
  * `pause_downloads` says so rather than letting "paused" read as "nothing is
  * happening".
  */
@@ -1988,9 +2139,14 @@ export const hasPause = (a: ServiceAdapter): a is ServiceAdapter & PauseCapable 
  * clients means "unlimited" anyway and would read as "stopped".
  *
  * `alternative` says the cap is Transmission's alternative ("turtle") speed,
- * which overrides the normal limit for as long as it is on.
+ * which overrides the normal limit for as long as it is on, and `scheduled`
+ * that it is the limit of an hour Deluge's Scheduler marks Throttled, in force
+ * through every such hour. `sessionChange` says a new limit also resumes the
+ * client's paused session, or pauses its running one: Deluge's Scheduler
+ * applies a Normal or Paused hour again whenever the limit changes. All three
+ * follow the rule in `PauseState`'s doc.
  */
-export type SpeedLimit = { service: string; kbps?: number; alternative?: true };
+export type SpeedLimit = { service: string; kbps?: number; alternative?: true; scheduled?: true; sessionChange?: 'resume' | 'pause' };
 
 export interface SpeedLimitCapable {
     readSpeedLimit(): Promise<SpeedLimit>;
@@ -2530,7 +2686,7 @@ export const hasUserLibrary = (a: ServiceAdapter): a is ServiceAdapter & UserLib
  * the two apart.
  */
 export const NO_MEDIA_SERVER_NOTE =
-    'No media server is configured, so there is no watch state to read: this is a blind spot, not an empty library. Add `services.jellyfin` or `services.plex` in config.yaml.';
+    'No media server is configured, so there is no watch state to read: this is a blind spot, not an empty library. Add `services.jellyfin`, `services.emby` or `services.plex` in config.yaml.';
 
 /**
  * The three per-user reads a media server answers. Jellyfin has had these
@@ -2540,7 +2696,13 @@ export const NO_MEDIA_SERVER_NOTE =
 export interface PlaybackCapable {
     getPlayback(user: ServiceUser): Promise<PlaybackEntry[]>;
     getNextUp(user: ServiceUser): Promise<PlaybackEntry[]>;
-    getWatchHistory(user: ServiceUser): Promise<PlaybackEntry[]>;
+    /**
+     * `full` reads the whole history instead of the newest rows, for the
+     * play-history store's one catch-up. A server whose history read is
+     * already bounded some other way ignores it. `onTruncated` is called when
+     * a full read stopped at a backstop, so what came back is not everything.
+     */
+    getWatchHistory(user: ServiceUser, opts?: { full?: boolean; onTruncated?: () => void }): Promise<PlaybackEntry[]>;
 }
 
 /**
@@ -2597,8 +2759,10 @@ export type WatchTarget = {
  * anywhere else has to be refused legibly rather than 404'd.
  */
 export interface WatchStateCapable {
-    /** Refuses an id that is not shaped like a Jellyfin item id, before any
-     *  network call. */
+    /** Jellyfin or Emby, as previews and remedies name it. */
+    readonly name: string;
+    /** Refuses an id that is not shaped like this server's item id, before
+     *  any network call. */
     readWatchTarget(user: ServiceUser, itemId: string): Promise<WatchTarget>;
     /** Episodes of one series, optionally one season. */
     listEpisodeItems(user: ServiceUser, seriesItemId: string, season?: number): Promise<WatchTarget[]>;

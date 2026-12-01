@@ -55,6 +55,46 @@ describe('PlexAdapter', () => {
         await expect(adapter.getVersion()).rejects.toThrow(/version/);
     });
 
+    describe('machineIdentifier', () => {
+        const SERVER = '1'.repeat(40);
+        const answering = (...answers: (() => Response)[]) => {
+            const fetchImpl = vi.fn(() => Promise.resolve((answers.shift() ?? (() => jsonResponse({}, 404)))()));
+            return { adapter: new PlexAdapter(config(), fetchImpl as unknown as typeof fetch), fetchImpl };
+        };
+        // The captured answer, whose machineIdentifier is scrubbed to "": as it is, with an id, or with none.
+        const captured = (IDENTITY as { MediaContainer: Record<string, unknown> }).MediaContainer;
+        const identity = (machineIdentifier?: string) => () =>
+            jsonResponse({
+                MediaContainer: {
+                    ...Object.fromEntries(Object.entries(captured).filter(([key]) => key !== 'machineIdentifier')),
+                    ...(machineIdentifier === undefined ? {} : { machineIdentifier })
+                }
+            });
+
+        it('reads it from /identity once and keeps it', async () => {
+            const { adapter, fetchImpl } = answering(identity(SERVER));
+            expect(await adapter.machineIdentifier()).toBe(SERVER);
+            expect(await adapter.machineIdentifier()).toBe(SERVER);
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+        });
+
+        it("keeps the one getVersion's read of /identity carried", async () => {
+            const { adapter, fetchImpl } = answering(identity(SERVER));
+            await adapter.getVersion();
+            expect(await adapter.machineIdentifier()).toBe(SERVER);
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps neither a missing or empty id nor a failed read, so the next call asks again', async () => {
+            const { adapter, fetchImpl } = answering(identity(), () => jsonResponse(IDENTITY), () => jsonResponse({}, 500), identity(SERVER));
+            await expect(adapter.machineIdentifier()).rejects.toThrow(/no machineIdentifier/);
+            await adapter.getVersion();
+            await expect(adapter.machineIdentifier()).rejects.toThrow(ServiceError);
+            expect(await adapter.machineIdentifier()).toBe(SERVER);
+            expect(fetchImpl).toHaveBeenCalledTimes(4);
+        });
+    });
+
     it('reports exactly one user, the token owner, however many accounts the server lists', async () => {
         const { adapter } = plex({ '/identity': IDENTITY, '/accounts': ACCOUNTS });
         // Captured accounts.json holds 5 rows; only id 1's (anonymised) name comes back.
@@ -403,6 +443,52 @@ describe('PlexAdapter', () => {
             const history = { MediaContainer: { Metadata: [{ ratingKey: 'h1', title: 'No Account' }] } };
             const { adapter } = plex({ '/status/sessions/history/all': history });
             expect(await adapter.getWatchHistory({ id: '1', name: 'Bartus' })).toEqual([]);
+        });
+
+        it('leaves music out of the history, so a track is not read as an episode of its artist', async () => {
+            const history = {
+                MediaContainer: {
+                    Metadata: [
+                        { ratingKey: 'e1', type: 'episode', title: 'Pilot', grandparentTitle: 'A Show', accountID: 1 },
+                        { ratingKey: 't1', type: 'track', title: 'A Song', grandparentTitle: 'A Band', accountID: 1 }
+                    ]
+                }
+            };
+            const { adapter } = plex({ '/status/sessions/history/all': history });
+            const entries = await adapter.getWatchHistory({ id: '1', name: 'Bartus' });
+            expect(entries.map(e => e.itemId)).toEqual(['e1']);
+        });
+
+        it('keeps a deleted film its release year, which its history row still carries', async () => {
+            // A deleted item's history row has no ratingKey, guid or year,
+            // only title, type and originallyAvailableAt (seen on a live server).
+            const history = {
+                MediaContainer: {
+                    Metadata: [
+                        { type: 'movie', title: 'Gone Film', originallyAvailableAt: '2021-09-15', accountID: 1 },
+                        { type: 'episode', title: 'Gone Ep', grandparentTitle: 'A Show', originallyAvailableAt: '2019-01-01', accountID: 1 }
+                    ]
+                }
+            };
+            const { adapter } = plex({ '/status/sessions/history/all': history });
+            const [filmRow, episodeRow] = await adapter.getWatchHistory({ id: '1', name: 'Bartus' });
+            expect(filmRow).toMatchObject({ itemId: '', releaseYear: 2021 });
+            // An episode's date is its air date, not the series' year.
+            expect(episodeRow?.releaseYear).toBeUndefined();
+        });
+
+        it('reads past the bounded scan when asked for the full history', async () => {
+            const pages = 30;
+            const fetchImpl = (async (input: string | URL | Request) => {
+                const url = new URL(input instanceof Request ? input.url : String(input));
+                const page = Number(url.searchParams.get('X-Plex-Container-Start') ?? '0') / 500;
+                const rows = page >= pages ? [] : Array.from({ length: 500 }, (_, i) => ({ ratingKey: `m${page}_${i}`, accountID: 1 }));
+                return jsonResponse({ MediaContainer: { Metadata: rows } });
+            }) as unknown as typeof fetch;
+
+            const adapter = new PlexAdapter(config(), fetchImpl);
+            expect(await adapter.getWatchHistory({ id: '1', name: 'Bartus' })).toHaveLength(500);
+            expect(await adapter.getWatchHistory({ id: '1', name: 'Bartus' }, { full: true })).toHaveLength(pages * 500);
         });
 
         it('reports onDeck rows with no viewOffset as next up', async () => {

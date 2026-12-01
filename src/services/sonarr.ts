@@ -17,8 +17,10 @@ import {
     readProfileNames,
     readQualityProfiles,
     readRootFolders,
+    readTagNames,
     readTags,
-    SONARR_ADD
+    SONARR_ADD,
+    tagLabels
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
 import { readArrHistory } from './arrHistory.ts';
@@ -127,6 +129,7 @@ type RawSeries = {
     /** Flat, unlike Radarr's per-source map: see `flattenSeriesRating`. */
     ratings?: RawRating;
     added?: string | null;
+    tags?: number[] | null;
     statistics?: { sizeOnDisk?: number; episodeFileCount?: number; episodeCount?: number; seasonCount?: number };
     images?: RawImage[] | null;
     /**
@@ -447,7 +450,10 @@ export class SonarrAdapter
     }
 
     async getMediaDetails(id: string, opts: { includeEpisodes: boolean; episodeLimit: number }): Promise<MediaDetails> {
-        const s = await this.http.get<RawSeries>(`/api/v3/series/${this.numericId('series', id)}`);
+        const [s, tagNames] = await Promise.all([
+            this.http.get<RawSeries>(`/api/v3/series/${this.numericId('series', id)}`),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
         const ratings = flattenSeriesRating(s.ratings);
 
         const base: MediaDetails = {
@@ -463,6 +469,7 @@ export class SonarrAdapter
             ...(s.status === undefined ? {} : { status: s.status }),
             ...(s.statistics?.sizeOnDisk === undefined ? {} : { sizeBytes: s.statistics.sizeOnDisk }),
             ...(s.path === undefined ? {} : { path: fenceText(s.path, { service: this.id, field: 'path' }) }),
+            ...(tagNames === undefined ? {} : { tags: tagLabels(s.tags, tagNames) }),
             ids: {
                 ...(s.tvdbId === undefined ? {} : { tvdb: s.tvdbId }),
                 // Sonarr's 0 is "none", and a 0 here would be asked of Reclaimerr as a real id.
@@ -551,7 +558,11 @@ export class SonarrAdapter
     /** The whole series library in one call, via `#allSeries`: the same read
      *  `search(_, 'library')` shares. */
     async listLibrary(): Promise<IndexInput[]> {
-        const [series, profileNames] = await Promise.all([this.#allSeries(), readProfileNames(this.http, this.id, this.libraryCache)]);
+        const [series, profileNames, tagNames] = await Promise.all([
+            this.#allSeries(),
+            readProfileNames(this.http, this.id, this.libraryCache),
+            readTagNames(this.http, this.id, this.libraryCache)
+        ]);
 
         return series.map(s => {
             const seasons = seasonsOf(s);
@@ -565,6 +576,7 @@ export class SonarrAdapter
                 ...(s.genres === undefined
                     ? {}
                     : { genres: s.genres.map(g => fenceText(g, { service: this.id, field: 'genre' })) }),
+                ...(tagNames === undefined ? {} : { tags: { [this.id]: tagLabels(s.tags, tagNames) } }),
                 ids: {
                     ...(s.tvdbId === undefined ? {} : { tvdb: s.tvdbId }),
                     ...(s.imdbId === undefined ? {} : { imdb: s.imdbId })

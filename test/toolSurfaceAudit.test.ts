@@ -17,18 +17,22 @@ const DISPLAY: Record<ServiceId, readonly string[]> = {
     prowlarr: ['Prowlarr'],
     bazarr: ['Bazarr'],
     jellyfin: ['Jellyfin'],
+    emby: ['Emby'],
     seerr: ['Seerr'],
     sabnzbd: ['SABnzbd'],
     nzbget: ['NZBGet'],
     transmission: ['Transmission'],
     qbittorrent: ['qBittorrent'],
+    deluge: ['Deluge'],
     plex: ['Plex'],
     profilarr: ['Profilarr'],
     cleanuparr: ['Cleanuparr'],
     reclaimerr: ['Reclaimerr'],
+    maintainerr: ['Maintainerr'],
     dispatcharr: ['Dispatcharr'],
     shelfmark: ['Shelfmark'],
-    grimmory: ['Grimmory', 'Bookdrop']
+    grimmory: ['Grimmory', 'Bookdrop'],
+    suggestarr: ['SuggestArr']
 };
 
 /**
@@ -186,6 +190,14 @@ describe('the tool list on a stack', () => {
         const radarrOnly = (await listTools({ radarr: svc(7878) })).find(t => t.name === 'grab_release')?.description ?? '';
         expect(radarrOnly).not.toContain('re-search needs');
     });
+
+    it('names the clients pause_downloads tags, so a Deluge beside them is not read as one', async () => {
+        const both = { transmission: { url: 'http://192.0.2.10:9091' }, deluge: { url: 'http://192.0.2.10:8112', password: 'p' } };
+        const text = (await listTools(both)).find(t => t.name === 'pause_downloads')?.description ?? '';
+        expect(text).toContain('On Transmission, pause tags the running torrents and resume starts only those.');
+        const delugeOnly = (await listTools({ deluge: both.deluge })).find(t => t.name === 'pause_downloads')?.description ?? '';
+        expect(delugeOnly).not.toContain('pause tags');
+    });
 });
 
 const SHAPES_WHISPARR = { whisparr: svc(6969), sabnzbd: svc(8080) };
@@ -228,5 +240,24 @@ describe('scoped text on any stack', () => {
             }
         }
         expect([...new Set(found)]).toEqual([]);
+    });
+});
+
+describe('a field a call must pass', () => {
+    it('stays advertised on every stack', { timeout: 120_000 }, async () => {
+        const schema = (tool: Tool) => (tool.inputSchema ?? {}) as { required?: string[]; properties?: Record<string, unknown> };
+        // What a call must pass is the same on every stack: the zod objects are
+        // untouched by the trimming. A field the client cannot see is a field
+        // it omits, and the call is then refused for the field it was never
+        // offered (#733).
+        const needed = new Map((await listTools({})).map(tool => [tool.name, schema(tool).required ?? []]));
+        const lost: string[] = [];
+        for (const [stack, services] of Object.entries(SHAPES)) {
+            for (const tool of await listTools(services)) {
+                const offered = Object.keys(schema(tool).properties ?? {});
+                lost.push(...(needed.get(tool.name) ?? []).filter(field => !offered.includes(field)).map(field => `${stack} ${tool.name}: ${field}`));
+            }
+        }
+        expect(lost).toEqual([]);
     });
 });

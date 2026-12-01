@@ -40,6 +40,43 @@ describe('syncPlays', () => {
         expect(store.read('plex', 'u1')).toHaveLength(1);
     });
 
+    it('adds to the stored Plex rows instead of replacing them when the full read stopped at its backstop', async () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [{ entry: { service: 'plex', kind: 'watched', itemId: 'old', title: 'Older', user: 'Sam' }, kind: 'movie' }]);
+        const plex = choice('plex');
+        plex.getWatchHistory.mockImplementationOnce((async (_user: unknown, opts?: { onTruncated?: () => void }) => {
+            opts?.onTruncated?.();
+            return [{ service: 'plex', kind: 'watched', itemId: 'plex-1', title: 'Alpha', user: 'Sam' }];
+        }) as never);
+
+        await syncPlays({ primary: pick(plex) }, store);
+        expect(store.read('plex', 'u1').map(r => r.entry.itemId).sort()).toEqual(['old', 'plex-1']);
+        expect(store.needsBackfill('plex', 'u1')).toBe(false);
+    });
+
+    it('reads the whole history on the first run only, and again after a failed first run', async () => {
+        const store = PlayHistory.ephemeral();
+        const flaky = choice('jellyfin', { fail: true });
+        await syncPlays({ primary: pick(flaky) }, store);
+        expect(store.needsBackfill('jellyfin', 'u1')).toBe(true);
+
+        const server = choice('jellyfin');
+        await syncPlays({ primary: pick(server) }, store);
+        await syncPlays({ primary: pick(server) }, store);
+        expect(server.getWatchHistory.mock.calls.map(c => (c as unknown[])[1])).toEqual([{ full: true, onTruncated: expect.any(Function) }, {}]);
+    });
+
+    it("rebuilds a Plex server's rows from its full read, and keeps Jellyfin's", async () => {
+        const store = PlayHistory.ephemeral();
+        const stale = (id: string) => ({ entry: { service: id, kind: 'watched' as const, itemId: 'old', title: 'A Song', user: 'Sam' }, kind: 'episode' as const });
+        store.record('plex', user, [stale('plex')]);
+        store.record('jellyfin', user, [stale('jellyfin')]);
+
+        await syncPlays({ primary: pick(choice('jellyfin')), secondary: pick(choice('plex')) }, store);
+        expect(store.read('plex', 'u1').map(r => r.entry.itemId)).toEqual(['plex-1']);
+        expect(store.read('jellyfin', 'u1').map(r => r.entry.itemId).sort()).toEqual(['jellyfin-1', 'old']);
+    });
+
     it('skips a server with no identity config', async () => {
         const store = PlayHistory.ephemeral();
         const bare = choice('jellyfin');

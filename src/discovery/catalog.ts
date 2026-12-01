@@ -100,6 +100,22 @@ export const CATALOG: readonly CatalogEntry[] = [
         }
     },
     {
+        type: 'emby',
+        port: 8096,
+        containerNames: ['embyserver', 'emby'],
+        path: '/System/Info/Public',
+        // Jellyfin's port and path. Emby (4.8.11.0 to 4.10.2.0) sends no
+        // `ProductName` and lists its addresses in `LocalAddresses` and
+        // `RemoteAddresses`, where Jellyfin's answer has `ProductName` and a
+        // single `LocalAddress`.
+        identify: r => {
+            const o = jsonObject(r);
+            return o !== undefined && o.ProductName === undefined && Array.isArray(o.LocalAddresses) && Array.isArray(o.RemoteAddresses) && nonEmptyString(o.Version)
+                ? matched(o.Version)
+                : undefined;
+        }
+    },
+    {
         type: 'plex',
         port: 32400,
         containerNames: ['plex'],
@@ -169,6 +185,19 @@ export const CATALOG: readonly CatalogEntry[] = [
         identify: r => (r.status === 200 && /^qBittorrent\b/i.test(htmlTitle(r.body) ?? '') ? matched() : undefined)
     },
     {
+        type: 'deluge',
+        port: 8112,
+        containerNames: ['deluge'],
+        path: '/',
+        // The page title carries the Web UI's version, which is the daemon's
+        // on the usual install of both together but need not be.
+        identify: r => {
+            const title = r.status === 200 ? /^Deluge WebUI\b\s*(\S*)/i.exec(htmlTitle(r.body) ?? '') : null;
+            if (title === null) return undefined;
+            return matched(title[1] === '' ? undefined : title[1]);
+        }
+    },
+    {
         type: 'profilarr',
         port: 6868,
         containerNames: ['profilarr'],
@@ -188,6 +217,25 @@ export const CATALOG: readonly CatalogEntry[] = [
         containerNames: ['reclaimerr'],
         path: '/',
         identify: titled('Reclaimerr')
+    },
+    {
+        type: 'maintainerr',
+        port: 6246,
+        containerNames: ['maintainerr'],
+        // JSON, though 3.33.0 labels it text/html.
+        path: '/api/app/status',
+        identify: r => {
+            const o = jsonObject(r);
+            return o !== undefined && sameKeys(o, ['status', 'version', 'commitTag', 'updateAvailable']) && nonEmptyString(o.version) ? matched(o.version) : undefined;
+        }
+    },
+    {
+        type: 'suggestarr',
+        port: 5000,
+        containerNames: ['suggestarr'],
+        // Needs no key and names the service; it reports no version.
+        path: '/api/v1/status',
+        identify: r => (asObject(jsonObject(r)?.data)?.service === 'SuggestArr' ? matched() : undefined)
     },
     {
         type: 'dispatcharr',

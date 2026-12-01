@@ -1,12 +1,13 @@
 import { DOWNLOAD_CLIENTS, type ServiceId } from '../../config/schema.ts';
 import { servicesOnly } from '../../core/gather.ts';
 import { instantOf } from '../../core/instant.ts';
+import { article } from '../../core/labels.ts';
 import type { NextStep } from '../../core/nextStep.ts';
 import { unfenced } from '../../core/titleMatch.ts';
 import { ARR_KIND, ARR_NAMES, SEERR_ARR, seerrMediaType, type MergedItem } from '../../core/resolver.ts';
 import { fenceText } from '../../core/fence.ts';
 import { isLidarrRow, PENDING_STATUSES, usenetRerun } from '../../services/arrRecord.ts';
-import { SAB_WAIT_SWITCH, sabWaits } from '../../services/types.ts';
+import { SAB_WAIT_SWITCH, sabWaits, schedulerHolds } from '../../services/types.ts';
 import type {
     AlbumSummary,
     CleanupRemoval,
@@ -14,12 +15,14 @@ import type {
     HistoryEntry,
     IndexerRejection,
     QueueItem,
+    RequestOrigin,
     RequestStatus,
     ScanState,
     DownloadStrikes,
     SubtitleGap
 } from '../../services/types.ts';
 import { removalSentence, upcomingSentence } from '../cleanupStatus.ts';
+import { originSentence } from '../../services/suggestarr.ts';
 import { importFailing, importStepFor, needsMapping, orphanImportStepFor, retriedImportStepFor } from '../importStep.ts';
 import { instanceArgs } from '../resolveInstance.ts';
 
@@ -51,6 +54,12 @@ export type Evidence = {
      * request whose owner is unknown gets no approval or retry offered.
      */
     request: { status: RequestStatus | 'unknown'; id?: number; mayRespond?: boolean } | null | undefined;
+    /**
+     * Analogue of `queueConfigured`: whether there is a Seerr to ask at all, as
+     * against one that was asked and holds nothing. Both read as `request: null`,
+     * and only the second is a request Seerr does not have.
+     */
+    seerrConfigured: boolean;
     /**
      * `items` is what the collector actually read, `partial` names the clients
      * that did not answer. One unreachable client used to erase the whole stage,
@@ -99,6 +108,8 @@ export type Evidence = {
     cleanup?: CleanupStatus | null | undefined;
     /** The cleanup service that was configured but could not be read, so a missing file's cause is unknown. */
     cleanupUnread?: string;
+    /** Why SuggestArr requested this title, when it did. Absent when it did not, or could not be read. */
+    requestOrigin?: RequestOrigin;
     /** The managing *arr's latest import of this item, read only when there is a removal to weigh it against. */
     lastImportAt?: string;
     /**
@@ -329,7 +340,18 @@ function releasesOf(rows: readonly HistoryEntry[]): HistoryEntry[][] {
     return [...groups.values()];
 }
 
+/** Seerr's answer, with who filed the request when an automation service did. */
 function requestStep(ev: Evidence, item: MergedItem): Step {
+    const step = seerrRequestStep(ev, item);
+    if (ev.requestOrigin === undefined) return step;
+    const said = originSentence(ev.requestOrigin);
+    // Only where there was a Seerr to ask: a stack without one also reads as
+    // `request: null`, and then no request was ever looked for.
+    const asked = ev.request === null && ev.seerrConfigured;
+    return { ...step, detail: asked ? `No Seerr request matched. ${said}` : `${step.detail} ${said}` };
+}
+
+function seerrRequestStep(ev: Evidence, item: MergedItem): Step {
     // Not read for an artist at all, so `null` would otherwise say "no request
     // recorded" about a service that was never asked.
     if (item.kind === 'artist') return SKIPPED('request', 'Seerr does not handle music, so there is no request to check.');
@@ -594,11 +616,12 @@ const NZBGET_POST_PROCESSING = new Set(['verifying', 'repairing', 'extracting', 
  * of the grab (the one paused itself, then one held, when there are two): the
  * download itself, the client's whole queue, both (the queue first, as the
  * step), or nothing, while the client post-processes it or another download,
- * waits on its own paused post-processing, or holds nothing back. A repair
- * NZBGet's paused queue and paused post-processing both hold gets the queue
- * step, and the remedy names post-processing too. A whole-queue resume is
- * offered only where the client says its queue holds the download, since
- * qBittorrent's resume without an id restarts every torrent.
+ * waits on its own paused post-processing, is paused for the hour by its
+ * Scheduler (Deluge's), or holds nothing back. A repair NZBGet's paused queue
+ * and paused post-processing both hold gets the queue step, and the remedy
+ * names post-processing too. A whole-queue resume is offered only where the
+ * client says its queue holds the download, since qBittorrent's resume without
+ * an id restarts every torrent.
  */
 function pausedResume(grab: readonly QueueItem[]): { remedy: string; next?: NextStep } {
     const clients = grab.filter(isClientRow);
@@ -623,6 +646,17 @@ function pausedResume(grab: readonly QueueItem[]): { remedy: string; next?: Next
     // A paused queue can hold the repair files a post-processing group still fetches (`queueHeld`).
     if (client.heldBy === undefined && instanceArgs(service).service === 'nzbget' && NZBGET_POST_PROCESSING.has(client.status)) {
         return { remedy: `${service} reports it as ${client.status}, a post-processing stage, and the *arr reads it as paused meanwhile: wait for it.` };
+    }
+    // An hour Deluge's Scheduler marks Paused: pause_downloads refuses the
+    // whole-session resume there (`schedulerResumeRefusal`), so only the
+    // download's own pause is offered.
+    if (client.heldBy === 'scheduler') {
+        return pausedInClient(client)
+            ? {
+                  remedy: `It is paused in ${service}, and ${schedulerHolds(service)}: resume it with pause_downloads (\`action: "resume"\` and its \`id\`) on ${service}, and it starts with the session.`,
+                  next: resume(client.id, `Resumes this one download in ${service}; it starts once ${service}'s Scheduler resumes the session.`)
+              }
+            : { remedy: `${schedulerHolds(service)}.` };
     }
     // SABnzbd's queue flag is also set while its "Pause Downloading During Post-Processing" switch waits on
     // post-processing, which a resume does not end (`Downloader.resume`) and which can lie behind the pause by
@@ -1242,7 +1276,7 @@ const REMEDIES: Partial<Record<Stage, string>> = {
 export const indexerKey = (service: string, id: number | string): string => `${service}\n${id}`;
 const rejectionKey = (r: IndexerRejection): string => indexerKey(r.service, r.indexerId ?? `name:${r.indexer}`);
 
-/** The ids that make an item a film or a series: no music item carries them (`jellyfin.ts`, `plex.ts`). */
+/** The ids that make an item a film or a series: no music item carries them (`mediaBrowser.ts`, `plex.ts`). */
 const FILM_OR_SERIES_IDS = ['tmdb', 'tvdb', 'imdb'] as const;
 
 /**
@@ -1285,7 +1319,7 @@ function managedRemedy(ev: Evidence, item: MergedItem, step: Step, unreadArrs: r
  *  blocking `library`/`scan` step has proven `ev.mediaServer` is set. */
 function libraryRemedy(stage: 'library' | 'scan', server: string): string {
     return stage === 'library'
-        ? `Trigger a ${server} library scan. If it still does not appear, check the path is inside a ${server} library and readable by it.`
+        ? `Trigger ${article(server)} ${server} library scan. If it still does not appear, check the path is inside ${article(server)} ${server} library and readable by it.`
         : `Wait for the running scan, or start one from ${server}’s dashboard.`;
 }
 

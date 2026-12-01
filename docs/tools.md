@@ -14,7 +14,7 @@ off until you turn them on; see [writes](writes.md).
 | `get_library` | What's in my library: joined across Radarr, Sonarr, Lidarr and your media server, and where they disagree; Lidarr artists are their own kind, joined by MusicBrainz id; Grimmory books are their own kind too |
 | `get_profile_issues` | Which quality profiles and custom formats are misconfigured, and where Profilarr has drifted from Radarr/Sonarr |
 | `get_queue` | What is downloading, across the *arr queues and every download client, and what waits in Grimmory's Bookdrop |
-| `get_history` | Why did last night's download fail: grabbed, imported, failed, deleted, and what SABnzbd, NZBGet, Bazarr, Cleanuparr, Reclaimerr and Shelfmark did; on Grimmory, deleted books, metadata changes and scans |
+| `get_history` | Why did last night's download fail: grabbed, imported, failed, deleted, and what SABnzbd, NZBGet, Bazarr, Cleanuparr, Reclaimerr, Maintainerr and Shelfmark did, and what SuggestArr requested; on Grimmory, deleted books, metadata changes and scans |
 | `get_wanted` | Which episodes of a show are missing, and what has a file below cutoff |
 | `get_releases` | What an interactive search actually found, rejects included; on Shelfmark, the files on offer for a book |
 | `get_blocklist` | Why does it keep finding the same release and never downloading it |
@@ -45,7 +45,7 @@ off until you turn them on; see [writes](writes.md).
 | `update_book` | Edit a Grimmory book's title, authors, series, categories and field locks |
 | `fix_metadata` | Repair one item whose metadata does not describe its files; on Grimmory, a book, from its metadata providers; on Lidarr, an artist's file tags |
 | `fix_profile` | Apply the fix for a quality profile whose minimum custom format score nothing can reach, or that sits exactly on the edge |
-| `set_watched` | Mark this watched or unwatched in Jellyfin; on Grimmory, mark a book read or unread |
+| `set_watched` | Mark this watched or unwatched in Jellyfin or Emby; on Grimmory, mark a book read or unread |
 | `sync_database` | Have Profilarr pull its database from git again |
 | `manage_indexer` | Add a public indexer, change its priority, profile, tags or seeding, or stop grabbing from it |
 | `delete_indexer` | Delete a Prowlarr indexer, and its copy in each app |
@@ -68,18 +68,18 @@ A write is listed only when one of these is configured, and a read too with `too
 | `get_releases` | Radarr, Sonarr, Whisparr, Lidarr, Shelfmark |
 | `get_blocklist` | Radarr, Sonarr, Whisparr, Lidarr |
 | `get_calendar` | Radarr, Sonarr, Whisparr, Lidarr |
-| `get_playback` | Jellyfin, Plex |
+| `get_playback` | Jellyfin, Emby, Plex |
 | `get_requests` | Seerr |
 | `get_media_details` | any stack |
-| `get_metadata_issues` | Jellyfin, Plex, Grimmory |
+| `get_metadata_issues` | Jellyfin, Emby, Plex, Grimmory |
 | `get_library` | any stack |
 | `get_profile_issues` | Radarr, Sonarr, Whisparr |
 | `search_media` | any stack |
 | `discover_media` | any stack |
 | `trigger_search` ✎ | Radarr, Sonarr, Whisparr, Lidarr |
-| `trigger_scan` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Jellyfin, Plex, Grimmory, Prowlarr |
+| `trigger_scan` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Jellyfin, Emby, Plex, Grimmory, Prowlarr |
 | `trigger_subtitle_search` ✎ | Bazarr |
-| `remove_queue_item` ✎ | Radarr, Sonarr, Whisparr, Lidarr, SABnzbd, NZBGet, Transmission, qBittorrent, Shelfmark, Grimmory |
+| `remove_queue_item` ✎ | Radarr, Sonarr, Whisparr, Lidarr, SABnzbd, NZBGet, Transmission, qBittorrent, Deluge, Shelfmark, Grimmory |
 | `delete_media` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Grimmory |
 | `delete_episode_files` ✎ | Sonarr, Whisparr |
 | `set_monitoring` ✎ | Sonarr, Whisparr, Lidarr |
@@ -87,13 +87,13 @@ A write is listed only when one of these is configured, and a read too with `too
 | `delete_request` ✎ | Seerr |
 | `add_media` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Shelfmark |
 | `update_media` ✎ | Radarr, Sonarr, Lidarr |
-| `grab_release` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Transmission, qBittorrent, Shelfmark |
+| `grab_release` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Transmission, qBittorrent, Deluge, Shelfmark |
 | `request_media` ✎ | Seerr |
-| `pause_downloads` ✎ | SABnzbd, NZBGet, Transmission, qBittorrent |
+| `pause_downloads` ✎ | SABnzbd, NZBGet, Transmission, qBittorrent, Deluge |
 | `retry_download` ✎ | SABnzbd, NZBGet, Shelfmark |
 | `sync_database` ✎ | Profilarr |
-| `set_watched` ✎ | Jellyfin, Grimmory |
-| `fix_metadata` ✎ | Lidarr, Jellyfin, Plex, Grimmory |
+| `set_watched` ✎ | Jellyfin, Emby, Grimmory |
+| `fix_metadata` ✎ | Lidarr, Jellyfin, Emby, Plex, Grimmory |
 | `remove_blocklist_item` ✎ | Radarr, Sonarr, Whisparr, Lidarr |
 | `manage_indexer` ✎ | Prowlarr |
 | `update_book` ✎ | Grimmory |
@@ -184,7 +184,7 @@ whatever the services returned, and an item can move between pages.
 its two lists, spent on failures before disks. A disk row is one filesystem:
 the mounts every service sees it through are folded into its `mounts` and
 `services`, named by path only at `detail: "full"`. The
-Reclaimerr candidates under `cleanup`, at `detail: "full"`, take their own
+Reclaimerr or Maintainerr candidates under `cleanup`, at `detail: "full"`, take their own
 `limit` rather than sharing that budget.
 
 Tools spanning several services also report which ones they could not reach
@@ -259,15 +259,15 @@ does have**, so an answer is never mistaken for one where it had been honoured.
 
 Every tool's name, description and schemas sit in the client's context from the
 moment it connects, before anyone has asked anything. One server in front of
-nineteen services could spend that budget carelessly, so the bill is measured
+twenty-three services could spend that budget carelessly, so the bill is measured
 (`node scripts/measure-tool-surface.ts` prints it per stack) and capped by the
 tests:
 
 | Stack | Tools listed | `tools/list` | Roughly |
 | --- | --- | --- | --- |
-| Nothing configured yet | 53 | 132,636 bytes | 33,000 tokens |
-| Radarr, Sonarr, SABnzbd, Jellyfin | 39 | 88,761 bytes | 22,200 tokens |
-| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 45 | 108,856 bytes | 27,200 tokens |
+| Nothing configured yet | 53 | 133,971 bytes | 33,500 tokens |
+| Radarr, Sonarr, SABnzbd, Jellyfin | 39 | 89,355 bytes | 22,300 tokens |
+| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 45 | 109,400 bytes | 27,400 tokens |
 
 Four limits hold it there, each one asserted in `test/app.test.ts`:
 
@@ -276,14 +276,15 @@ Four limits hold it there, each one asserted in `test/app.test.ts`:
   fits. Raising the ceiling is a decision a pull request argues for rather than
   a way to make a test pass; see
   [the tool surface](../CONTRIBUTING.md#the-tool-surface-is-the-public-api).
-- **Every description under 1,000 characters**, and 32,000 for all of them
+- **Every description under 1,000 characters**, and 33,000 for all of them
   together. A description says what the tool is for, when to pick it over its
   neighbour, and what makes a call go wrong. Field-by-field detail is a
   resource instead, `arr://docs/<tool>`, read only when a client asks for it.
-- **The whole list under 133,000 bytes.** Declaring only the fields every write
+- **The whole list under 135,000 bytes.** Declaring only the fields every write
   result carries, and cutting the parameter text that each tool repeated, took
   it from 130,045 bytes to 113,613; the nine qBittorrent and SABnzbd chores
-  brought it to 132,636.
+  plus the four adapters and tag/discover options from upstream 2.4 to 2.7
+  brought it to 133,971.
 - **Nothing in it that does not apply to your stack.** The rest of this section
   is what that means.
 
@@ -349,9 +350,9 @@ every service. With it, a service that holds a different kind is not asked at
 all.
 
 - **The search tools** still ask the services that hold more than one kind
-  (Seerr, Plex, Jellyfin, Prowlarr), then keep that kind from what they return.
-  A hit whose kind the service could not tell, such as an indexer's release or a
-  media server's generic item, is kept.
+  (Seerr, Plex, Jellyfin, Emby, Prowlarr), then keep that kind from what they
+  return. A hit whose kind the service could not tell, such as an indexer's
+  release or a media server's generic item, is kept.
 - **`get_queue`** leaves the download clients out. Their rows are the same
   downloads the *arr already lists, and a client cannot say what a download is.
 - **`get_calendar`** asks only the *arr holding that kind. `series` covers
@@ -431,9 +432,9 @@ never as a blocking stage. A secondary that is down does not lower `certain`.
 or Lidarr that holds its kind could not be read, `managed` is `unknown` rather
 than "nothing is managing it": the verdict is `managed`, uncertain, and asks you
 to check that service and run diagnose_media again, unless a blocked request
-comes first. A Jellyfin id gives no kind, nor does a Plex item that is not a
-film or a show, so there any *arr that could not be read counts, Lidarr aside
-when the item carries a tmdb, tvdb or imdb id, as a film or a show does.
+comes first. A Jellyfin or Emby id gives no kind, nor does a Plex item that is
+not a film or a show, so there any *arr that could not be read counts, Lidarr
+aside when the item carries a tmdb, tvdb or imdb id, as a film or a show does.
 
 A title the media server shows and nothing manages is `playable`: the summary
 says nothing will upgrade or replace it, and there is no step to add it, which
@@ -456,31 +457,36 @@ two that Seerr hands its requests to.
 The queue stage words each state for what it is. Three block with a remedy and
 the removal step: a `failed` download; one with a warning (the *arrs' `warning`
 status, qBittorrent's `stalled`, `error` and `missing files`, or a download
-client's row with its own error message, which Transmission sends); and a state
-`diagnose_media` does not know. A warning that may be a stall (qBittorrent's
-`stalled`, or the *arrs' `warning` when the client's own row is not in the grab
-to say otherwise) is told that a stalled torrent often finishes later. On the
-*arr's own row, the removal step says to add `blocklist: true` if the release
-itself is bad; on a client's row whose grab the *arr's queue lists too, the
-remedy says a bad release is blocklisted from there and names the *arr's row and
-its instance, since a download client keeps no blocklist and the step removes
-the client's row. Where an *arr's row and a client's are in the same state, the
-*arr's is the one named and removed. Short of a failure, a finished download is
-never offered for removal: a torrent seeding or stopped with nothing left, or a
-row with nothing left to download, such as one whose disk filled while
-unpacking, may hold the only copy of the files, and its remedy says to fix what
-the client reports, after which the *arr imports it (a usenet one's remedy names
-the call, below); one whose import is pending on another row of the same grab
-gets the import's remedy. A torrent qBittorrent says is missing its files is no
-such copy. A download paused or stopped before it finished is read from the
-client's own row in the grab. Paused there, it asks you to resume it and offers
-`pause_downloads` with its id. The *arrs read every SABnzbd download but a Force
-priority one, and every NZBGet download, as paused while that client's whole
-queue is. When the paused queue holds the download, the remedy and the step
-resume the whole queue, and with the download paused too the remedy names its id
-for after. A Force priority download goes on downloading through the pause, so
-an NZBGet one is told that nothing there holds it back. SABnzbd's queue also
-reads as paused while SABnzbd post-processes, with its "Pause Downloading During
+client's row with its own error message, which Transmission and Deluge send);
+and a state `diagnose_media` does not know. A warning that may be a stall
+(qBittorrent's `stalled`, or the *arrs' `warning` when the client's own row is
+not in the grab to say otherwise) is told that a stalled torrent often finishes
+later. On the *arr's own row, the removal step says to add `blocklist: true` if
+the release itself is bad; on a client's row whose grab the *arr's queue lists
+too, the remedy says a bad release is blocklisted from there and names the
+*arr's row and its instance, since a download client keeps no blocklist and the
+step removes the client's row. Where an *arr's row and a client's are in the
+same state, the *arr's is the one named and removed. Short of a failure, a
+finished download is never offered for removal: a torrent seeding or stopped
+with nothing left, or a row with nothing left to download, such as one whose
+disk filled while unpacking, may hold the only copy of the files, and its remedy
+says to fix what the client reports, after which the *arr imports it (a usenet
+one's remedy names the call, below); one whose import is pending on another row
+of the same grab gets the import's remedy. A torrent qBittorrent says is missing
+its files is no such copy. A download paused or stopped before it finished is
+read from the client's own row in the grab. Paused there, it asks you to resume
+it and offers `pause_downloads` with its id. The *arrs read every SABnzbd
+download but a Force priority one, and every NZBGet download, as paused while
+that client's whole queue is, and a Deluge torrent while Deluge's session is,
+unless Deluge still shows it in error, moving or queued. When the paused queue
+holds the download, the remedy and the step resume the whole queue, and with the
+download paused too the remedy names its id for after. In an hour Deluge's
+Scheduler plugin marks Paused, the session pause is the Scheduler's, whose
+resume `pause_downloads` refuses: the remedy says when the Schedule resumes it,
+with no step for the whole queue, and a torrent paused itself is resumed by its
+id. A Force priority download goes on downloading through the pause, so an
+NZBGet one is told that nothing there holds it back. SABnzbd's queue also reads
+as paused while SABnzbd post-processes, with its "Pause Downloading During
 Post-Processing" switch on, and a resume does not end that wait. SABnzbd shows
 the wait when no row reads `queued` and one not paused itself, and not at Force
 priority, reads `downloading` or `propagating`; where its rows cannot tell, the
@@ -616,6 +622,20 @@ title scheduled for deletion, or eligible at the next deletion run, the summary
 says so with the date and the rule. Neither blocks a playable verdict, and a
 Reclaimerr that cannot be read only adds it to `degraded`.
 
+With Maintainerr configured instead, the summary says when one of its
+collections has the title set for deletion, with the date and the collection.
+Maintainerr logs a removal by title only, with no id, so `diagnose_media` cannot
+tell that Maintainerr deleted a title; `get_history` lists what it removed.
+
+With SuggestArr configured, the request step says when SuggestArr requested the
+title and why, for example "suggestarr requested it on 2026-11-26, similar to a
+watched title (TMDB 1727734)", matched on the title's kind and TMDB id. It
+follows Seerr's own sentence, and with a Seerr configured it replaces "No
+request recorded" with "No Seerr request matched" when SuggestArr filed one
+Seerr no longer holds; with no Seerr to ask, the step keeps its own sentence and
+the SuggestArr one is added to it. It never changes the verdict, and a
+SuggestArr that cannot be read is left out rather than added to `degraded`.
+
 With Bazarr configured, `diagnose_media` ends with a `subtitles` step for a title that
 has a file. It lists the languages Bazarr is missing for it and is `warning`, not
 `blocked`: the verdict stays where the other stages put it, a playable title is
@@ -715,7 +735,7 @@ folder with `move_files: false`.
 ## `get_stack_health`
 
 With more than one instance of a service, each is reported separately. With
-Plex and Jellyfin both configured, `primaryMediaServer` names the one the tools
+two media servers configured, `primaryMediaServer` names the one the tools
 default to.
 
 The `service` of each `services` row is the instance id other tools take as
@@ -734,8 +754,9 @@ credentials runs beside `config.yaml` and imports `loadConfig`.
 `failures` carries what each service says is wrong with itself. Radarr,
 Sonarr, Whisparr, Lidarr, Prowlarr and Bazarr report their own health checks,
 NZBGet its `systemhealth` alerts (v26 and later), and Cleanuparr, Reclaimerr,
-Dispatcharr and Shelfmark their own status (see [Dispatcharr](#dispatcharr) and
-[Shelfmark](#shelfmark) below). Grimmory reports unreachable libraries, old
+Maintainerr, Dispatcharr, Shelfmark and SuggestArr their own status (see
+[Dispatcharr](#dispatcharr), [Shelfmark](#shelfmark) and
+[SuggestArr](#suggestarr) below). Grimmory reports unreachable libraries, old
 Bookdrop files and a newer release (see [Grimmory](#grimmory) below).
 
 Sonarr adds one of its own: a warning, from one read of its naming config, when
@@ -748,10 +769,27 @@ last 24 hours, since its list keeps every row until a restart or a clear. Rows
 from the same source are collapsed into one, with the newest text and a count of
 the rest. The text is in SABnzbd's own UI language.
 
-qBittorrent, Transmission, Plex, Jellyfin, Seerr and Profilarr have no health
-report this server reads. They appear in `services` with their version and
-connection state, and a fault in one of them shows up as a failed connection
-in `degraded` rather than in `failures`.
+qBittorrent, Transmission, Deluge, Plex, Jellyfin, Emby, Seerr and Profilarr
+have no health report this server reads. They appear in `services` with their
+version and connection state, and a fault in one of them shows up as a failed
+connection in `degraded` rather than in `failures`.
+
+Deluge is a Web UI with a daemon behind it. A Web UI that answers with no daemon
+connected fails the connection as `Unreachable`, and the detail says why, from
+the Web UI's Connection Manager (`web.get_hosts` and `web.get_host_status`): it
+lists no daemon, no daemon answers at the address it lists, or one does and the
+Web UI is not connected to it. Where Deluge gives no status, as 2.0.3 gives none
+for a host name that does not resolve, the detail says only that no daemon is
+connected. The remedy names the Connection Manager; arr-mcp never connects the
+Web UI itself. Only the connection test asks for the daemon's status, because a
+Web UI not connected to it opens a connection of its own to answer, which can
+take up to 30 seconds. Every other call to the daemon first asks
+`web.connected`, and the answer is kept for ten seconds. With no daemon behind
+the Web UI, such a call fails at once as `Unreachable`; without the question,
+one made after the daemon went away would wait out `timeout_ms`, since the Web
+UI passes it on to a connection that is gone and it never answers. A daemon lost
+inside those ten seconds still costs that wait, and one connected inside them
+still reads as missing until they end.
 
 `failures` lists errors first, then warnings, then notices, then any other
 type, and each of those by instance id, keeping each instance's own order, so
@@ -789,6 +827,14 @@ discographies and Prowlarr's packs, plus Prowlarr's `privacy`. An *arr hands its
 client with every grab, and they override the client default, so the indexer
 row is usually the one that decides.
 
+On Deluge the `action` is also only a default, for a torrent added without
+settings of its own. Radarr and Sonarr add theirs with "Remove at ratio" off, so
+Deluge pauses those at the ratio even when its default removes. A label with
+"Apply queue settings" on puts its own ratio and action in their place when they
+set it, the indexer's ratio included, and moving a torrent off such a label, as
+an imported category does, puts the client's defaults back, or the next label's
+own.
+
 `notes` names two gaps. One is an app's copy of an indexer that disagrees with
 Prowlarr's, matched on the `"<name> (Prowlarr)"` name sync gives it. The copy is
 what the app applies. The other is a torrent indexer with no criteria while no
@@ -824,7 +870,7 @@ no category, a category no rule names (the five biggest, with counts), a
 tracker, tag or public/private filter. A torrent the client reports no working
 tracker or no private flag for is counted, and the note says a rule may still
 cover it. On Transmission the category is the last folder of the download dir,
-as Cleanuparr reads it.
+and on Deluge the Label plugin's label, as Cleanuparr reads them.
 
 `notes` also names:
 
@@ -955,6 +1001,65 @@ candidates than one read takes (5,000), they are read again filtered to those
 two states, since Reclaimerr lists newest-created first and has no sort; if even
 that runs past the cap, `going.capped` is set, `count` is a floor, and the
 summary says the first goes on or before `firstAt`.
+
+### Maintainerr
+
+With Maintainerr configured, its health findings join the failing checks: a
+status or database other than `ok` on its `/api/health`, and members of a
+collection whose rule evaluation failed (Maintainerr's collection handler skips
+them, so they are never acted on).
+
+At `full`, `cleanup` reads its collections, each a `rule` with its action as
+`outcome` (`delete`, `unmonitor`, `do nothing` and so on) and `enabled` for an
+active collection. `candidates` are the collection members, soonest first, each
+due on the day it was added plus the collection's "take action after" days:
+`eligible` once that has passed, since the handler acts at its next run, and
+`scheduled` before. A member of a collection that is inactive, has no days set,
+or whose action deletes no files is `disabled`, with the reason in `blockers`,
+and so is a member whose rule evaluation failed. Titles come from Maintainerr's
+own lookup on the media server; a member it can no longer find there is still
+listed, by its TMDB id, with the blocker `not found on the media server`. A
+collection with more members than that lookup pages through sets `capped` and
+leaves the blocker off the members it did not reach, which have no title
+because nothing looked them up rather than because the media server lacks them;
+the candidate list and the counts stay complete, since the member list is not
+paged.
+`protections` counts the exclusions. `totals` gives what the deleting
+collections hold now and what every collection has handled so far.
+`autoDelete.enabled` is true when at least one active collection deletes; the
+handler runs on Maintainerr's own schedule, which is kept with its credentials
+and so is not read, so there is no `nextAt`.
+
+**Unverified live** (Maintainerr): members of a season or episode collection, and the exclusion count on a non-empty list.
+
+### SuggestArr
+
+With SuggestArr configured, its findings join the failing checks:
+
+| Finding | Level |
+|---|---|
+| Its own health check reports Seerr, TMDB, its database, Radarr or Sonarr as anything but `ok` (an unconfigured LLM is fine) | error |
+| A job's last run failed, with SuggestArr's error | error |
+| Every job is disabled, so nothing is requested automatically | warning |
+| Suggestions it could not file in Seerr (administrator key only) | warning |
+
+At `full`, `automation` says what it requests on its own. `jobs` is a window
+of the jobs, enabled ones first, cut to `limit` with `total` counting them all;
+`enabled` counts the enabled jobs and those whose last run failed, over every
+job. Each job has its
+`type`, `enabled`, `schedule` (`daily` or a cron expression), `maxResults`,
+`maxSimilarMovie` and `maxSimilarTv` (requests per watched title), and
+`maxRequestsPerUser` with `requestLimitWindowHours` when that guardrail is on.
+A job without `maxSimilarMovie` or `maxSimilarTv` takes SuggestArr's global
+setting, which arr-mcp does not read: it sits in the same settings body as the
+TMDB, Seerr and media server keys. `lastRun` is the newest run with its status
+and request count; its `at` is the SuggestArr server's local time, which it
+writes with no offset. `requests` counts what it requested today, this week,
+this month and in total. The summary line names each enabled job and its limits.
+
+SuggestArr's API reports no version, so its row in `services` has none.
+
+**Unverified live** (SuggestArr): the delivery-queue read being skipped for a key that is not an administrator.
 
 ### Dispatcharr
 
@@ -1109,9 +1214,9 @@ that zone is unknown. It answers with its whole current log, so its `total`
 counts the warnings and worse in that. A value that looks like an API key, token
 or password, an `Authorization` header's value and any credentials inside a URL
 are replaced with `(removed)` in every service's lines. SABnzbd's warnings are
-in `failures` rather than here. Jellyfin's real log is plain-text files, and
-Dispatcharr and Profilarr have no log to read, so none of the three appears
-here.
+in `failures` rather than here. Jellyfin's and Emby's real logs are plain-text
+files, and Dispatcharr and Profilarr have no log to read, so none of the four
+appears here.
 
 ## `get_library`
 
@@ -1147,6 +1252,27 @@ it as `id` to change the artist's profiles, folder, monitoring or tags, and
 **A present `qualityProfileId` with no `qualityProfile` means the profile list
 could not be read**, not that the item has no profile.
 
+### Tags
+
+`tag` filters on a Radarr, Sonarr, Whisparr or Lidarr tag by name, ignoring
+case: `tag: "janitorr-keep"` keeps what carries it on any instance, and
+`tag: "!janitorr-keep"` keeps what carries it on none. Media no *arr manages
+and books are in neither answer. A tag no item carries is refused with the
+tags in use, so a typo never reads as "nothing is protected".
+
+With `tag`, and at `detail: "full"`, a row carries `tags`: the tag names keyed
+by instance. An HD and a 4K Radarr join into one row, so each keeps its own
+list, and an instance that holds the title untagged has an empty one:
+
+```json
+"tags": { "radarr": ["janitorr-keep"], "radarr/4k": [] }
+```
+
+A row no instance tags has no `tags` at all. An instance whose tag list could
+not be read has no key, its rows are in neither answer, and it is named in
+`degraded` as `radarr/4k:tags`. `get_media_details` carries the same map when
+asked by title, and a plain `tags` list when asked by `service` and `id`.
+
 ### What am I still waiting for
 
 `has_file: false` with `monitored: true`. Media no *arr manages is excluded
@@ -1169,12 +1295,13 @@ an empty list. Asking for one that needs the dataset says so in
 ### Music, from Lidarr
 
 Lidarr adds a third `kind`, `artist`, and it joins to a media server on the
-MusicBrainz artist id: the one id both Jellyfin and Plex publish for an artist.
+MusicBrainz artist id: the one id Jellyfin, Emby and Plex all publish for an
+artist.
 
 | Field | Meaning for an artist |
 | --- | --- |
 | `title` | The artist name, fenced like every other service string |
-| `ids.mbid` | The artist's MusicBrainz id: Lidarr's `foreignArtistId`, Jellyfin's `ProviderIds.MusicBrainzArtist`, Plex's `mbid://` guid. Matched case-insensitively |
+| `ids.mbid` | The artist's MusicBrainz id: Lidarr's `foreignArtistId`, Jellyfin's and Emby's `ProviderIds.MusicBrainzArtist`, Plex's `mbid://` guid. Matched case-insensitively |
 | `albumCount` | How many albums Lidarr holds for the artist. The albums themselves are in `get_media_details` |
 | `acquisition.id` | Lidarr's artist id, which `update_media` and `delete_media` take as `id` |
 | `acquisition.status` | Lidarr's own artist status (`continuing` or `ended`), passed through |
@@ -1303,14 +1430,14 @@ no `lastPlayed` is the ordinary shape of a season nobody has started.
 ### When the media server's episode read fails
 
 `degraded` gains `{service}:seasons`: `jellyfin:seasons` on a Jellyfin
-stack, `plex:seasons` on a Plex one. Sonarr's half of `seasons` survives intact
-(`onDisk`, `aired`, `total` and `monitored`); only the watch half (`watched`,
-`lastPlayed`) and `complete`, which needs both halves, go missing. Film watch
-state and `presence` are unaffected.
+stack, `emby:seasons` on an Emby one, `plex:seasons` on a Plex one. Sonarr's
+half of `seasons` survives intact (`onDisk`, `aired`, `total` and `monitored`);
+only the watch half (`watched`, `lastPlayed`) and `complete`, which needs both
+halves, go missing. Film watch state and `presence` are unaffected.
 
 ### Which media server has it
 
-With [Plex and Jellyfin both configured](configuration.md#plex-and-jellyfin-together),
+With [two media servers configured](configuration.md#two-media-servers),
 `presence`, `playback` and `seasons` still describe the primary alone. Each
 record also carries `media_servers`, saying per server whether it has the item:
 
@@ -1323,13 +1450,13 @@ record also carries `media_servers`, saying per server whether it has the item:
 
 `itemId` is that server's own id for the item, present when `present` is true.
 A server arr-mcp did not read is **omitted**, never reported `present: false`:
-the key is missing when the server was down, or when it is a Jellyfin secondary
-with no `default_user`, or a secondary whose `default_user` matches nobody (the
-`note` then names the setting). A Plex secondary with no `default_user` is read
-as the token's owner. The secondary is read as
-its own `default_user`, not as the `user` you pass, since names rarely match
-across servers. A failed read of it lands in `degraded` by name and leaves
-`presence` alone.
+the key is missing when the server was down, or when it is a Jellyfin or Emby
+secondary with no `default_user`, or a secondary whose `default_user` matches
+nobody (the `note` then names the setting). A Plex secondary with no
+`default_user` is read as the token's owner. The secondary is read as its own
+`default_user`, not as the `user` you pass, since names rarely match across
+servers. A failed read of it lands in `degraded` by name and leaves `presence`
+alone.
 
 The secondary is matched to the primary's items on shared tmdb, tvdb or imdb
 ids only, so an item it holds without any of them reads `present: false`.
@@ -1387,6 +1514,11 @@ protections and events all carry. `cleanup` is **absent** when Reclaimerr has
 nothing on the title, when the title has no TMDB id, and when Reclaimerr could
 not be read.
 
+With Maintainerr configured instead, `candidates` are the collections that hold
+the title, matched by TMDB id; `protections` and `removals` are always empty,
+because Maintainerr keys an exclusion by its media-server id and logs a removal
+by title only.
+
 `diagnose_media` reads the same thing. A removal of the film (or its version, since
 Radarr keeps one file per movie) or of the whole series explains a missing file
 only when the managing *arr imported nothing after it. A season or episode
@@ -1422,7 +1554,9 @@ that differs, or a name that shares nothing with the title.
 
 `scope: "active"` (the default): what can be continued, from Jellyfin's
 `/UserItems/Resume`. Each entry carries `percentComplete`, `positionSeconds` and
-`runtimeSeconds`.
+`runtimeSeconds`. Emby's equivalent also lists the next episode of a series in
+progress, at position zero; those rows are left to `next_up`, so `active` holds
+only what was started.
 
 To find films you are partway through: keep only `kind: "resume"`, keep entries
 with no `seriesTitle`, `season` or `episode` (those three appear only on an
@@ -1451,28 +1585,52 @@ movies or episodes (live TV) are dropped. An item deleted since keeps its row,
 titled with the log entry's own sentence, which Jellyfin localises, and
 `removedFromLibrary: true`.
 
-The log reaches back only `ActivityLogRetentionDays` (30 by default), and a
-play that left nothing in the log is invisible to it. If the log read fails,
-history answers from the played list alone and logs a warning.
+Emby's history works the same way from its own activity log, where a stop is a
+`playback.stop` entry, a song's as well as a film's or an episode's. Emby's log
+cannot be asked for stops alone, so the read pages through entries of every kind
+until it holds the newest 500 stops, music among them, or has read 5,000
+entries. A stop does not say whether it was a film or a song, so on Emby the
+stop of an item deleted since is left out rather than kept as a row; `plays.db`
+(below) still holds a play it stored while the item existed. The log names a
+user by an internal number, which `/Users/{number}` turns into the user; the
+plays of a user deleted since are left out. A server upgraded from Emby 4.8
+keeps the stops 4.8 logged, typed `VideoPlaybackStopped` or
+`AudioPlaybackStopped` with no item id (seen on 4.8.11.0), and those are left
+out too.
+
+Jellyfin's log reaches back only `ActivityLogRetentionDays` (30 by default);
+Emby's server configuration (4.9.1.80 to 4.10.2.0) has no such setting. A play
+that left nothing in the log is invisible to it. If the log read fails, history
+answers from the played list alone and logs a warning.
 
 arr-mcp keeps what it has seen in `plays.db` in the config directory, one row
 per item per user, so history also returns plays the server has stopped
 returning: a title deleted since, a play older than the log, a film past the
 newest 500 played. Every hour it reads the history and library of each media
-server's default user. Any other user's plays are kept when their history is
-read. Films the library marks played are stored with their ids and year, and an
-episode with its series' ids, so they can still be matched once the item is
-gone. When the server and the store both have an item, the server's row is the
-one returned. A store that fails costs only the stored rows. The Plays tab on
-the Logs page of the config UI shows how many plays are kept per media server
-and user, when each server last synced and the newest plays, and can clear the
-store.
+server's default user. The first of those reads takes the whole history, not
+only the newest rows (on Emby, the activity log's newest 200,000 entries); on
+Plex, which keeps every play, it also replaces what the store held for that
+user. Any other user's plays are kept when their history is read. Films the
+library marks played are stored with their ids and year, and an episode with its
+series' ids, so they can still be matched once the item is gone. A Plex film
+deleted before it was stored keeps the release year its history row carries. A
+play stored while its item existed and seen again after its deletion stays one
+row: a film matched on title and a year either side, an episode on series,
+title, season and episode. The hourly sync leaves Plex music plays out. When the
+server and the store both have an item, the server's row is the one returned.
+With the Jellyfin Webhook plugin or a Plex webhook pointed at arr-mcp, a play is
+also stored the moment the server counts it watched, and a song too if you opt
+in ([Jellyfin](configuration.md#plays-from-jellyfin),
+[Plex](configuration.md#plays-from-plex)). A store that fails costs only the
+stored rows. The Plays tab on the Logs page of the config UI shows how many
+plays are kept per media server and user, when each server last synced and the
+newest plays, and can clear the store.
 
 Truncation is decided by `limit` (default 50) and reported through `truncated`.
 
 Plex answers the same three scopes from `/status/sessions`, `/library/onDeck`
 and `/status/sessions/history/all`. With both configured, the call answers from the
-primary; pass `service` (`jellyfin` or `plex`) to ask the other. The answers are
+primary; pass the other's id as `service` to ask it. The answers are
 never merged. `service` exists only when two media servers are configured, and
 `user` is resolved on the server you chose.
 
@@ -1481,6 +1639,8 @@ which is which, so `active` and `next_up` split it by `viewOffset`: non-zero
 reads as resume, zero or absent as next-up.
 
 **Unverified live** (Plex): that a non-zero `viewOffset` means resume, the basis of the resume and next-up split. The `/library/onDeck` read itself is captured.
+
+**Unverified live** (Plex): the play webhook dropping someone else's play, and a play on another server the account owns. Only the owner's own plays on one server were posted; the drop rests on Plex's `user`, `owner` and `Server.uuid`.
 
 **Plex answers for one user only.** A local `X-Plex-Token` is scoped to a
 single Plex account, so every Plex row here is that account's; other users would
@@ -1491,9 +1651,10 @@ true` is refused at config load.
 server owner (`/accounts` id `1`). A managed user's token would be mislabelled
 as the owner; this has not been tested.
 
-`set_watched`, below, remains Jellyfin-only, whichever server is primary. The
-Plex adapter writes with `trigger_scan` and `fix_metadata`, and `fix_metadata`
-has its own switch there, see [Repairing on Plex](#repairing-on-plex).
+`set_watched`, below, writes to Jellyfin or Emby and never to Plex, whichever
+server is primary. The Plex adapter writes with `trigger_scan` and
+`fix_metadata`, and `fix_metadata` has its own switch there, see
+[Repairing on Plex](#repairing-on-plex).
 
 ### When no media server is configured
 
@@ -1537,9 +1698,13 @@ says so in `torrentDetailsOmitted`, since each torrent costs up to four requests
 
 **Unverified live** (qBittorrent): the torrent list, the seed limits and `by_tracker`; only login and health have met a real server.
 
-**Unverified live** (Cleanuparr): the seeding rules of a Transmission client.
+**Unverified live** (Cleanuparr): the seeding rules of Transmission or Deluge.
 
 **Unverified live** (Grimmory): a file waiting in the Bookdrop, tested on a constructed file.
+
+**Unverified live** (Deluge): the `error` and `moving` states, a torrent its
+queue holds back under a session pause, and a ratio limit in `seeding`, such as
+the one the *arrs set with a "Stop seed at ratio" of 1.
 
 Radarr, Sonarr and Lidarr rows also carry `mediaId`, the *arr's own id for the
 movie, series or artist the grab is for, and an orphaned row has none. `diagnose_media`
@@ -1575,6 +1740,21 @@ unpack included, read `verifying`, `repairing`, `extracting` or `moving`, and
 `PP_FINISHED`, a finished download waiting on its import, reads `completed`. A
 download it has just paused reads `paused` while its in-flight articles drain,
 since every byte it has left is paused already.
+
+Deluge's states read `allocating`, `checking`, `downloading`, `seeding`,
+`moving` and `error`, and a torrent its queue holds back reads `queued`, or
+`queued to seed` once it has finished. A torrent paused on its own reads
+`paused`. A session pause holds every torrent in Deluge and shows each one that
+was running as paused, but one moving or in error keeps that state. Here one
+that was running reads `queued` or `queued to seed` then, since resuming the
+session starts it, and one paused on its own still reads `paused`. A torrent
+Deluge's queue was holding back still reads `queued` with libtorrent 1.2 or
+later, and `paused` with libtorrent 1.1, which reports it paused again, after
+which Deluge shows it as one paused on its own. Only a torrent in error carries
+Deluge's message as `errorMessage`. Deluge reports an ETA of 0 when it has none
+and -1 past a year, and on a finished torrent one that counts down to its stop
+ratio, so none of these becomes `etaSeconds`. `remainingBytes` is what is left
+of the files wanted, as on the other torrent clients.
 
 A blocked row also carries `statusMessages`, the service's own reasons, one per
 line and fenced. A file the service rejected leads with its filename. They
@@ -1613,7 +1793,11 @@ The limits are the client's effective ones. qBittorrent resolves torrent,
 category and global itself; Transmission's per-torrent mode is resolved against
 its session default here. qBittorrent skips share limits for force-started
 torrents, so those carry `forced` and the line says why the limit did nothing.
-Transmission has no seeding-time limit, only a ratio.
+Transmission and Deluge have no seeding-time limit, only a ratio. Deluge keeps
+that ratio on each torrent, copied from the client's defaults when the torrent
+is added and changed after by Radarr and Sonarr (the indexer's ratio), a label
+or by hand, so on Deluge `ownLimit` means the torrent's ratio settings differ
+from the client's defaults.
 
 ### Cleanuparr rules, at `detail: "full"`
 
@@ -1684,15 +1868,16 @@ Cleanuparr only logs. It covers the whole queue, not just the returned page, and
 the summary line says it in one sentence, such as "Cleanuparr is due to delete
 3 (12.4 GB) and stop 1 (700 MB) in the next 7 days."
 
-Neither client can express a rule like "public trackers stop now, private ones
-seed to 1.0". `private` is there so that question can still be asked of the
-queue. On qBittorrent `private` needs 5.0 or later.
+Transmission and qBittorrent cannot express a rule like "public trackers stop
+now, private ones seed to 1.0", and Deluge only by tracker, through its Label
+plugin. `private` is there so that question can still be asked of the queue. On
+qBittorrent `private` needs 5.0 or later.
 
 ## `get_history`
 
 `get_queue` only sees what is still in flight. `get_history` merges Radarr's, Sonarr's, Whisparr's and Lidarr's own history logs with SABnzbd's,
-NZBGet's, Bazarr's, Cleanuparr's, Reclaimerr's and Shelfmark's, plus Grimmory's
-audit log, and is the only tool that can answer "why did last night's download
+NZBGet's, Bazarr's, Cleanuparr's, Reclaimerr's, Maintainerr's and Shelfmark's,
+plus Grimmory's audit log and the requests SuggestArr filed, and is the only tool that can answer "why did last night's download
 fail".
 
 Radarr's and Sonarr's events are normalised to one vocabulary: `grabbed`,
@@ -1752,6 +1937,29 @@ would keep its oldest and drop its newest, so arr-mcp halves it towards now
 until it fits; what falls before the narrowed start is left out. Passing
 `id` with `service: reclaimerr` is refused: its events are per candidate, not
 per movie or series, and `get_media_details` shows one title's cleanup state.
+
+### Maintainerr
+
+Maintainerr contributes its collection logs, newest first: `scheduled` for a
+title added to a collection that deletes, `deleted` when that collection's
+handler acted on it, `protected` for an exclusion added, and `unknown` for the
+rest (removed from a collection, postponed, timer reset), with Maintainerr's
+verb in `rawEvent`. `reason` names the collection. A row on a collection whose
+action deletes nothing is `unknown` too. Passing `id` with `service: maintainerr`
+is refused: its logs name a title but carry no id.
+
+**Unverified live** (Maintainerr): the `protected` row, tested on a constructed log line.
+
+### SuggestArr
+
+SuggestArr contributes the requests it filed in Seerr, as `requested` rows with
+the title's TMDB id in `externalIds`. `reason` says why: `similar to a watched
+title (TMDB <id>)` when TMDB recommended it from something a household member
+watched, or the job that found it (a Discover job, an imported list, Trakt
+recommendations, its AI recommender). The id is the watched title's, of the same
+kind. Who watched it is not returned. Its API has no
+date filter, so the whole list is read (up to 2,000 requests, newest first) and
+`since` is applied here. Passing `id` with `service: suggestarr` is refused.
 
 ### Shelfmark
 
@@ -1968,8 +2176,8 @@ preview says which rejections are being overridden.
 ### A magnet, straight to the client
 
 Instead of `guid` and `indexer_id`, this tool takes a `magnet` link addressed
-to `transmission` or `qbittorrent`. Sending both is refused rather than
-resolved: they are different ways to start a download.
+to `transmission`, `qbittorrent` or `deluge`. Sending both is refused rather
+than resolved: they are different ways to start a download.
 
 A magnet must start `magnet:?` and carry `xt=urn:btih:<hash>`, and the preview
 names the hash.
@@ -2214,22 +2422,27 @@ hand. It works on Prowlarr older than 1.8 too.
 ## `set_watched`
 
 The write half of `get_playback`. Marks a film, series, season or episode
-watched or unwatched in Jellyfin, or a Grimmory book read or unread.
+watched or unwatched in Jellyfin or Emby, or a Grimmory book read or unread.
+With both Jellyfin and Emby configured it writes to the primary.
 
 **Unverified live** (Grimmory): marking a book read or unread.
 
-`item_id` is a **Jellyfin** item id, from the `itemId` `get_playback` or
-`get_library` reports or from a jellyfin hit in `search_media`. With Plex as
-primary, `playback.itemId` is a Plex id;
-take the Jellyfin one from `media_servers.jellyfin.itemId` on `get_library` or
-`get_media_details`. A Radarr or Sonarr id is refused before any network call.
+`item_id` is a **Jellyfin** or **Emby** item id, from the `itemId`
+`get_playback` or `get_library` reports or from a jellyfin or emby hit in
+`search_media`. With Plex as primary, `playback.itemId` is a Plex id; take the
+Jellyfin or Emby one from `media_servers.jellyfin.itemId` or
+`media_servers.emby.itemId` on `get_library` or `get_media_details`. On
+Jellyfin a Radarr or Sonarr id is refused before any network call. An Emby id
+is a whole number, as a Radarr or Sonarr id is, so there such an id can name a
+different item: the preview names the item it would mark.
 
 `title` takes the place of `item_id`: a film or series title, resolved as
-`get_media_details` resolves one, to the Jellyfin id on the merged record
-(`media_servers.jellyfin.itemId` with two media servers). A tie is refused
-with every match's id, since this writes. The confirmation token is bound to
-the resolved id, so a title that resolves to something else between the
-preview and the confirm is refused rather than written.
+`get_media_details` resolves one, to the server's id on the merged record
+(`media_servers.jellyfin.itemId` or `media_servers.emby.itemId` with two media
+servers). A tie is refused with every match's id, since this writes. The
+confirmation token is bound to the resolved id, so a title that resolves to
+something else between the preview and the confirm is refused rather than
+written.
 
 A series id with `season` marks that season. The preview reports the **number
 of episodes**. It counts only the episodes that would actually
@@ -2237,8 +2450,8 @@ change, so re-running it on a mostly-watched season says so. A season the
 series does not have is refused with the seasons it does have.
 
 A folder item (a Season's own id, a collection or a library) is refused:
-Jellyfin marks every item inside a folder, more than one preview line can
-show. For a Season id the refusal names the series id and `season` to pass
+Jellyfin and Emby mark every item inside a folder, more than one preview line
+can show. For a Season id the refusal names the series id and `season` to pass
 instead.
 
 Safe tier, with one caveat stated in every preview: unmarking and re-marking
@@ -2246,8 +2459,9 @@ restores the watched flag but **not** the original play date or resume
 position. That history is not recoverable.
 
 `user` names whose watch state changes; anyone but `default_user` needs
-`services.jellyfin.allow_other_users`. The confirmation token is also bound to
-that user, so a token previewed for one user cannot be confirmed for another.
+`allow_other_users` on that server (`services.jellyfin` or `services.emby`). The
+confirmation token is also bound to that user, so a token previewed for one user
+cannot be confirmed for another.
 
 ### Grimmory
 
@@ -2255,7 +2469,7 @@ that user, so a token previewed for one user cannot be confirmed for another.
 on a `get_library` book row. `watched: true` sets the status READ and `false`
 sets UNREAD, for the one Grimmory account arr-mcp signs in as. `user` and
 `season` are refused, because a book has one reader and no seasons. A bare number
-is a Radarr or Sonarr id and is refused as before.
+is not a book: refused on Jellyfin, and on Emby read as one of its own ids.
 
 The preview says what changes. Marking a book read sets its finish date to now.
 Marking it unread clears the finish date, and an earlier one is not restored. A
@@ -2264,7 +2478,8 @@ needs no permission beyond access to the book.
 
 **Plex is read-only here, by design.** `get_playback` reads Plex watch state,
 but `set_watched` never writes it. With only Plex configured the tool refuses
-and says to add Jellyfin alongside Plex; it does not suggest replacing Plex.
+and says to add Jellyfin or Emby alongside Plex; it does not suggest replacing
+Plex.
 
 ## `get_metadata_issues`
 
@@ -2276,7 +2491,7 @@ which is why this is not folded into `get_library`. The series reads stop after
 45 seconds: those not reached are counted in `notSwept`, and the summary says
 nothing is claimed about them.
 
-It works on Jellyfin and Plex. A film's year may drift by two without a
+It works on Jellyfin, Emby and Plex. A film's year may drift by two without a
 finding, and a matched film whose year agrees is not flagged on its title alone.
 An episode title is compared against every field in the filename, including
 parentheses and both halves of a two-segment name, with accents folded. A
@@ -2298,8 +2513,8 @@ Placeholder titles in the server are the other finding a repair cannot fix.
 
 A Plex film matched to a provider id whose year alone disagrees with its file
 gets `inspect`, not `refresh_metadata`, because the Plex Movie agent keeps
-Plex's own year on a rematch. On Jellyfin the same film still gets
-`refresh_metadata`, because Jellyfin refreshes a film's year from TMDB.
+Plex's own year on a rematch. On Jellyfin and Emby the same film still gets
+`refresh_metadata`, because both refresh a film's year from its providers.
 Plex episodes are never treated as pinned, so a title-only finding on Plex
 comes back as `refresh_metadata`.
 
@@ -2350,10 +2565,10 @@ server ever matched the episode:
 
 | `remedy` | Means | What to run |
 | --- | --- | --- |
-| `refresh_metadata` | No provider ids, so the server never matched it and holds nothing for the file to contradict. Also every film whose year disagrees, since re-identifying re-derives a film's year. | `fix_metadata` |
+| `refresh_metadata` | No provider ids, so the server never matched it and holds nothing for the file to contradict. Also every film whose year disagrees, since re-identifying re-derives a film's year. | `fix_metadata`; on Emby, after unlocking an item that has a lock of its own or an episode locked as a whole |
 | `rename_files` | Every `numbering` finding: an episode's season and number are stored at scan time, so only the file can change. | `trigger_scan` rename on the managing Radarr or Sonarr, then a media server rescan |
 | `inspect` | The server matched it and only the wording disagrees, which a correct title in another language does too. Also a series whose mismatches are all shifted titles, specials or titles in another language. | Look first, against the managing Radarr or Sonarr |
-| `unlock_fields` | The disagreeing field is locked on the item, or on Jellyfin the whole item is, so no rematch or refresh will change it. | Unlock it on the item in the media server if it is wrong, then `fix_metadata` |
+| `unlock_fields` | The disagreeing field is locked on the item, or on Jellyfin or Emby the whole item is, so a refresh will not change it and `fix_metadata` will not remove the lock. | Unlock it on the item in the media server if it is wrong, then `fix_metadata` |
 
 Treat `remedy` as the likely fix rather than a verdict.
 
@@ -2378,8 +2593,9 @@ same way `get_media_details` resolves one, or the `id` that
 both are given.
 
 With two media servers it repairs on the primary. `service` picks the other, and
-an `id` prefixed `plex:` or `jellyfin:` picks its own server. Plex repair still
-needs `allow_metadata_repair` on the Plex block, whichever server is primary.
+an `id` prefixed with a server's id (`plex:`, `jellyfin:` or `emby:`) picks that
+server. Plex repair still needs `allow_metadata_repair` on the Plex block,
+whichever server is primary.
 
 ### The two findings are not equally trustworthy
 
@@ -2416,6 +2632,32 @@ provider, and a field unchecked under Enabled Fields is kept. Jellyfin has no
 lock for the year, so a locked `Name` is the only per-field lock a mismatch can
 be about. When what disagrees is locked, the preview says so and issues no
 token, and `get_metadata_issues` gives it the remedy `unlock_fields`.
+
+### What it does on Emby
+
+The same identify, and the same plain `/Refresh` when there is no provider id,
+which Emby answers differently. Its identify answers at once, setting the
+provider ids, and rebuilds the item afterwards: on the test server it answered
+204 about half a second before the refresh it started finished. So both are
+waited on as a queued refresh is (see
+[Waiting on a queued refresh](#waiting-on-a-queued-refresh)). There is no undo
+on Emby either.
+
+**Emby's identify does not respect locks.** Tested on Emby 4.10.2.0, 4.9.5.0 and
+4.9.1.80, each beside an unlocked control: it cleared a film's item lock and its
+title's field lock and overwrote the title, and did the same to a series' own
+locks. An episode's field lock held through a series identify, and an episode
+locked as a whole kept its title but lost its provider ids. A season's own lock
+held, and locking a season locks its episodes as a whole too. Emby's plain
+refresh kept every lock. So on Emby a film or series with a lock of its own, or
+with an episode locked as a whole, is not repaired: the preview names the locks
+the identify would take, or the episodes, says how to unlock them (Edit
+Metadata, then clear "Lock this item to prevent future changes", or the lock
+beside the field), and issues no token. Nor is an item whose locks Emby did not
+report, since none can be ruled out. A series' locks are read as the server
+holds them, not as the repair's user sees them, since the identify also reaches
+episodes that user cannot see; that costs two reads. An episode's field lock is
+treated as on Jellyfin. Emby has no lock for the year either.
 
 ### When it will not help, said before you confirm
 
@@ -2495,12 +2737,13 @@ fresh preview and the token is refused.
 
 ### Waiting on a queued refresh
 
-Plex always refreshes in the background, and so does Jellyfin's plain refresh,
-and neither says when it is done. So apply reads again every 5 seconds for up to 30. It only reports `Repaired`
-when the count dropped, at least as many items were compared as before, and the
-same count came back on the next read. Otherwise the result is `NOT VERIFIED`,
-and says whether the item was still rebuilding or the count simply did not move.
-Run `get_metadata_issues` again a few minutes later for the settled answer.
+Plex always refreshes in the background, and so do Jellyfin's plain refresh and
+both of Emby's calls, and none says when it is done. So apply reads again every
+5 seconds for up to 30. It only reports `Repaired` when the count dropped, at
+least as many items were compared as before, and the same count came back on the
+next read. Otherwise the result is `NOT VERIFIED`, and says whether the item was
+still rebuilding or the count simply did not move. Run `get_metadata_issues`
+again a few minutes later for the settled answer.
 
 A read that fails during the wait counts as "not settled yet", because the write
 has already landed and Plex answers 503 while it refreshes an item. If every
@@ -2700,8 +2943,8 @@ reply says nothing was pulled.
 ## `pause_downloads`
 
 The bandwidth answer: "stop downloading for an hour". Pauses or resumes one
-download client (SABnzbd, NZBGet, Transmission or qBittorrent) or one item in its
-queue when `id` is given.
+download client (SABnzbd, NZBGet, Transmission, qBittorrent or Deluge) or one
+item in its queue when `id` is given.
 
 `action: "limit"` throttles instead of stopping: `speed_limit_kbps` is the cap
 in KiB/s (1024 bytes), and `0` removes it. Always client-wide, never per item, so `id` with
@@ -2711,16 +2954,18 @@ item.
 Each client uses a different unit; the tool always takes KiB/s and converts.
 Clearing on Transmission zeroes the number as well as the enable flag. While
 Transmission's alternative speed (turtle) mode is on, its cap is the one
-reported, and a new limit is refused: it would not take effect until that mode
-ends.
+reported, and any limit is refused, that cap's own value included, since turtle
+mode owns the speed then: the normal limit a write changes would not take
+effect until that mode ends, which Transmission's own schedule can do by the
+clock.
 
 Safe tier, because the undo is this same tool with the other `action`.
 
 **It does not stop the \*arrs grabbing.** They carry on searching and sending
-releases. SABnzbd and NZBGet hold them in the paused queue until it is resumed;
-a torrent client starts them at once. The preview of a whole-client pause says
-so. Pausing or resuming one item leaves the rest of the client as it was, and
-its undo names the same `id`.
+releases. SABnzbd and NZBGet hold them in the paused queue until it is resumed,
+and Deluge in its paused session; Transmission and qBittorrent start them at
+once. The preview of a whole-client pause says so. Pausing or resuming one item
+leaves the rest of the client as it was, and its undo names the same `id`.
 
 Transmission and qBittorrent have no client-wide pause. A whole-client pause
 stops only the torrents that are running and marks them with the Transmission
@@ -2739,6 +2984,76 @@ whole-client pause or resume; one torrent at a time with `id` still works.
 Transmission torrent ids are info hashes, as `get_queue` reports them; the
 integer `transmission-remote` shows is accepted too, but Transmission
 renumbers those when it restarts.
+
+Deluge has one, its session pause, and a whole-client pause and resume use it,
+with no mark. Deluge does not save it: a restart of its daemon ends it, and
+every torrent not paused on its own runs again, so the whole-client preview says
+so. A torrent paused with `id` is paused on its own, which Deluge saves, so it
+stays paused through a restart and through the session's resume, as the resume
+preview says. A session pause holds every torrent in Deluge, and a torrent's own
+pause is still read under it: one that was running is held only by the session,
+so resuming it alone is a no-op that points at the whole-client resume, and one
+paused on its own needs both. A one-torrent read takes the torrent's own pause
+from libtorrent's flag, which Deluge refreshes for that read, rather than from
+Deluge's state, which shows `Moving` ahead of it and lags a pause or resume just
+made, longest on 2.0.3. Deluge's queue sets that flag too, which `Moving` hides,
+so a resume of a torrent being moved says it restarts it only if its own pause
+holds it. A torrent Deluge's queue is holding back reads as paused on its own
+under a session pause with libtorrent 1.1, and as held only by the session with
+later libtorrent (see `get_queue`). A one-torrent resume Deluge would not act on
+is a no-op that says why: a torrent its queue holds back, which it starts by
+itself as its Queue settings allow, and one paused at its stop ratio, which
+Deluge does not restart until that ratio is raised or turned off. A resume of a
+torrent in error is sent, and its preview says that it clears an error
+libtorrent raised but not one Deluge raised itself, such as missing data or a
+failed move, which a Force Recheck in Deluge clears and which can keep the
+torrent from restarting; at its stop ratio it adds that Deluge leaves the
+torrent paused even once the error is cleared, and names no session pause beside
+it, since resuming the session would not start it either. The resume previews of
+the session, of a torrent in error and of one being moved open "Resumes" instead
+of "Restarts". Deluge torrent ids are info hashes, as `get_queue` reports them.
+The limit is Deluge's `max_download_speed`, and clearing it sets -1, Deluge's
+own value for none.
+
+Just after a pause or resume, `get_queue` can still show the torrent as it was
+until Deluge has handled libtorrent's alert: for a moment on 2.2.0, which waits
+on its alerts, and for up to two seconds on 2.0.3, which polls them every 0.3
+seconds and updates its cached torrent status only on a status request, at most
+every 1.5 seconds. Under a session pause, libtorrent 1.2 and later raise no
+alert for one torrent's pause or resume, since the torrent stays paused either
+way, so it can take longer: on 2.2.0 with libtorrent 2.0, a pause still read as
+before a few seconds later, and both a pause and a resume read as made within a
+minute. `pause_downloads` reads the session's pause and a torrent's own pause
+flag fresh, so its previews see a pause or resume at once.
+
+While Deluge's Scheduler plugin is on, a whole-client pause, resume or limit
+reads the hour's state in its Schedule first, and what that state would undo is
+refused. About a minute past each hour, when it is turned on or its settings are
+saved, and at once whenever one of the limits it controls changes, the Scheduler
+pauses the session in an hour the Schedule marks Paused, resumes it in any
+other, and puts the limits in its Throttled Settings in place in a Throttled
+hour. So a whole-client pause is refused in a Normal or Throttled hour, where
+the Scheduler resumes the session the next time it runs in an hour it does not
+mark Paused, or sooner when a limit changes, but not in a Paused one. There it
+is a no-op unless the session is running, as it is in the first minute of a
+Paused hour after a Normal or Throttled one, or after a resume elsewhere, and
+its preview then says the Scheduler keeps the session paused until the Schedule
+runs it again. A resume is refused in a Paused hour, and the refusal says that
+marking the hour otherwise, or turning the plugin off, resumes a paused session
+at once. Both are refused even when the session already is as asked, rather than
+being the no-op below, since the Scheduler would undo that in the same way. In a
+Throttled hour the limit reported is the one in its Throttled Settings, and any
+limit is refused, that one included, since the Scheduler owns the setting then.
+A limit set in a Normal or Paused hour is Deluge's own, which the Scheduler puts
+back after each Throttled hour, and since setting it makes the Scheduler apply
+the hour again at once, it resumes a session paused in a Normal hour and pauses
+one running in a Paused hour, which the preview says. One torrent paused or
+resumed with `id` is not refused in any hour. In a Paused hour the Scheduler's
+session pause holds every torrent, so the one-torrent resume and
+`diagnose_media` say it starts once the Scheduler next runs in a Normal or
+Throttled hour, rather than pointing at the whole-client resume. A Scheduler
+that Deluge's settings list but its daemon could not load counts as off, since
+no Schedule runs.
 
 `service` is required, and names one client, because permissions are checked
 per service. Pausing everything is one call per client.
@@ -2780,6 +3095,9 @@ resumes by itself. An `id` the client does not have is refused as not found.
 
 **Unverified live** (Transmission): the whole-client pause and resume by label,
 and the turtle mode read.
+
+**Unverified live** (Deluge): resuming one torrent in error, one being moved,
+one its queue holds back, or one at its stop ratio.
 
 ## `retry_download`
 
@@ -2871,6 +3189,22 @@ window past that comes back short, with a `note` naming the `offset` that
 continues it. `total` is the size of the whole list, up to 10,000: TMDB serves
 no page past 500.
 
+The dataset ranks by IMDb's Top 250 weighting: a Bayesian average that pulls a
+title's rating towards 7.0 until it has about 25,000 votes behind it, so a
+film with a dozen perfect votes no longer heads the list. Seerr keeps TMDB's
+popularity order.
+
+`exclude: ["owned", "watched"]` leaves out what the default user already has
+or has seen. `owned` is anything in the library, managed or on the media
+server. `watched` is the media server's played flags plus the play store, so
+a title watched and since deleted still counts: by its ids where the store
+has them, otherwise a film by title and a year either side and a series by
+its title. The source is read in chunks until `limit` survive, at most ten
+reads from the dataset or three from Seerr. `offset` stays a position in the
+unfiltered list, and `note` says how many were left out and which `offset`
+continues. A play store that cannot be read puts the media server in
+`degraded` and the played flags still filter.
+
 ## `trigger_subtitle_search`
 
 The write half of `get_subtitles`, and it takes its arguments straight from
@@ -2935,8 +3269,8 @@ The flow is `trigger_scan` with the series `id`, then `get_stack_health` until
 `commands` shows the refresh finished, then `import_download` again. A refresh only helps
 once the provider has the title.
 
-On Jellyfin and Plex a scan looks for files that changed. It does not re-match
-what is already there, which is what `fix_metadata` is for.
+On Jellyfin, Emby and Plex a scan looks for files that changed. It does not
+re-match what is already there, which is what `fix_metadata` is for.
 
 ### On Lidarr
 

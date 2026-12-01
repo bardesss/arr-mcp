@@ -16,22 +16,27 @@ services:
     default_user: "you"      # optional, but the per-user tools want it; see below
   transmission:
     url: http://192.168.1.20:9091
-    username: "…"            # neither torrent client has an API key
+    username: "…"            # the torrent clients have no API key
     password: "…"
   qbittorrent:
     url: http://192.168.1.20:8081
     username: "…"
     password: "…"
+  deluge:
+    url: http://192.168.1.20:8112
+    password: "…"            # the Web UI password; Deluge takes no username
   nzbget:
     url: http://192.168.1.20:6789
     username: "…"            # NZBGet's ControlUsername / ControlPassword
     password: "…"
 ```
 
-All nineteen service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`, `prowlarr`, `bazarr`,
-`jellyfin`, `seerr`, `sabnzbd`, `nzbget`, `transmission`, `qbittorrent`, `plex`,
-`profilarr`, `cleanuparr`, `reclaimerr`, `dispatcharr`, `shelfmark`, `grimmory`. Configure only what you run. Running both torrent
-clients at once is supported; their queues merge, each item labelled with the
+All twenty-three service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
+`prowlarr`, `bazarr`, `jellyfin`, `emby`, `seerr`, `sabnzbd`, `nzbget`,
+`transmission`, `qbittorrent`, `deluge`, `plex`, `profilarr`, `cleanuparr`,
+`reclaimerr`, `maintainerr`, `dispatcharr`, `shelfmark`, `grimmory`,
+`suggestarr`. Configure only what you run. Running more than one torrent
+client at once is supported; their queues merge, each item labelled with the
 client it came from.
 
 A misspelled key, an unknown service, or an `api_key` on a torrent client or
@@ -40,10 +45,12 @@ ignored. That holds at the top level too since 2.0: `service:` for `services:`
 starts the repair page with `Unrecognized top-level key "service" (did you mean
 services?)`. Rename or remove the key.
 
-Both credential fields are optional on either torrent client and on NZBGet:
+Both credential fields are optional on Transmission, qBittorrent and NZBGet:
 Transmission's RPC is often unauthenticated on a LAN, qBittorrent can bypass
 authentication for localhost, and NZBGet runs without a login when its control
-password is empty. Leave them out and nothing logs in.
+password is empty. Leave them out and nothing logs in. Deluge's Web UI always
+asks for its password, so `password` is required there, and it takes no
+`username`.
 
 Each service also takes an optional `permissions` block. Both flags default to
 false, so the config above is read-only; see [writes](writes.md).
@@ -117,11 +124,11 @@ in a browser; a trailing slash makes no difference.
 If the proxy asks for a username and password, put them in the URL:
 `http://user:pass@192.168.1.20:6767/bazarr`. They go out as a Basic
 `Authorization` header, not in the address. Services that send their own
-`Authorization` header (Jellyfin, Grimmory, and Transmission with a username
-set) keep theirs, so this can't stack with those. Percent-encode `@`, `:` or
-`%` itself (as `%25`) in either part. The config page shows the URL without them, and
-saving that URL unchanged keeps them; to change them, type a URL that has
-its own `user:pass@`.
+`Authorization` header (Jellyfin, Emby, Grimmory, and Transmission with a
+username set) keep theirs, so this can't stack with those. Percent-encode `@`,
+`:` or `%` itself (as `%25`) in either part. The config page shows the URL
+without them, and saving that URL unchanged keeps them; to change them, type a
+URL that has its own `user:pass@`.
 
 A redirect from `http` to `https` on the same host (port 443 or the same port)
 is followed, as a proxy upgrading to TLS does. Any other redirect to a different
@@ -140,6 +147,32 @@ Omitting `default_user` is supported: the service still appears in
 `get_stack_health`, and `get_library` returns the Radarr and Sonarr halves with
 Jellyfin marked degraded and a note naming the key. Leaving `jellyfin` out
 entirely is also fine; those tools then work from Radarr and Sonarr alone.
+
+## Emby
+
+```yaml
+services:
+  emby:
+    url: http://192.168.1.20:8096
+    api_key: "…"           # Manage Emby Server → Advanced → Api Keys
+    default_user: "you"    # optional, as on Jellyfin
+```
+
+Emby goes through the same adapter as Jellyfin, so `default_user` and
+`allow_other_users` work as above, and every tool that reads or writes Jellyfin
+does the same on Emby. Emby 4.9.1.80 is the minimum: it was tested on 4.9.1.80,
+4.9.5.0 and 4.10.2.0, and 4.8.11.0, the last 4.8 release, logs a play with no
+item id, which the watch history needs. Where the two differ, the tools say so:
+
+- An Emby item id is a whole number (`12`), not 32 hex characters, so
+  `set_watched` cannot tell one from a Radarr or Sonarr id and refuse it, as it
+  does on Jellyfin. Its preview names the item: check it.
+- Emby's `fix_metadata` repair answers at once and rebuilds the item
+  afterwards, so applying waits up to 30 seconds for the result to settle.
+  Emby's re-identify clears the locks of the film or series it re-identifies,
+  so a film or series with a lock of its own, or with an episode locked as a
+  whole, is not repaired until you unlock it. See
+  [`fix_metadata`](tools.md#fix_metadata).
 
 ## Plex
 
@@ -172,12 +205,12 @@ services:
       destructive: true
 ```
 
-Jellyfin needs no such setting, and `allow_metadata_repair` on any other service
-is refused at startup. The Plex card
+Jellyfin and Emby need no such setting, and `allow_metadata_repair` on any other
+service is refused at startup. The Plex card
 on the config page has a checkbox for it. See
 [Repairing on Plex](tools.md#repairing-on-plex).
 
-`default_user` behaves differently here than on Jellyfin. A local
+`default_user` behaves differently here than on Jellyfin and Emby. A local
 `X-Plex-Token` is scoped to one account, so arr-mcp asks the server for the owner's name and **matches your `default_user`
 against it** rather than taking your value as the user to query. Set it to
 anything else and the per-user tools fail, naming the one user they do know:
@@ -195,13 +228,14 @@ So on Plex `default_user` is optional. Leave it out and the per-user tools use
 the owner `/accounts` names. You only need it when the server won't name the
 owner.
 
-## Plex and Jellyfin together
+## Two media servers
 
-Both can be configured. One is the primary and answers as it always has; the
-other is the secondary. Say which in a top-level setting:
+Two of Jellyfin, Emby and Plex can be configured; all three is refused at
+startup. One is the primary and answers as it always has; the other is the
+secondary. Say which in a top-level setting:
 
 ```yaml
-primary_media_server: jellyfin   # or plex
+primary_media_server: jellyfin   # or plex, or emby when that is one of the two
 services:
   jellyfin:
     url: http://192.168.1.20:8096
@@ -223,10 +257,13 @@ sets it for you: adding the second server keeps the existing one primary.
 [`get_library`](tools.md#which-media-server-has-it).
 
 Each server keeps its own `default_user`, and the secondary is read as that
-user. A Plex secondary with none is read as the token's owner. A Jellyfin
-secondary with none, or either one with a `default_user` that matches nobody, is
-not read, and `get_library` says so in its `note`. Jellyfin's
+user. A Plex secondary with none is read as the token's owner. A Jellyfin or
+Emby secondary with none, or either one with a `default_user` that matches
+nobody, is not read, and `get_library` says so in its `note`.
 `allow_other_users` and Plex's `allow_metadata_repair` stay on their own blocks.
+
+`set_watched` writes to one of the two: the primary when it is Jellyfin or
+Emby, else the secondary. Plex watch state is never written.
 
 ## Lidarr
 
@@ -414,6 +451,61 @@ cleanup state in `get_media_details`, its lifecycle events in `get_history`,
 and `diagnose_media` uses them to say a file was deleted by a cleanup rule, or is
 about to be. Titles are matched on their TMDB id.
 
+## Maintainerr
+
+```yaml
+services:
+  maintainerr:
+    url: http://192.168.1.20:6246
+```
+
+Maintainerr has no authentication of its own: every route of its API answers
+without a key, so there is none to give. `api_key` is optional and only for a
+reverse proxy in front of Maintainerr that checks one; when set, it is sent as
+`X-Api-Key`. Since anyone who can reach that port can read Maintainerr's
+settings, which include its Plex token and the API key of every *arr it uses,
+keep it off any network you do not trust. arr-mcp never reads that route: it
+sends GET requests only, to `/api/app/status`, `/api/health`, the collections,
+their members and logs, and the exclusions. `permissions` are read as off
+whatever the file says. Single instance only, because one Maintainerr owns one
+media server's collections. Written against Maintainerr 3.33.0, which is also
+the floor: the routes it reads serve Maintainerr's own UI and, by its README,
+are not a compatibility contract.
+
+Its findings and what its collections will delete appear in `get_stack_health`,
+a title's collections in `get_media_details`, its collection logs in
+`get_history`, and `diagnose_media` says when a collection is about to delete a
+title. Titles are matched on their TMDB id. With both Reclaimerr and
+Maintainerr configured, `get_stack_health`, `get_media_details` and
+`diagnose_media` read Reclaimerr's cleanup only; `get_history` reads both.
+
+## SuggestArr
+
+```yaml
+services:
+  suggestarr:
+    url: http://192.168.1.20:5000
+    api_key: "sarr_…"
+```
+
+`api_key` is a named key from Profile → API keys in SuggestArr. Create it signed
+in as an administrator: a key acts as the user who made it, and only an
+administrator's sees every job and the delivery queue. SuggestArr keys have no
+scopes, so the key could also approve suggestions or start runs; arr-mcp only
+sends GET requests to SuggestArr's public `/api/v1`, plus `/api/health`, and
+`permissions` are read as off whatever the file says. Single instance only,
+because one SuggestArr files one stack's automated requests. Its API reports no
+version, so the 2.11.0 floor (the first release with `/api/v1` and API keys) is
+not checked; it was written against v3.5.0.
+
+`get_stack_health` reports what SuggestArr's own health check says about Seerr,
+TMDB and the *arrs, a job whose last run failed, every job being off, and
+suggestions it could not file in Seerr. At `detail: "full"` it adds `automation`:
+its jobs, enabled ones first and cut to `limit`, each with its schedule,
+request limits and last run, and how many are enabled. `get_history` lists
+the requests it filed, and `diagnose_media` says on the request step that
+SuggestArr requested the title and why, matched on the title's TMDB id.
+
 ## Dispatcharr
 
 ```yaml
@@ -558,16 +650,16 @@ which instance you meant. See [writes](writes.md#with-more-than-one-instance-wri
 **Permissions are per instance**: each entry carries its own `permissions`
 block.
 
-**Ten services stay single.** Jellyfin and Plex because each is one server
-([running both](#plex-and-jellyfin-together) is a different thing). Seerr
+**Thirteen services stay single.** Jellyfin, Emby and Plex because each is one
+server ([running two](#two-media-servers) is a different thing). Seerr
 because a request carries the identity of the person who made it. Whisparr
 because the one deployment that wants two is V2 beside V3 (Eros), and Eros is a
 different API with no adapter. Profilarr because it owns profile config.
-Cleanuparr, Reclaimerr, Dispatcharr, Shelfmark and Grimmory for the reasons in
-their own sections.
+Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory and
+SuggestArr for the reasons in their own sections.
 
 Everything else takes a list: Radarr, Sonarr, Lidarr, Bazarr, Prowlarr, SABnzbd,
-NZBGet, Transmission and qBittorrent.
+NZBGet, Transmission, qBittorrent and Deluge.
 
 Two download clients, one behind a VPN and one not:
 
@@ -885,7 +977,7 @@ still gets a `401` during an outage, because no retry would help it.
 
 ### `allow_other_users`
 
-On Jellyfin and Seerr, one admin-scoped API key can answer for anybody, so
+On Jellyfin, Emby and Seerr, one admin-scoped API key can answer for anybody, so
 `allow_other_users` decides whether this server will deal in anyone's data but
 `default_user`'s. It governs reading (whose watch state, whose requests) and
 also whether `respond_to_request` and `delete_request` may act on a request
@@ -1030,13 +1122,79 @@ If you've set [`allowed_hosts`](#access), the host name in that URL has to be in
 the list. A container name like `arr-mcp` usually isn't, and the service gets a
 403 until it is.
 
-Only Radarr, Sonarr and Lidarr are accepted. Rename, manual interaction and health
-events are kept as `unknown` under their own name.
+Only Radarr, Sonarr and Lidarr are accepted into the event log. Rename, manual
+interaction and health events are kept as `unknown` under their own name.
+
+### Plays from Jellyfin
+
+With the same secret, Jellyfin's Webhook plugin can report each finished play
+to the [play store](tools.md#get_playback) the moment it ends, so a title
+watched and deleted before the next hourly sync is still kept. In the plugin,
+add a **Generic Destination**:
+
+| Field | Value |
+|-------|-------|
+| Webhook Url | `http://<arr-mcp as Jellyfin reaches it>:6060/webhooks/jellyfin`, or `/webhooks/jellyfin/<name>` for a named instance |
+| Notification Type | Playback Stop |
+| Item Type | Movies and Episodes, and Music if you want your listening kept too |
+| Send All Properties | ticked, with the template left empty |
+| Header | `Authorization`, with the value `Basic ` followed by `arr-mcp:<password>` in base64 |
+
+Only a play that ran to the end is stored; a stop partway through is left to the
+hourly sync. A song is stored with its first artist (the plugin sends no album
+artist or track number) and shows in `get_playback` history, but is never
+matched against a film or an episode. Music is only kept this way: the hourly
+sync reads films and episodes alone. Anything else the plugin sends is answered
+200 and dropped. A template instead of Send All Properties works too, as long as
+it is JSON with the plugin's own variable names as keys (`NotificationType`,
+`ItemId`, `ItemType`, `Name`, `SeriesName`, `SeasonNumber`, `EpisodeNumber`,
+`Year`, `Provider_tmdb`, `Provider_imdb`, `Provider_tvdb`, `UserId`,
+`NotificationUsername`, `PlayedToCompletion`, and `Artist` for music). Emby
+plays are not taken this way yet; for Plex, see [below](#plays-from-plex).
 
 Turning the log off keeps the secret and the stored events, and stops accepting
 new ones. Events past `retention_days` go when the next event arrives, with a
 limit of 50,000 rows underneath. See
 [Security](security.md#the-library-event-log) for what's stored.
+
+### Plays from Plex
+
+With Plex Pass on the owner account, Plex can report each play to the [play
+store](tools.md#get_playback) the moment it counts it as watched: past 90% of a
+film or an episode by default, and at a song's end. Plex's own history keeps a
+play after its item is deleted, but not the item's ids, so this keeps a film's
+ids even when it is deleted before the next hourly sync, unless that sync is a
+full read (below). A Plex webhook is only a URL, so the same password goes in
+it. In Plex Web, open Settings, Webhooks, and add:
+
+```
+http://arr-mcp:<password>@<arr-mcp as Plex reaches it>:6060/webhooks/plex
+```
+
+Under **Library event log** on the Settings page, this URL is shown with the
+password filled in, built on the address you opened the page on. A password you
+wrote into `config.yaml` yourself has to be percent-encoded in the URL if it
+holds a character such as `@`, `/`, `:`, `?`, `#`, `%` or a space; a generated
+one never does. If you've set [`allowed_hosts`](#access), the host name in the
+URL has to be in the list.
+
+Plex posts every event to that URL, from every server your account plays on.
+Only a `media.scrobble` of your own play on this server is stored, and the rest
+is answered 200 and dropped. A film is stored with the year and ids Plex sends.
+An episode is stored with its series, season and episode, and gets the series'
+year and ids from the next hourly sync if the series is still in the library,
+since the ones Plex sends are the episode's own.
+
+Add `?music=1` to the end of the URL to keep your listening too: a song is
+stored with its artist and its album's year, shows in `get_playback` history,
+and is never matched against a film or an episode. The hourly sync reads films
+and episodes alone, so a song's row only ever comes from the webhook and is
+never refreshed.
+
+A Plex server's first sync reads its whole history and replaces what the store
+holds for it, and so does the first sync after Clear on the Plays tab. What a
+webhook stored before that read finishes goes: a song for good, and a film
+deleted in the meantime comes back from the history without its ids.
 
 ## Appearance
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { QUEUE_KEYS } from '../src/services/deluge.ts';
 import { GRIMMORY_HISTORY_ACTIONS } from '../src/services/grimmory.ts';
 
 /**
@@ -744,6 +745,94 @@ const CONTRACTS: Record<string, ServiceContract> = {
             }
         ]
     },
+    // No spec: Emby serves its swagger from the running server only, so the
+    // fixtures, captured from Emby 4.10.2.0, are the whole contract.
+    emby: {
+        dependencies: [
+            { fixture: 'test/fixtures/emby/system-info.json', fields: ['Version'] },
+            { fixture: 'test/fixtures/emby/users.json', fields: ['Id', 'Name'] },
+            {
+                fixture: 'test/fixtures/emby/scheduled-tasks.json',
+                fields: ['Id', 'Key', 'State', 'LastExecutionResult.EndTimeUtc']
+            },
+            {
+                // Captured while a client was playing, so `NowPlayingItem`
+                // and its position are on the row that getPlayback reads.
+                fixture: 'test/fixtures/emby/sessions.json',
+                fields: ['UserId', 'DeviceName', 'PlayState.PositionTicks', 'NowPlayingItem.Id', 'NowPlayingItem.RunTimeTicks']
+            },
+            // `ProductionYear` only because the reads name it in `Fields`: see EMBY.yearField.
+            { fixture: 'test/fixtures/emby/items-search.json', fields: ['Items.Id', 'Items.Name', 'Items.Type', 'Items.ProductionYear', 'Items.ProviderIds'] },
+            {
+                fixture: 'test/fixtures/emby/items-library.json',
+                fields: [
+                    'Items.Id',
+                    'Items.Name',
+                    'Items.OriginalTitle',
+                    'Items.Type',
+                    'Items.ProductionYear',
+                    'Items.ProviderIds',
+                    'Items.UserData.Played',
+                    'Items.UserData.PlayCount',
+                    'Items.Genres'
+                ]
+            },
+            {
+                // `/Users/{userId}/Items/Resume?MediaTypes=Video`. Holds a
+                // next episode at position zero beside the part-watched rows.
+                fixture: 'test/fixtures/emby/resume.json',
+                fields: [
+                    'Items.Id',
+                    'Items.Name',
+                    'Items.Type',
+                    'Items.RunTimeTicks',
+                    'Items.UserData.PlaybackPositionTicks',
+                    'Items.UserData.LastPlayedDate'
+                ]
+            },
+            {
+                fixture: 'test/fixtures/emby/next-up.json',
+                fields: ['Items.Id', 'Items.Name', 'Items.SeriesName', 'Items.ParentIndexNumber', 'Items.IndexNumber']
+            },
+            {
+                // `ItemId` joins a stop to its item; `UserId` is an internal
+                // number here, resolved through `/Users/{n}` (log-user.json).
+                fixture: 'test/fixtures/emby/activity-log.json',
+                fields: ['Items.Type', 'Items.ItemId', 'Items.Date', 'Items.UserId']
+            },
+            { fixture: 'test/fixtures/emby/log-user.json', fields: ['Id'] },
+            {
+                fixture: 'test/fixtures/emby/show-episodes.json',
+                fields: ['Items.Id', 'Items.Name', 'Items.IndexNumber', 'Items.ParentIndexNumber', 'Items.Path', 'Items.UserData.Played']
+            },
+            {
+                // fix_metadata's reads. `LockData` and `LockedFields` come back
+                // as false and [] when nothing is locked: the lock check reads
+                // a missing pair as locks it cannot see.
+                fixture: 'test/fixtures/emby/episode-metadata.json',
+                fields: ['Items.Id', 'Items.Name', 'Items.IndexNumber', 'Items.ParentIndexNumber', 'Items.Path', 'Items.ProviderIds', 'Items.LockData', 'Items.LockedFields']
+            },
+            { fixture: 'test/fixtures/emby/series-locks.json', fields: ['Items.Id', 'Items.Type', 'Items.LockData', 'Items.LockedFields'] },
+            {
+                fixture: 'test/fixtures/emby/episode-locks.json',
+                fields: ['Items.Id', 'Items.Name', 'Items.IndexNumber', 'Items.ParentIndexNumber', 'Items.LockData', 'Items.LockedFields']
+            },
+            {
+                fixture: 'test/fixtures/emby/film-metadata.json',
+                fields: ['Items.Id', 'Items.Name', 'Items.ProductionYear', 'Items.Path', 'Items.ProviderIds', 'Items.LockData', 'Items.LockedFields']
+            },
+            {
+                // `/Users/{userId}/Items/{itemId}`: set_watched's target read.
+                fixture: 'test/fixtures/emby/watch-target.json',
+                fields: ['Type', 'Name', 'UserData.Played']
+            },
+            {
+                // Emby spells the key `MusicBrainzArtist`, as Jellyfin does.
+                fixture: 'test/fixtures/emby/album-artists.json',
+                fields: ['Items.Id', 'Items.Name', 'Items.ProviderIds.MusicBrainzArtist']
+            }
+        ]
+    },
     seerr: {
         spec: 'specs/seerr.json',
         dependencies: [
@@ -912,6 +1001,44 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             { fixture: 'test/fixtures/qbittorrent/maindata.json', fields: ['server_state.free_space_on_disk'] },
             { fixture: 'test/fixtures/qbittorrent/preferences.json', fields: ['save_path'] }
+        ]
+    },
+    // Captured live from Deluge 2.2.0 with `npm run capture -- deluge`, run
+    // once each with the daemon connected, the session paused, the Web UI
+    // disconnected and the daemon stopped. Every answer is HTTP 200, so the
+    // envelope's `result` and `error` are what the adapter reads first.
+    // `not-authenticated.json` is hand-written from a live call: the capture
+    // logs in before its first request.
+    deluge: {
+        dependencies: [
+            { fixture: 'test/fixtures/deluge/web-connected.json', fields: ['result', 'error'] },
+            { fixture: 'test/fixtures/deluge/web-disconnected.json', fields: ['result'] },
+            { fixture: 'test/fixtures/deluge/not-authenticated.json', fields: ['error.code', 'error.message'] },
+            { fixture: 'test/fixtures/deluge/login-refused.json', fields: ['result', 'error'] },
+            { fixture: 'test/fixtures/deluge/unknown-method.json', fields: ['error.code', 'error.message'] },
+            { fixture: 'test/fixtures/deluge/daemon-version.json', fields: ['result'] },
+            { fixture: 'test/fixtures/deluge/hosts.json', fields: ['result'] },
+            { fixture: 'test/fixtures/deluge/host-status-online.json', fields: ['result'] },
+            { fixture: 'test/fixtures/deluge/host-status-offline.json', fields: ['result'] },
+            {
+                fixture: 'test/fixtures/deluge/config-values.json',
+                fields: [
+                    'result.download_location',
+                    'result.max_download_speed',
+                    'result.stop_seed_at_ratio',
+                    'result.stop_seed_ratio',
+                    'result.remove_seed_at_ratio'
+                ]
+            },
+            { fixture: 'test/fixtures/deluge/free-space.json', fields: ['result'] },
+            { fixture: 'test/fixtures/deluge/session-paused.json', fields: ['result'] },
+            { fixture: 'test/fixtures/deluge/torrent-status-unknown.json', fields: ['result'] },
+            // Every key the queue read asks for. Keyed by info hash, which the
+            // capture numbers, so the first torrent stands for every row.
+            {
+                fixture: 'test/fixtures/deluge/torrents-status.json',
+                fields: QUEUE_KEYS.map(key => `result.${'1'.repeat(40)}.${key === 'trackers' ? 'trackers.url' : key}`)
+            }
         ]
     },
     // Captured live from Plex Media Server 1.43.3.10896 (issue #180) with
@@ -1108,6 +1235,32 @@ const CONTRACTS: Record<string, ServiceContract> = {
             }
         ]
     },
+    // No vendored spec: Maintainerr serves its OpenAPI at runtime only (/api/swagger-json). These fixtures are its live 3.33.0 answers.
+    maintainerr: {
+        dependencies: [
+            { path: '/api/app/status', fixture: 'test/fixtures/maintainerr/status.json', fields: ['version'] },
+            { path: '/api/health', fixture: 'test/fixtures/maintainerr/health.json', fields: ['status', 'database'] },
+            {
+                path: '/api/collections',
+                fixture: 'test/fixtures/maintainerr/collections.json',
+                fields: ['id', 'title', 'isActive', 'arrAction', 'deleteAfterDays', 'type', 'totalSizeBytes', 'handledMediaAmount', 'handledMediaSizeBytes']
+            },
+            // Only its length is read: the capture had no exclusions, so no row shape is contracted.
+            { path: '/api/rules/exclusion', fixture: 'test/fixtures/maintainerr/exclusions.json', fields: [] },
+            { path: '/api/collections/media', fixture: 'test/fixtures/maintainerr/collection-media.json', fields: ['id', 'tmdbId', 'addDate', 'isManual', 'ruleEvaluationFailed'] },
+            { path: '/api/collections/media', fixture: 'test/fixtures/maintainerr/collection-media-show.json', fields: ['id', 'tmdbId', 'addDate', 'isManual', 'ruleEvaluationFailed'] },
+            {
+                path: '/api/collections/media/{id}/content/{page}',
+                fixture: 'test/fixtures/maintainerr/collection-content.json',
+                fields: ['totalSize', 'items.id', 'items.mediaData.title', 'items.mediaData.year']
+            },
+            {
+                path: '/api/collections/logs/{id}/content/{page}',
+                fixture: 'test/fixtures/maintainerr/collection-logs.json',
+                fields: ['totalSize', 'items.id', 'items.timestamp', 'items.message', 'items.type']
+            }
+        ]
+    },
     // No vendored spec: Dispatcharr serves its OpenAPI at runtime only. These fixtures are its live 0.33.0 answers.
     dispatcharr: {
         dependencies: [
@@ -1141,6 +1294,41 @@ const CONTRACTS: Record<string, ServiceContract> = {
             { path: '/api/metadata/search', fixture: 'test/fixtures/shelfmark/metadata-search.json', fields: ['books.provider', 'books.provider_id', 'books.title', 'books.authors', 'books.publish_year'] },
             { path: '/api/releases', fixture: 'test/fixtures/shelfmark/releases.json', fields: ['releases.source', 'releases.source_id', 'releases.title', 'releases.indexer', 'releases.format', 'releases.protocol', 'releases.size_bytes'] },
             { path: '/api/releases/download', fixture: 'test/fixtures/shelfmark/download.json', fields: ['status'] }
+        ]
+    },
+    // Hand-written against fixtures captured live from v3.5.0 (2026-11-27). The public /api/v1 serves OpenAPI
+    // at runtime; the adapter reads few enough fields that it is not vendored.
+    suggestarr: {
+        dependencies: [
+            { path: '/api/health', fixture: 'test/fixtures/suggestarr/health.json', fields: ['arr', 'db', 'seer', 'tmdb', 'status'] },
+            { path: '/api/v1/me', fixture: 'test/fixtures/suggestarr/me.json', fields: ['data.role'] },
+            {
+                path: '/api/v1/jobs',
+                fixture: 'test/fixtures/suggestarr/jobs.json',
+                fields: [
+                    'data.id',
+                    'data.name',
+                    'data.job_type',
+                    'data.enabled',
+                    'data.media_type',
+                    'data.schedule_value',
+                    'data.max_results',
+                    'data.max_requests_per_user',
+                    'data.request_limit_window_hours',
+                    // `filters.max_similar_movie` and `_tv` are read too, but only the Default Automation job
+                    // carries them: a job made in the UI has `filters: {}` and falls back to the global setting.
+                    'data.filters',
+                    'meta.pages'
+                ]
+            },
+            { path: '/api/v1/runs', fixture: 'test/fixtures/suggestarr/runs.json', fields: ['data.job_id', 'data.status', 'data.started_at', 'data.requested_count', 'data.error_message'] },
+            {
+                path: '/api/v1/requests',
+                fixture: 'test/fixtures/suggestarr/requests.json',
+                fields: ['data.tmdb_id', 'data.media_type', 'data.title', 'data.source_media_id', 'data.requested_at', 'meta.pages']
+            },
+            { path: '/api/v1/requests/stats', fixture: 'test/fixtures/suggestarr/requests-stats.json', fields: ['data.today', 'data.this_week', 'data.this_month', 'data.total'] },
+            { path: '/api/v1/installation/stats', fixture: 'test/fixtures/suggestarr/installation-stats.json', fields: ['data.queue.failed'] }
         ]
     },
     // The v3.5.0 spec, vendored from the release. Fixtures are the maintainer's live v3.5.0.

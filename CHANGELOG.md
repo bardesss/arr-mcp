@@ -14,6 +14,76 @@
 
 * **grab_release:** keep the magnet link, and any tracker passkey in it, out of the audit log by recording its SHA-256 instead
 
+## [2.7.1](https://github.com/bardesss/arr-mcp/compare/v2.7.0...v2.7.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** bump the non-major group with 9 updates ([#737](https://github.com/bardesss/arr-mcp/issues/737)) ([86adbba](https://github.com/bardesss/arr-mcp/commit/86adbba40992b234a0fdc778f18d24d43887374b))
+* **tools:** keep a field a call must pass in the advertised schema ([#738](https://github.com/bardesss/arr-mcp/issues/738)) ([1e85824](https://github.com/bardesss/arr-mcp/commit/1e8582448351047637cf35bfd973c1301442baf1)), closes [#733](https://github.com/bardesss/arr-mcp/issues/733)
+
+## [2.7.0](https://github.com/bardesss/arr-mcp/compare/v2.6.1...v2.7.0) (2026-11-30)
+
+
+### Features
+
+* **library:** filter and show *arr tags per instance ([#730](https://github.com/bardesss/arr-mcp/issues/730)) ([d5d6610](https://github.com/bardesss/arr-mcp/commit/d5d66103b7c8e7ac535202928d24fd6bc7a1efa7))
+
+
+### Bug Fixes
+
+* **apps:** read the UI capability from experimental as well ([#728](https://github.com/bardesss/arr-mcp/issues/728)) ([6fdcf64](https://github.com/bardesss/arr-mcp/commit/6fdcf6448455462a0c24c818db677f2bd8d05835)), closes [#726](https://github.com/bardesss/arr-mcp/issues/726)
+
+## [2.6.1](https://github.com/bardesss/arr-mcp/compare/v2.6.0...v2.6.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **suggestarr:** act on the review notes from [#715](https://github.com/bardesss/arr-mcp/issues/715) ([#724](https://github.com/bardesss/arr-mcp/issues/724)) ([24ae089](https://github.com/bardesss/arr-mcp/commit/24ae0894d782ee10e349ee3b0599f2b52597ea3f))
+
+## [2.6.0](https://github.com/bardesss/arr-mcp/compare/v2.5.0...v2.6.0) (2026-11-28)
+
+
+### Features
+
+* **playback:** record Plex plays from Plex webhooks, music opt-in ([#721](https://github.com/bardesss/arr-mcp/issues/721)) ([be0c44f](https://github.com/bardesss/arr-mcp/commit/be0c44f39447c854fec31701b672fa0bf21a91bb))
+
+## [2.5.0](https://github.com/bardesss/arr-mcp/compare/v2.4.0...v2.5.0) (2026-11-28)
+
+
+### Features
+
+* add a read-only Maintainerr adapter ([#714](https://github.com/bardesss/arr-mcp/issues/714)) ([0264f50](https://github.com/bardesss/arr-mcp/commit/0264f50411e65571a29ee9a3726c663af5ce38b6))
+* add SuggestArr adapter (read-only) ([#715](https://github.com/bardesss/arr-mcp/issues/715)) ([78808cf](https://github.com/bardesss/arr-mcp/commit/78808cf03227d700af66d07dd8f906df1464b81d))
+* **deluge:** add Deluge as a torrent client ([#713](https://github.com/bardesss/arr-mcp/issues/713)) ([8375573](https://github.com/bardesss/arr-mcp/commit/8375573cb2b969cdd9fd7a04ec7378f09ebd9d1b))
+
+
+### Bug Fixes
+
+* **transmission:** refuse a limit matching the turtle cap, rather than calling it set ([#718](https://github.com/bardesss/arr-mcp/issues/718)) ([c9504ee](https://github.com/bardesss/arr-mcp/commit/c9504ee64b19d05fa2a5fb77175664b321601578))
+
+## [2.4.0](https://github.com/bardesss/arr-mcp/compare/v2.3.2...v2.4.0) (2026-11-22)
+
+
+### Features
+
+* **discover:** exclude owned and watched titles, and rank the dataset by weighted rating ([#706](https://github.com/bardesss/arr-mcp/issues/706)) ([67f6491](https://github.com/bardesss/arr-mcp/commit/67f64910a5c02d5e5a520537ed5fe059a4cfd57d)), closes [#693](https://github.com/bardesss/arr-mcp/issues/693)
+* **emby:** add Emby as a media server, sharing the Jellyfin adapter ([#707](https://github.com/bardesss/arr-mcp/issues/707)) ([87bd0cd](https://github.com/bardesss/arr-mcp/commit/87bd0cd2e306418a6e3ba4280ab29d71fe333231))
+* **playback:** record finished Jellyfin plays from the Webhook plugin, music opt-in ([#711](https://github.com/bardesss/arr-mcp/issues/711)) ([a5d840f](https://github.com/bardesss/arr-mcp/commit/a5d840fe87a724bed44694d614436f56c159a6bd))
+
+
+### Bug Fixes
+
+* **emby:** look each activity-log user up once, and name no single server in set_watched's missing-server error ([#710](https://github.com/bardesss/arr-mcp/issues/710)) ([1c16afe](https://github.com/bardesss/arr-mcp/commit/1c16afe147d1464761e2124eed5ff7b1ba290dc3))
+* **playback:** retry a failed catch-up, index plays by title, and keep stored rows when a full read is cut short ([#709](https://github.com/bardesss/arr-mcp/issues/709)) ([00233d1](https://github.com/bardesss/arr-mcp/commit/00233d109c7cbfa7bef350adf8fab2abe2cde022))
+
+## [2.3.2](https://github.com/bardesss/arr-mcp/compare/v2.3.1...v2.3.2) (2026-11-21)
+
+
+### Bug Fixes
+
+* **playback:** read Plex's whole history once, keep deleted films' years, and leave music out of the play store ([#704](https://github.com/bardesss/arr-mcp/issues/704)) ([9cab70e](https://github.com/bardesss/arr-mcp/commit/9cab70e769f11dcdcb42bd569a10fb09c1eb7c3f))
+
 ## [2.3.1](https://github.com/bardesss/arr-mcp/compare/v2.3.0...v2.3.1) (2026-11-17)
 
 

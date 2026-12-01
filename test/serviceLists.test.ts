@@ -12,24 +12,28 @@ const DISPLAY: Record<ServiceId, string> = {
   prowlarr: 'Prowlarr',
   bazarr: 'Bazarr',
   jellyfin: 'Jellyfin',
+  emby: 'Emby',
   seerr: 'Seerr',
   sabnzbd: 'SABnzbd',
   nzbget: 'NZBGet',
   transmission: 'Transmission',
   qbittorrent: 'qBittorrent',
+  deluge: 'Deluge',
   plex: 'Plex',
   profilarr: 'Profilarr',
   cleanuparr: 'Cleanuparr',
   reclaimerr: 'Reclaimerr',
+  maintainerr: 'Maintainerr',
   dispatcharr: 'Dispatcharr',
   shelfmark: 'Shelfmark',
   grimmory: 'Grimmory',
+  suggestarr: 'SuggestArr',
 };
 const NAMES = Object.values(DISPLAY);
 
 const read = (p: string): string => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-const pkg = JSON.parse(read('package.json')) as { description: string; overrides: Record<string, string> };
+const pkg = JSON.parse(read('package.json')) as { description: string; overrides?: Record<string, string> };
 const unraidOverview = /<Overview>([\s\S]*?)<\/Overview>/.exec(read('unraid/arr-mcp.xml'))?.[1] ?? '';
 const proxmox = JSON.parse(read('proxmox/json/arr-mcp.json')) as { description: string };
 // Found by its shape, not by index, so a reordered README header still finds it.
@@ -101,9 +105,13 @@ describe('service lists', () => {
     const rest = doc.slice(start + 3);
     const next = rest.indexOf('\n## ');
     const section = next === -1 ? rest : rest.slice(0, next);
-    for (const key of Object.keys(pkg.overrides)) {
+    const pinned = Object.keys(pkg.overrides ?? {});
+    for (const key of pinned) {
       expect(section).toContain(key);
     }
-    expect(section).toContain('Remove');
+    // With nothing pinned the section has no override to describe, and a
+    // paragraph about one that is gone sends a contributor looking for it.
+    if (pinned.length === 0) expect(section).not.toMatch(/override/i);
+    else expect(section).toContain('Remove');
   });
 });

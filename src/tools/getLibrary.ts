@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { KINDS_KEY } from '../config/schema.ts';
+import { KINDS_KEY, MEDIA_SERVER_NAMES } from '../config/schema.ts';
 import type { LibraryKind, MergedItem } from '../core/resolver.ts';
 import {
     DetailSchema,
@@ -97,6 +97,7 @@ type LibraryQuery = {
     quality?: string;
     library?: string;
     added_since?: string;
+    tag?: string;
     min_rating?: number;
     rating_source?: RatingSource;
     presence?: MergedItem['presence'];
@@ -266,6 +267,62 @@ function rejectFilmFiltersOnBooks(opts: LibraryQuery): void {
             'A Grimmory book carries no rating, no monitoring and no media-server presence, only the read status of the one account arr-mcp signs in as. Drop min_rating, rating_source, sort: "rating", watched_by, presence and monitored.'
         );
     }
+    if (opts.tag !== undefined) {
+        throw new Error('tag reads *arr tags, and a Grimmory book carries none. Drop it, or ask without kind: "book".');
+    }
+}
+
+/** `tag` split into the label and whether a leading `!` asks for its absence. */
+type TagFilter = { label: string; absent: boolean };
+
+function parseTag(raw: string | undefined): TagFilter | undefined {
+    if (raw === undefined) return undefined;
+    const absent = raw.trimStart().startsWith('!');
+    const label = (absent ? raw.trimStart().slice(1) : raw).trim().toLowerCase();
+    if (label === '') throw new Error('tag needs a tag name after the "!", e.g. "!janitorr-keep".');
+    return { label, absent };
+}
+
+const carriesTag = (item: MergedItem, label: string): boolean =>
+    Object.values(item.tags ?? {}).some(list => (list ?? []).some(t => unfenced(t).toLowerCase() === label));
+
+/**
+ * *arr instances whose tag list was not read, as `<instance>:tags`, the shape
+ * `degraded` already uses for one part of a service (`jellyfin:seasons`). An
+ * item managed by one of them has no tags key for it, so it can be in neither
+ * answer to `tag`, and the caller has to be told why.
+ */
+function unreadTagLists(items: readonly MergedItem[]): string[] {
+    const unread = new Set<string>();
+    for (const item of items) {
+        const service = item.acquisition?.service;
+        if (service === undefined || item.kind === 'book') continue;
+        if (item.tags?.[service] === undefined) unread.add(`${service}:tags`);
+    }
+    return [...unread].sort();
+}
+
+/**
+ * A tag no item carries is refused, `!` or not: a typo would otherwise answer
+ * "nothing is tagged keep" or, worse, "nothing is protected", and the second is
+ * what a cleanup question acts on.
+ */
+function rejectUnusedTag(items: readonly MergedItem[], tag: TagFilter, unread: readonly string[]): void {
+    if (items.some(i => carriesTag(i, tag.label))) return;
+    // Deduplicated on the bare label, listed fenced: a tag name is service data,
+    // and this message reaches the model as prose.
+    const byLabel = new Map<string, string>();
+    for (const i of items) for (const list of Object.values(i.tags ?? {})) for (const t of list ?? []) {
+        const key = unfenced(t).toLowerCase();
+        if (!byLabel.has(key)) byLabel.set(key, t);
+    }
+    const inUse = [...byLabel].sort(([a], [b]) => a.localeCompare(b)).map(([, fenced]) => fenced);
+    const missing = unread.length === 0 ? '' : ` The tags of ${unread.map(u => u.replace(/:tags$/, '')).join(', ')} could not be read.`;
+    throw new Error(
+        `No item carries the tag "${tag.label}" on any instance.${missing} ` +
+            (inUse.length === 0 ? 'No item carries any tag.' : `Tags in use: ${inUse.join(', ')}.`) +
+            ' get_instance_options lists every tag each instance defines.'
+    );
 }
 
 /** A book's size, small enough that a whole-megabyte figure would read as nothing. */
@@ -313,6 +370,12 @@ function applySort(items: readonly MergedItem[], sort: SortField, source: Rating
     return sorted.sort((a, b) => (ratingOf(b, source) ?? 0) - (ratingOf(a, source) ?? 0));
 }
 
+const withoutTags = (item: MergedItem): MergedItem => {
+    if (item.tags === undefined) return item;
+    const { tags: _t, ...rest } = item;
+    return rest;
+};
+
 /** `playback.empty` only where it decides something: on media nothing manages, whether there is anything to adopt. */
 export const withoutEmpty = (item: MergedItem): MergedItem => {
     if (item.playback?.empty === undefined || item.presence === 'jellyfin_only') return item;
@@ -320,8 +383,25 @@ export const withoutEmpty = (item: MergedItem): MergedItem => {
     return { ...item, playback };
 };
 
-const project = (whole: MergedItem, detail: DetailLevel): MergedItem => {
-    const item = withoutEmpty(whole);
+/**
+ * `tags` as a caller sees it: dropped when no instance assigns any, because a
+ * map of empty lists on every untagged row costs tokens and says nothing.
+ * When one instance does, every instance's list stays, empty ones included:
+ * that is what shows a title tagged in HD and not in 4K.
+ */
+export const withShownTags = <T extends { tags?: MergedItem['tags'] }>(item: T): T => {
+    if (item.tags === undefined) return item;
+    if (Object.values(item.tags).some(list => (list ?? []).length > 0)) return item;
+    const { tags: _t, ...rest } = item;
+    return rest as T;
+};
+
+/**
+ * `tags` is on a row at `detail: "full"`, or at any detail when `tag` filters:
+ * a page of tag maps nobody asked about grows every standard answer (#727).
+ */
+const project = (whole: MergedItem, detail: DetailLevel, withTags: boolean): MergedItem => {
+    const item = withTags || detail === 'full' ? withShownTags(withoutEmpty(whole)) : withoutTags(withoutEmpty(whole));
     if (detail === 'full') return item;
     if (detail === 'minimal') {
         return {
@@ -330,6 +410,7 @@ const project = (whole: MergedItem, detail: DetailLevel): MergedItem => {
             ...(item.year === undefined ? {} : { year: item.year }),
             ...(item.albumCount === undefined ? {} : { albumCount: item.albumCount }),
             ids: item.ids,
+            ...(item.tags === undefined ? {} : { tags: item.tags }),
             presence: item.presence,
             ...(item.media_servers === undefined ? {} : { media_servers: item.media_servers })
         };
@@ -374,7 +455,7 @@ function imdbUnavailableNote(state: 'off' | 'ingesting' | 'ready'): string | und
 
 /** What `libraryLine` reads; narrower than `MergedItem`, so a `get_media_details` candidate fits too. */
 type LineItem = Pick<MergedItem, 'kind' | 'title' | 'year' | 'ids'> &
-    Partial<Pick<MergedItem, 'presence' | 'playback' | 'library' | 'albumCount'>> & {
+    Partial<Pick<MergedItem, 'presence' | 'playback' | 'library' | 'albumCount' | 'tags'>> & {
         acquisition?: { service: string; id?: string; hasFile?: boolean; quality?: string; sizeBytes?: number };
     };
 
@@ -409,14 +490,25 @@ export function libraryLine(item: LineItem): string {
     }
 
     if (item.albumCount !== undefined) facts.push(`${item.albumCount} albums`);
+    // Only on a row that kept its tags (see `project`), and per instance, so
+    // the text block shows HD and 4K apart as the structured half does.
+    for (const [instance, list] of Object.entries(item.tags ?? {})) {
+        facts.push(`${instance} tags: ${list === undefined || list.length === 0 ? 'none' : list.join(' ')}`);
+    }
     return `${titled(item.title, item.year)}: ${facts.join(', ')}`;
 }
 
 export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery): Promise<GetLibraryResult> {
     rejectImpossibleFilters(opts);
 
-    const { index, degraded, counts, playbackFrom, note: libraryNote } = await loader.load(opts.watched_by);
+    const tag = parseTag(opts.tag);
+    const { index, degraded: loadDegraded, counts, playbackFrom, note: libraryNote } = await loader.load(opts.watched_by);
     rejectWatchedWithoutPlayback(loader, opts, playbackFrom, libraryNote);
+
+    // Only when `tag` filters: an unread tag list changes no other answer.
+    const unreadTags = tag === undefined ? [] : unreadTagLists(index.all());
+    if (tag !== undefined) rejectUnusedTag(index.all(), tag, unreadTags);
+    const degraded = unreadTags.length === 0 ? loadDegraded : [...loadDegraded, ...unreadTags];
 
     const genre = opts.genre?.toLowerCase();
     const quality = opts.quality?.toLowerCase();
@@ -476,6 +568,10 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
             const added = Date.parse(item.acquisition?.addedAt ?? '');
             if (!Number.isFinite(added) || added < addedSince) return false;
         }
+        // An item with no tag list read (nothing an *arr manages, a book, or an
+        // instance whose list failed) is in neither answer: `!keep` must not
+        // call media nothing could have tagged "unprotected".
+        if (tag !== undefined && (item.tags === undefined || carriesTag(item, tag.label) === tag.absent)) return false;
         return true;
     });
 
@@ -496,7 +592,7 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
         const shaped = applyLimit(ordered, opts.limit, opts.offset);
         return {
             ...shaped,
-            items: shaped.items.map(i => project(i, opts.detail)),
+            items: shaped.items.map(i => project(i, opts.detail, tag !== undefined)),
             degraded,
             counts,
             ...(libraryNote === undefined ? {} : { note: libraryNote })
@@ -527,7 +623,7 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
 
     return {
         ...shaped,
-        items: shaped.items.map(i => project(i, opts.detail)),
+        items: shaped.items.map(i => project(i, opts.detail, tag !== undefined)),
         degraded,
         counts,
         ratingCoverage: {
@@ -570,6 +666,7 @@ const getLibraryInput = byMediaServers(ids => toolInput({
         .regex(/^\d{4}-\d{2}-\d{2}/, 'must start with an ISO 8601 date (YYYY-MM-DD), e.g. "2026-08-01" or "2026-08-01T00:00:00Z".')
         .optional()
         .describe('Only items added at or after this ISO 8601 date; items with none are left out.'),
+    tag: z.string().min(1).optional().describe('An *arr tag on any instance, or "!name" for items without it; rows then carry `tags` per instance.'),
     min_rating: z
         .number()
         .min(0)
@@ -617,7 +714,13 @@ const getLibraryOutput = byMediaServers(ids => PagedOutputSchema.extend({
         .optional()
         .describe(
             'Present when a fact about the stack\'s config, not this call, needs stating: no media server configured at all, or one configured with no default_user.' +
-                withBoth(ids, 'Also when the secondary media server is not read because its default_user is missing (Jellyfin) or matches no user.')
+                withBoth(
+                    ids,
+                    `Also when the secondary media server is not read because its default_user is missing (${(['jellyfin', 'emby'] as const)
+                        .filter(id => ids?.includes(id) === true)
+                        .map(id => MEDIA_SERVER_NAMES[id])
+                        .join(' or ')}) or matches no user.`
+                )
         )
 }));
 

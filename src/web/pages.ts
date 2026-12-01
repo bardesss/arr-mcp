@@ -269,9 +269,9 @@ const KIND_LABEL: Record<NonNullable<ConnectionDiagnosis['error']>['kind'], stri
  */
 const GROUPS: { label: string; types: readonly string[] }[] = [
     { label: 'Library', types: ['sonarr', 'radarr', 'lidarr', 'whisparr', 'bazarr', 'grimmory'] },
-    { label: 'Downloads', types: ['sabnzbd', 'nzbget', 'transmission', 'qbittorrent', 'shelfmark'] },
+    { label: 'Downloads', types: ['sabnzbd', 'nzbget', 'transmission', 'qbittorrent', 'deluge', 'shelfmark'] },
     { label: 'Indexers and profiles', types: ['prowlarr', 'profilarr'] },
-    { label: 'Media and requests', types: ['jellyfin', 'plex', 'seerr'] },
+    { label: 'Media and requests', types: ['jellyfin', 'emby', 'plex', 'seerr'] },
     { label: 'Other', types: [] }
 ];
 
@@ -674,7 +674,7 @@ export function playsPage(opts: {
                           ${read.summary.map(
                               s => html`<tr>
                                   <td>${s.server}</td>
-                                  <td>${s.user}</td>
+                                  <td>${plain(s.user)}</td>
                                   <td>${String(s.plays)} plays</td>
                                   <td class="mono">${s.lastPlayed === undefined ? '' : shortTime(s.lastPlayed)}</td>
                               </tr>`
@@ -700,7 +700,7 @@ export function playsPage(opts: {
                                   r => html`<tr>
                                       <td class="mono">${r.entry.lastPlayed === undefined ? '' : shortTime(r.entry.lastPlayed)}</td>
                                       <td>${r.entry.service}</td>
-                                      <td>${r.entry.user}</td>
+                                      <td>${plain(r.entry.user)}</td>
                                       <td class="prose">${name(r.entry)}</td>
                                       <td>${r.entry.removedFromLibrary === true ? 'removed from library' : ''}</td>
                                   </tr>`
@@ -716,7 +716,7 @@ export function playsPage(opts: {
                   <input type="hidden" name="csrf" value="${opts.csrf}">
                   ${opts.confirming === true
                       ? html`<button type="submit" name="confirm" value="yes" class="danger">Yes, clear ${String(total)} plays</button>
-                            <p class="note">Plays the media server has already forgotten are gone for good. Reload to cancel.</p>`
+                            <p class="note">Plays the media server has already forgotten, songs a webhook stored and the ids of deleted items are gone for good. Reload to cancel.</p>`
                       : html`<button type="submit" class="danger">Clear stored plays</button>`}
               </form>`;
 

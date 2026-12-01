@@ -35,7 +35,7 @@ const CARDS_META_KEY = 'arr-mcp/cards';
 const UI_EXTENSION_ID = 'io.modelcontextprotocol/ui';
 const CLIENT_CAPABILITIES_KEY = 'io.modelcontextprotocol/clientCapabilities';
 
-type Capabilities = { extensions?: Record<string, unknown> } | undefined;
+type Capabilities = { extensions?: Record<string, unknown>; experimental?: Record<string, unknown> } | undefined;
 
 /**
  * Whether this client renders MCP Apps, when it has said.
@@ -45,6 +45,11 @@ type Capabilities = { extensions?: Record<string, unknown> } | undefined;
  * keeps. Stateless HTTP on the 2025 era has neither (each request gets a
  * fresh server that never saw `initialize`) so the answer is `undefined`
  * there, not `false`, and `tools.media_cards` is the switch for that case.
+ *
+ * `extensions` is where the extension puts it. Some clients and proxies still
+ * declare it under `experimental`, where capabilities outside the base
+ * protocol lived before extensions existed (MCPHub does, #726), so both count
+ * as a client that renders.
  */
 function clientRendersApps(server: McpServer, ctx: unknown): boolean | undefined {
     const envelope = (ctx as { mcpReq?: { envelope?: Record<string, unknown> } } | undefined)?.mcpReq?.envelope;
@@ -52,7 +57,7 @@ function clientRendersApps(server: McpServer, ctx: unknown): boolean | undefined
     const initialized = (server as Partial<McpServer>).server?.getClientCapabilities();
     const declared = (envelope?.[CLIENT_CAPABILITIES_KEY] ?? initialized) as Capabilities;
     if (declared === undefined) return undefined;
-    return declared.extensions?.[UI_EXTENSION_ID] !== undefined;
+    return (declared.extensions?.[UI_EXTENSION_ID] ?? declared.experimental?.[UI_EXTENSION_ID]) !== undefined;
 }
 
 /** Build cards unless they are switched off, or the client said it cannot render them. */

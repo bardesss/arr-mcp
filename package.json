@@ -1,10 +1,10 @@
 {
   "name": "arr-mcp",
-  "version": "2.3.1",
+  "version": "2.7.1",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "One MCP server for the whole self-hosted media stack: Radarr, Sonarr, Whisparr, Lidarr, Prowlarr, Bazarr, Jellyfin, Plex, Seerr, SABnzbd, NZBGet, Transmission, qBittorrent, Profilarr, Cleanuparr, Reclaimerr, Dispatcharr, Shelfmark, Grimmory.",
+  "description": "One MCP server for the whole self-hosted media stack: Radarr, Sonarr, Whisparr, Lidarr, Prowlarr, Bazarr, Jellyfin, Emby, Plex, Seerr, SABnzbd, NZBGet, Transmission, qBittorrent, Deluge, Profilarr, Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory, SuggestArr.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bardesss/arr-mcp.git"
@@ -30,12 +30,12 @@
     "docs:tool-map": "node scripts/tool-map.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.6",
+    "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/hono": "^2.0.2",
     "@modelcontextprotocol/server": "^2.4.0",
-    "better-sqlite3": "^13.0.3",
-    "hono": "^4.13.18",
-    "jose": "^6.2.13",
+    "better-sqlite3": "^13.2.0",
+    "hono": "^4.13.23",
+    "jose": "^6.2.18",
     "pino": "^10.4.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
@@ -43,14 +43,11 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^24.19.2",
-    "eslint": "^10.13.0",
-    "playwright": "^1.64.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "playwright": "^1.65.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.1",
-    "vitest": "^5.0.5"
-  },
-  "overrides": {
-    "minimatch": "^11.0.1"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

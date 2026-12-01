@@ -7,7 +7,7 @@ import { logger } from '../core/logger.ts';
 import { scrubUrls } from '../core/pastedUrl.ts';
 import { MAX_TORRENT_BYTES, readTorrentFile } from '../core/torrentFile.ts';
 import { allowedPath, downloadHost, isInsideRoots, renamedPath, trackerHost } from '../core/torrentGuards.ts';
-import { btihToHex } from '../services/qbittorrent.ts';
+import { btihToHex } from '../core/magnet.ts';
 import { hasTorrentManage, type ServiceAdapter, type TorrentCategory, type TorrentCheckState, type TorrentDetails, type TorrentManageCapable, type TorrentShareRule, type TorrentSource } from '../services/types.ts';
 import { INSTANCE_PARAM_DESCRIPTION, resolveInstance } from './resolveInstance.ts';
 import { NO_OWN_SHARE_RULE, categoryIncompletePath, categorySavePath, removalAtLimit, storageDirectory } from './torrentCategoryRules.ts';

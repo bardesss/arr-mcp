@@ -60,17 +60,21 @@ body:
         - label: Bazarr
         - label: Profilarr
         - label: Jellyfin
+        - label: Emby
         - label: Plex
         - label: Seerr
         - label: SABnzbd
         - label: NZBGet
         - label: Transmission
         - label: qBittorrent
+        - label: Deluge
         - label: Cleanuparr
         - label: Reclaimerr
+        - label: Maintainerr
         - label: Dispatcharr
         - label: Shelfmark
         - label: Grimmory
+        - label: SuggestArr
 
   - type: input
     id: unsupported-service

@@ -60,6 +60,27 @@ describe('discovery catalog', () => {
         }
     });
 
+    it('jellyfin and emby share 8096 and /System/Info/Public and are told apart', () => {
+        const jellyfin = entry('jellyfin');
+        const emby = entry('emby');
+        expect([jellyfin.port, emby.port]).toEqual([8096, 8096]);
+        expect(emby.path).toBe(jellyfin.path);
+        for (const { name, fixture } of fixtures) {
+            const r = respond(fixture);
+            expect(jellyfin.identify(r) !== undefined, `jellyfin on ${name}`).toBe(fixture.service === 'jellyfin');
+            expect(emby.identify(r) !== undefined, `emby on ${name}`).toBe(fixture.service === 'emby');
+        }
+    });
+
+    it("reads Deluge's version from its page title, a PPA build string included", () => {
+        const page = (title: string): ProbeResponse => ({ status: 200, headers: { 'content-type': 'text/html' }, body: `<html><head><title>${title}</title></head></html>` });
+        const deluge = entry('deluge');
+        expect(deluge.identify(page('Deluge WebUI 2.0.3-2-201906121747-ubuntu18.04.1'))).toEqual({ version: '2.0.3-2-201906121747-ubuntu18.04.1' });
+        expect(deluge.identify(page('Deluge WebUI'))).toEqual({});
+        expect(deluge.identify(page('Deluge'))).toBeUndefined();
+        expect(deluge.identify({ ...page('Deluge WebUI 2.2.0'), status: 404 })).toBeUndefined();
+    });
+
     it('an *arr behind forms login is still named', () => {
         const radarr = fixtures.find(f => f.name === 'radarr-login-forms.json');
         expect(radarr).toBeDefined();
