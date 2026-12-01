@@ -223,12 +223,13 @@ export function leanJsonSchema(schema: unknown, io: 'input' | 'output', opts: Su
         const map = out[key];
         if (!isNode(map)) continue;
         // A property whose whole description is scoped to a service this stack
-        // does not run is left out. Validation is unchanged: the zod object is
-        // untouched, so a call that names it is still checked and refused.
-        const gone = key === 'properties' ? Object.keys(map).filter(k => whollyScoped(map[k], opts)) : [];
-        if (gone.length > 0 && Array.isArray(out['required'])) {
-            out['required'] = (out['required'] as unknown[]).filter(r => !gone.includes(r as string));
-        }
+        // does not run is left out, unless the call has to pass it: a field a
+        // client cannot see is a field it omits, and the zod object still
+        // requires it, so the call is refused for a field it was never offered
+        // (#733). Validation is unchanged either way: the zod object is
+        // untouched, so a call that names a left-out field is still checked.
+        const needed = Array.isArray(out['required']) ? (out['required'] as unknown[]) : [];
+        const gone = key === 'properties' ? Object.keys(map).filter(k => !needed.includes(k) && whollyScoped(map[k], opts)) : [];
         out[key] = Object.fromEntries(
             Object.entries(map)
                 .filter(([k]) => !gone.includes(k))
