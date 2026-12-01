@@ -70,10 +70,11 @@ describe('the JSON a schema sends', () => {
             opts
         ) as { required: string[]; properties: Record<string, { description?: string }> };
 
-    it('drops a field whose description is wholly scoped to an absent service, and its required entry', () => {
+    it('keeps a field a call must pass whose description is wholly scoped, dropping only the text', () => {
         const json = scoped(on('radarr'));
-        expect(Object.keys(json.properties)).toEqual(['id', 'monitored']);
-        expect(json.required).toEqual(['id']);
+        expect(Object.keys(json.properties)).toEqual(['id', 'title', 'monitored']);
+        expect(json.required).toEqual(['id', 'title']);
+        expect(json.properties['title']).not.toHaveProperty('description');
         expect(json.properties['monitored']?.description).toBe('Monitor it.');
     });
 
