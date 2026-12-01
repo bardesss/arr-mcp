@@ -132,6 +132,7 @@ export interface paths {
             parameters: {
                 query?: {
                     returnUrl?: string;
+                    rememberMe?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -196,7 +197,7 @@ export interface paths {
                     "multipart/form-data": {
                         username?: string;
                         password?: string;
-                        rememberMe?: string;
+                        rememberMe?: boolean;
                     };
                 };
             };
@@ -9370,16 +9371,38 @@ export interface components {
         };
         /** @enum {string} */
         MediaCoverTypes: "unknown" | "poster" | "banner" | "fanart" | "screenshot" | "headshot" | "clearlogo";
+        MediaInfoAudioStreamResource: {
+            language?: string | null;
+            codec?: string | null;
+            profile?: string | null;
+            /** Format: int64 */
+            bitrate?: number;
+            /** Format: double */
+            channels?: number;
+            channelPositions?: string | null;
+            title?: string | null;
+        };
         MediaInfoResource: {
             /** Format: int32 */
             id?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @deprecated
+             */
             audioBitrate?: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @deprecated
+             */
             audioChannels?: number;
+            /** @deprecated */
             audioCodec?: string | null;
+            /** @deprecated */
             audioLanguages?: string | null;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @deprecated
+             */
             audioStreamCount?: number;
             /** Format: int32 */
             videoBitDepth?: number;
@@ -9393,7 +9416,17 @@ export interface components {
             resolution?: string | null;
             runTime?: string | null;
             scanType?: string | null;
+            /** @deprecated */
             subtitles?: string | null;
+            audioStreams?: components["schemas"]["MediaInfoAudioStreamResource"][] | null;
+            subtitleStreams?: components["schemas"]["MediaInfoSubtitleStreamResource"][] | null;
+        };
+        MediaInfoSubtitleStreamResource: {
+            language?: string | null;
+            format?: string | null;
+            title?: string | null;
+            forced?: boolean | null;
+            hearingImpaired?: boolean | null;
         };
         MediaManagementConfigResource: {
             /** Format: int32 */
