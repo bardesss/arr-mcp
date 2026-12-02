@@ -3,6 +3,7 @@ import { ConfigSchema } from '../src/config/schema.ts';
 import { classifyFetchError } from '../src/core/errors.ts';
 import {
     anonymiseArrLog,
+    anonymiseArrTagRows,
     anonymiseBazarrLog,
     anonymiseSeerrLog,
     anonymiseNzbgetHealth,
@@ -1568,5 +1569,18 @@ describe('one mapper shared across accounts, sessions and history — the join t
         expect(String(fromAccounts)).toBe(String(fromSessions));
         expect(String(fromAccounts)).toBe(String(fromHistory));
         expect(String(fromAccounts)).not.toBe(String(REAL));
+    });
+});
+
+describe('anonymiseArrTagRows', () => {
+    it('scrubs tag labels deterministically by id while preserving id and usage arrays', () => {
+        const input = [
+            { id: 4, label: 'personal-workflow', movieIds: [10, 20], indexerIds: [2] },
+            { id: 7, label: 'family-share', seriesIds: [5] }
+        ];
+        expect(anonymiseArrTagRows(input)).toEqual([
+            { id: 4, label: 'tag-4', movieIds: [10, 20], indexerIds: [2] },
+            { id: 7, label: 'tag-7', seriesIds: [5] }
+        ]);
     });
 });

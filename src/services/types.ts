@@ -2502,6 +2502,45 @@ export type AddCandidate = {
  *  `QualityProfile` makes, for the same reason. */
 export type Tag = { id: number; label: string; display: string };
 
+/** Per-category reference counts from `GET /tag/detail` across Radarr, Sonarr and Lidarr. */
+export type TagUsage = {
+    movies: number;
+    series: number;
+    artists: number;
+    indexers: number;
+    notifications: number;
+    delayProfiles: number;
+    importLists: number;
+    releaseProfiles: number;
+    excludedReleaseProfiles: number;
+    downloadClients: number;
+    autoTags: number;
+    other: number;
+    total: number;
+};
+
+/** One tag with its reference counts from `GET /tag/detail`. */
+export type TagDetail = Tag & { usage: TagUsage };
+
+/**
+ * Tag lifecycle operations (`POST /tag`, `PUT /tag/{id}`, `DELETE /tag/{id}`,
+ * `GET /tag/detail`) shared by Radarr, Sonarr and Lidarr (`arrTags.ts`).
+ */
+export interface TagManageCapable {
+    listTags(): Promise<Tag[]>;
+    listTagDetails(): Promise<TagDetail[]>;
+    createTag(label: string): Promise<Tag>;
+    renameTag(id: number, label: string): Promise<Tag>;
+    deleteTag(id: number): Promise<void>;
+}
+
+export const hasTagManagement = (a: ServiceAdapter): a is ServiceAdapter & TagManageCapable =>
+    typeof (a as Partial<TagManageCapable>).listTags === 'function' &&
+    typeof (a as Partial<TagManageCapable>).createTag === 'function' &&
+    typeof (a as Partial<TagManageCapable>).renameTag === 'function' &&
+    typeof (a as Partial<TagManageCapable>).deleteTag === 'function' &&
+    typeof (a as Partial<TagManageCapable>).listTagDetails === 'function';
+
 export type AddMediaOptions = {
     externalId: string;
     qualityProfileId: number;

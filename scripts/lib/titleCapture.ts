@@ -340,10 +340,10 @@ const AUTHORITATIVE_ENDPOINT_ORDER = new Set([
  * verify every `(service, endpoint)` in `capture-fixtures.ts` is accounted for.
  */
 export const NON_TITLE_ENDPOINTS: Readonly<Record<ServiceId, readonly string[]>> = {
-    radarr: ['system-status', 'diskspace', 'system-task', 'log', 'qualityprofile'],
-    sonarr: ['system-status', 'diskspace', 'system-task', 'log', 'qualityprofile'],
+    radarr: ['system-status', 'diskspace', 'system-task', 'log', 'qualityprofile', 'tag', 'tag-detail'],
+    sonarr: ['system-status', 'diskspace', 'system-task', 'log', 'qualityprofile', 'tag', 'tag-detail'],
     whisparr: ['system-status', 'diskspace', 'system-task'],
-    lidarr: ['system-status', 'diskspace', 'system-task', 'log', 'qualityprofile', 'metadataprofile', 'tag', 'indexer'],
+    lidarr: ['system-status', 'diskspace', 'system-task', 'log', 'qualityprofile', 'metadataprofile', 'tag', 'tag-detail', 'indexer'],
     prowlarr: ['system-status', 'health', 'diskspace', 'indexer', 'indexerstatus', 'indexerstats', 'history', 'command', 'log'],
     bazarr: ['system-status', 'system-health', 'log', 'providers'],
     jellyfin: ['system-info', 'users', 'scheduled-tasks'],

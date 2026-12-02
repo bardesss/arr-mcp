@@ -20,6 +20,7 @@ import {
     tagLabels
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
+import { createArrTag, deleteArrTag, readArrTagDetails, renameArrTag } from './arrTags.ts';
 import { findArrHistoryForFail, markArrHistoryFailed, readArrHistory, readArrRedownloadFailedConfig } from './arrHistory.ts';
 import { compareVersions, parseVersion } from './versions.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
@@ -86,6 +87,8 @@ import {
     type ReleaseSearchCapable,
     type RootFolder,
     type Tag,
+    type TagDetail,
+    type TagManageCapable,
     type RemoveQueueOptions,
     type SearchCapable,
     type SearchHit,
@@ -168,6 +171,7 @@ export class RadarrAdapter
         MediaDeleteCapable,
         MediaAddCapable,
         MediaUpdateCapable,
+        TagManageCapable,
         LibraryMaintenanceCapable,
         CommandStatusCapable,
         ManualImportCapable,
@@ -284,6 +288,22 @@ export class RadarrAdapter
         return readTags(this.http, this.id);
     }
 
+    async listTagDetails(): Promise<TagDetail[]> {
+        return readArrTagDetails(this.http, this.id);
+    }
+
+    async createTag(label: string): Promise<Tag> {
+        return createArrTag(this.http, this.id, label, () => this.libraryCache.clear());
+    }
+
+    async renameTag(id: number, label: string): Promise<Tag> {
+        return renameArrTag(this.http, this.id, id, label, () => this.libraryCache.clear());
+    }
+
+    async deleteTag(id: number): Promise<void> {
+        return deleteArrTag(this.http, this.id, id, () => this.libraryCache.clear());
+    }
+
     async readProfileDiagnostics(): Promise<ProfileDiagnosticsData> {
         return readArrProfileDiagnostics(this.http);
     }
@@ -326,7 +346,7 @@ export class RadarrAdapter
     }
 
     async updateMedia(id: string, opts: MediaUpdateOptions): Promise<MediaUpdateState> {
-        return updateArrMedia(this.http, this.id, 'movie', id, opts);
+        return updateArrMedia(this.http, this.id, 'movie', id, opts, () => this.libraryCache.clear());
     }
 
     /** Radarr resolves by TMDB id; a TVDB id will simply match nothing. */

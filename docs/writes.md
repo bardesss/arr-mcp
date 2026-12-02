@@ -49,6 +49,7 @@ write, and says which permission to enable.
 | `sync_database` | safe | `safe_write` |
 | `remove_blocklist_item` | safe | `safe_write` |
 | `mark_history_failed` | destructive | `destructive` |
+| `manage_tag` | safe; destructive for `delete` | `safe_write`; `destructive` for `delete` (and for renaming legacy labels outside `^[a-z0-9-]+$`) |
 | `manage_indexer` | safe | `safe_write` |
 | `delete_indexer` | destructive | `destructive` |
 | `remove_queue_item` | destructive | `destructive` |
@@ -100,6 +101,21 @@ release. It leaves already-imported files on disk untouched and needs no queue
 row. The preview checks `/config/downloadclient` and warns when Redownload
 Failed is on or cannot be determined, and binds the observed setting into the
 confirmation token so a change between preview and confirmation asks again.
+
+`manage_tag` spans both tiers. Creating tags (`create`) and renaming a standard
+tag (`rename`) need only `safe_write`: creating adds definitions without
+touching any item or rule, and renaming keeps every id-based reference attached
+and is reversed by renaming back. Renaming a legacy tag whose existing label is
+outside `^[a-z0-9-]+$` additionally requires `destructive` permission because
+current service validation may prevent restoring the original label. Deleting a
+tag (`delete`) needs `destructive`: it permanently removes the tag id, and
+recreating the same label later allocates a new id. Upstream Radarr, Sonarr and
+Lidarr (`TagService.Delete`) refuse deleting any tag still in use with HTTP 409,
+so `manage_tag` reads `/tag/detail`, refuses deletion in preview whenever any
+referencing item or rule is reported, and translates upstream 409 conflicts (for
+example Lidarr root-folder default tags omitted from `/tag/detail`, or
+concurrent assignments) into an actionable remedy. Both `rename` and `delete`
+bind the observed usage counts into the confirmation token.
 
 `fix_profile` is destructive because the profile decides what an instance
 grabs from then on, and the old minimum comes back only by editing it by hand;
@@ -576,6 +592,12 @@ exercise. Where the tool has its own section, the same path carries an
 | `mark_history_failed` | `sonarr` | Marking a history event failed and reading `/api/v3/config/downloadclient` | Built from Sonarr's OpenAPI spec and unit mocks; never run against a live Sonarr |
 | `mark_history_failed` | `whisparr` | Marking a history event failed and reading `/api/v3/config/downloadclient` | Built from Whisparr's OpenAPI spec (matching Sonarr) and unit mocks; never run against a live Whisparr |
 | `mark_history_failed` | `lidarr` | Marking a history event failed and reading `/api/v1/config/downloadclient` | Built from Lidarr's OpenAPI spec and unit mocks; never run against a live Lidarr |
+| `manage_tag` | `radarr` | Creating, renaming and deleting tags (`POST`, `PUT`, `DELETE /api/v3/tag`) | `GET /api/v3/tag` and `GET /api/v3/tag/detail` are covered by recorded fixtures; mutations are built from Radarr's OpenAPI spec and unit mocks and have not run against a live Radarr |
+| `manage_tag` | `sonarr` | Creating, renaming and deleting tags (`POST`, `PUT`, `DELETE /api/v3/tag`) | `GET /api/v3/tag` and `GET /api/v3/tag/detail` are covered by recorded fixtures; mutations are built from Sonarr's OpenAPI spec and unit mocks and have not run against a live Sonarr |
+| `manage_tag` | `lidarr` | Creating, renaming and deleting tags (`POST`, `PUT`, `DELETE /api/v1/tag`) | `GET /api/v1/tag` and `GET /api/v1/tag/detail` are covered by recorded fixtures; mutations are built from Lidarr's OpenAPI spec and unit mocks and have not run against a live Lidarr |
+| `update_media` | `radarr` | Creating missing tags with `create_missing_tags: true` | Built from Radarr's OpenAPI spec and unit mocks; never run against a live Radarr |
+| `update_media` | `sonarr` | Creating missing tags with `create_missing_tags: true` | Built from Sonarr's OpenAPI spec and unit mocks; never run against a live Sonarr |
+| `update_media` | `lidarr` | Creating missing tags with `create_missing_tags: true` | Built from Lidarr's OpenAPI spec and unit mocks; never run against a live Lidarr |
 | `remove_queue_item` | `shelfmark` | Cancelling a Prowlarr row | Mock-only; the live Shelfmark has not been asked to cancel one |
 | `remove_queue_item` | `grimmory` | Discarding a Bookdrop file | Mock-only; no discard response was ever captured |
 | `remove_queue_item` | `qbittorrent` | Removing a torrent, with or without its files | No qBittorrent on the maintainer's stack |

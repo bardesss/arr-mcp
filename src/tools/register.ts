@@ -45,6 +45,7 @@ import { registerGrabRelease } from './grabRelease.ts';
 import { LibraryLoader } from './library.ts';
 import { registerDeleteRequest, registerRespondToRequest } from './manageRequests.ts';
 import { registerDeleteIndexer, registerManageIndexer } from './manageIndexer.ts';
+import { registerManageTag } from './manageTag.ts';
 import { registerMarkHistoryFailed } from './markHistoryFailed.ts';
 import { registerUpdateBook } from './updateBook.ts';
 import { registerImportDownload } from './importDownload.ts';
@@ -242,6 +243,7 @@ export function registerAllTools(server: McpServer, context: ToolContext): void 
     registerFixMetadata(server, write, context.mediaServers, library, undefined, adapters.find(hasBookMetadata), adapters);
     registerRemoveBlocklistItem(server, write, adapters);
     registerMarkHistoryFailed(server, write, adapters);
+    registerManageTag(server, write, adapters);
     registerManageIndexer(server, write, adapters);
     registerUpdateBook(server, write, adapters);
     registerImportDownload(server, write, adapters);
@@ -267,6 +269,7 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
     'grab_release',
     'import_download',
     'manage_indexer',
+    'manage_tag',
     'mark_history_failed',
     'pause_downloads',
     'reannounce_torrent',
@@ -340,6 +343,7 @@ export const TOOL_NAMES = [
     'fix_metadata',
     'remove_blocklist_item',
     'mark_history_failed',
+    'manage_tag',
     'manage_indexer',
     'update_book',
     'import_download',

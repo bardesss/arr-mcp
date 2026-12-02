@@ -1,6 +1,6 @@
 # Tools
 
-Fifty-four of them. Twenty read and thirty-four write, and the writes are
+Fifty-five of them. Twenty read and thirty-five write, and the writes are
 off until you turn them on; see [writes](writes.md).
 
 | Tool | Answers |
@@ -43,6 +43,7 @@ off until you turn them on; see [writes](writes.md).
 | `request_media` | Ask Seerr for this, through its approval queue and quotas |
 | `add_media` | Add this film or series and start looking for it; on Lidarr, an artist; on Shelfmark, a book |
 | `update_media` | Change the profile, folder, monitoring or tags of something already there, and a Lidarr artist's metadata profile |
+| `manage_tag` | Create, rename or delete tags on Radarr, Sonarr and Lidarr, showing reference counts before renaming or deleting |
 | `update_book` | Edit a Grimmory book's title, authors, series, categories and field locks |
 | `fix_metadata` | Repair one item whose metadata does not describe its files; on Grimmory, a book, from its metadata providers; on Lidarr, an artist's file tags |
 | `fix_profile` | Apply the fix for a quality profile whose minimum custom format score nothing can reach, or that sits exactly on the edge |
@@ -97,6 +98,7 @@ A write is listed only when one of these is configured, and a read too with `too
 | `fix_metadata` ✎ | Lidarr, Jellyfin, Emby, Plex, Grimmory |
 | `remove_blocklist_item` ✎ | Radarr, Sonarr, Whisparr, Lidarr |
 | `mark_history_failed` ✎ | Radarr, Sonarr, Whisparr, Lidarr |
+| `manage_tag` ✎ | Radarr, Sonarr, Lidarr |
 | `manage_indexer` ✎ | Prowlarr |
 | `update_book` ✎ | Grimmory |
 | `import_download` ✎ | Radarr, Sonarr, Lidarr, NZBGet, Grimmory |
@@ -267,13 +269,13 @@ tests:
 
 | Stack | Tools listed | `tools/list` | Roughly |
 | --- | --- | --- | --- |
-| Nothing configured yet | 54 | 135,977 bytes | 34,000 tokens |
-| Radarr, Sonarr, SABnzbd, Jellyfin | 40 | 91,341 bytes | 22,800 tokens |
-| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 46 | 111,395 bytes | 27,800 tokens |
+| Nothing configured yet | 55 | 138,766 bytes | 34,700 tokens |
+| Radarr, Sonarr, SABnzbd, Jellyfin | 41 | 94,279 bytes | 23,600 tokens |
+| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 47 | 114,282 bytes | 28,600 tokens |
 
 Four limits hold it there, each one asserted in `test/app.test.ts`:
 
-- **Fifty-four tools, and a fifty-fifth fails the build.** Accuracy drops
+- **Fifty-five tools, and a fifty-sixth fails the build.** Accuracy drops
   measurably past roughly forty, so new capability extends a tool wherever it
   fits. Raising the ceiling is a decision a pull request argues for rather than
   a way to make a test pass; see
@@ -282,11 +284,11 @@ Four limits hold it there, each one asserted in `test/app.test.ts`:
   together. A description says what the tool is for, when to pick it over its
   neighbour, and what makes a call go wrong. Field-by-field detail is a
   resource instead, `arr://docs/<tool>`, read only when a client asks for it.
-- **The whole list under 137,000 bytes.** Declaring only the fields every write
+- **The whole list under 140,000 bytes.** Declaring only the fields every write
   result carries, and cutting the parameter text that each tool repeated, took
   it from 130,045 bytes to 113,613; the nine qBittorrent and SABnzbd chores,
-  the four adapters and tag/discover options from upstream 2.4 to 2.7, and
-  `mark_history_failed` brought it to 135,977.
+  the four adapters and tag/discover options from upstream 2.4 to 2.7,
+  `mark_history_failed` and `manage_tag` brought it to 138,766.
 - **Nothing in it that does not apply to your stack.** The rest of this section
   is what that means.
 
@@ -3789,7 +3791,10 @@ preview says so.
 
 `tags` replaces the whole set rather than adding to it; `[]` clears it, and the
 preview shows the item's current tags alongside the new set. An unknown label is
-refused, listing the ones that exist: nothing here creates a tag.
+refused by default, listing the ones that exist. Pass `create_missing_tags: true`
+to preview and create unknown lowercase `[a-z0-9-]` labels alongside the item
+update on confirmation (numeric values still match tag ids only, and existing
+tags match strictly by exact id or label rather than substring).
 
 Safe tier. Every field is one the same tool sets back, and a move loses
 nothing: the undo is moving it back. A Lidarr metadata profile is the one
@@ -3803,6 +3808,44 @@ A Lidarr `move_files: false` change stays safe tier. While the artist's current
 folder is still on disk it can leave the track files' recorded paths at the new
 root folder when switched back, which the preview says, and moving the files to
 that folder with `move_files: true` and back sets the paths right again.
+
+**Unverified live** (Radarr): creating missing tags with `create_missing_tags: true`; built from the OpenAPI spec and tested against mocks.
+
+**Unverified live** (Sonarr): creating missing tags with `create_missing_tags: true`; built from the OpenAPI spec and tested against mocks.
+
+**Unverified live** (Lidarr): creating missing tags with `create_missing_tags: true`; built from the OpenAPI spec and tested against mocks.
+
+## `manage_tag`
+
+Creates, renames or deletes tags on Radarr (`/api/v3/tag`), Sonarr
+(`/api/v3/tag`) and Lidarr (`/api/v1/tag`), following the preview and confirm
+handshake:
+
+- **`create`** (safe tier): accepts `label` for one tag or `labels` for batch
+  creation. Validates every label against `^[a-z0-9-]+$`, deduplicates repeated
+  labels, skips labels that already exist (returning a no-op when all exist),
+  and posts each missing label to `POST /tag`.
+- **`rename`** (safe tier; `destructive` permission required for legacy labels
+  outside `^[a-z0-9-]+$`): identifies one existing tag by `id` or exact `label`
+  (case-insensitive, never substring), validates `new_label` against
+  `^[a-z0-9-]+$`, refuses conflicts with another tag, reads `GET /tag/detail`
+  to report current reference counts in the preview, and calls `PUT /tag/{id}`.
+  All existing references remain attached to the tag id under the new label.
+- **`delete`** (destructive tier): identifies one existing tag by `id` or exact
+  `label` and reads `GET /tag/detail` to check reported references (movies,
+  series, artists, indexers, notifications, delay profiles, import lists,
+  release profiles, download clients and auto-tags). Upstream Radarr, Sonarr
+  and Lidarr refuse deleting tags still in use with HTTP 409, so `manage_tag`
+  refuses deletion in preview when `/tag/detail` reports any reference, and
+  translates upstream 409 conflicts (such as Lidarr root-folder default tags
+  omitted from `/tag/detail` or concurrent assignments) into a remedy. For an
+  unused tag, it previews and calls `DELETE /tag/{id}` on confirm.
+
+**Unverified live** (Radarr): `POST /api/v3/tag`, `PUT /api/v3/tag/{id}` and `DELETE /api/v3/tag/{id}`; built from the OpenAPI spec and tested against mocks (`GET /api/v3/tag` and `GET /api/v3/tag/detail` are covered by recorded fixtures).
+
+**Unverified live** (Sonarr): `POST /api/v3/tag`, `PUT /api/v3/tag/{id}` and `DELETE /api/v3/tag/{id}`; built from the OpenAPI spec and tested against mocks (`GET /api/v3/tag` and `GET /api/v3/tag/detail` are covered by recorded fixtures).
+
+**Unverified live** (Lidarr): `POST /api/v1/tag`, `PUT /api/v1/tag/{id}` and `DELETE /api/v1/tag/{id}`; built from the OpenAPI spec and tested against mocks (`GET /api/v1/tag` and `GET /api/v1/tag/detail` are covered by recorded fixtures).
 
 ## `update_book`
 
@@ -3988,7 +4031,7 @@ and each value is read back after it is written.
 
 ## Prompts and resources
 
-Fifty-four tools do not tell you which one to reach for, and the questions
+Fifty-five tools do not tell you which one to reach for, and the questions
 people actually ask are rarely one call.
 
 **Five prompts**, which most clients surface as slash commands:

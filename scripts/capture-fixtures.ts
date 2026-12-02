@@ -63,6 +63,7 @@ import {
 import { anonymiseShelfmarkConfig, anonymiseShelfmarkHistory, anonymiseShelfmarkReleases, anonymiseShelfmarkSearch, anonymiseShelfmarkSnapshot, anonymiseShelfmarkStatus } from './lib/shelfmarkCapture.ts';
 import {
     anonymiseArrLog,
+    anonymiseArrTagRows,
     anonymiseBazarrLog,
     anonymiseSeerrLog,
     anonymiseImages,
@@ -643,7 +644,9 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'qualityprofile', path: '/api/v3/qualityprofile' },
         // `unmappedFolders` rides along on this response and is what
         // `get_stack_health` reports about folders the instance maps to no item.
-        { name: 'rootfolder', path: '/api/v3/rootfolder' }
+        { name: 'rootfolder', path: '/api/v3/rootfolder' },
+        { name: 'tag', path: '/api/v3/tag', anonymise: anonymiseArrTagRows },
+        { name: 'tag-detail', path: '/api/v3/tag/detail', anonymise: anonymiseArrTagRows }
     ],
     sonarr: [
         { name: 'system-status', path: '/api/v3/system/status' },
@@ -686,7 +689,9 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             },
             anonymise: body => (Array.isArray(body) ? (body as Row[]).map(anonymiseEpisodeFile) : body)
         },
-        { name: 'series-lookup', path: '/api/v3/series/lookup?term=breaking%20bad' }
+        { name: 'series-lookup', path: '/api/v3/series/lookup?term=breaking%20bad' },
+        { name: 'tag', path: '/api/v3/tag', anonymise: anonymiseArrTagRows },
+        { name: 'tag-detail', path: '/api/v3/tag/detail', anonymise: anonymiseArrTagRows }
     ],
     // Whisparr V2 only — a Sonarr fork, so `/series` and `/episode` throughout.
     // Eros answers on the same path with `/movie` and is a separate service id,
@@ -863,7 +868,8 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'rootfolder', path: LIDARR_STATIC_PATHS['rootfolder'] },
         { name: 'qualityprofile', path: LIDARR_STATIC_PATHS['qualityprofile'] },
         { name: 'metadataprofile', path: LIDARR_STATIC_PATHS['metadataprofile'] },
-        { name: 'tag', path: LIDARR_STATIC_PATHS['tag'] },
+        { name: 'tag', path: LIDARR_STATIC_PATHS['tag'], anonymise: anonymiseArrTagRows },
+        { name: 'tag-detail', path: LIDARR_STATIC_PATHS['tag-detail'], anonymise: anonymiseArrTagRows },
         { name: 'indexer', path: LIDARR_STATIC_PATHS['indexer'] }
     ],
     prowlarr: [

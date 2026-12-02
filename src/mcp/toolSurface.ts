@@ -72,6 +72,7 @@ export const TOOL_SERVICES: Readonly<Record<string, readonly ServiceId[]>> = {
     get_blocklist: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
     remove_blocklist_item: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
     mark_history_failed: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
+    manage_tag: ['radarr', 'sonarr', 'lidarr'],
     trigger_search: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
     add_media: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'shelfmark'],
     trigger_scan: ['radarr', 'sonarr', 'whisparr', 'lidarr', 'jellyfin', 'emby', 'plex', 'grimmory', 'prowlarr'],

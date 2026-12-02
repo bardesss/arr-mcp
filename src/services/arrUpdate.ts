@@ -1,7 +1,33 @@
+import { ServiceError } from '../core/errors.ts';
 import { fenceText } from '../core/fence.ts';
 import type { ServiceHttp } from '../core/http.ts';
 import { arrItemId } from './arrCommands.ts';
 import type { MediaUpdateOptions, MediaUpdateState } from './types.ts';
+
+/**
+ * Thrown when `PUT /{resource}/editor` was accepted by the *arr service and
+ * only the follow-up readback `GET` failed. Distinguished so callers do not
+ * tell the user to blindly retry a write that already landed.
+ */
+export class ArrUpdateReadbackError extends ServiceError {
+    readonly readbackDetail: string;
+
+    constructor(service: string, resource: string, numericId: number, cause: unknown) {
+        const kind = cause instanceof ServiceError ? cause.kind : 'UpstreamError';
+        const readbackDetail = cause instanceof ServiceError ? cause.detail : cause instanceof Error ? cause.message : String(cause);
+        super(
+            kind,
+            service,
+            `${service} accepted the update to ${resource} #${numericId}, but reading it back failed: ${readbackDetail}`,
+            {
+                remedy: 'The update was already accepted by the service. Check get_media_details before retrying.',
+                ...(cause instanceof ServiceError && cause.status !== undefined ? { status: cause.status } : {}),
+                cause
+            }
+        );
+        this.readbackDetail = readbackDetail;
+    }
+}
 
 /**
  * Changing something already in Radarr or Sonarr. Shared for the reason
@@ -56,7 +82,8 @@ export async function updateArrMedia(
     service: string,
     resource: 'movie' | 'series',
     id: string,
-    opts: MediaUpdateOptions
+    opts: MediaUpdateOptions,
+    onCommitted?: () => void
 ): Promise<MediaUpdateState> {
     const numeric = arrItemId(service, resource, id);
 
@@ -79,5 +106,10 @@ export async function updateArrMedia(
     // The spec gives the editor PUT a bare 200 with no schema, so the body is
     // discarded and the state is read back: one GET, independent of the shape.
     await http.put(`${http.apiRoot}/${resource}/editor`, body, true);
-    return readArrForUpdate(http, service, resource, id);
+    onCommitted?.();
+    try {
+        return await readArrForUpdate(http, service, resource, id);
+    } catch (err) {
+        throw new ArrUpdateReadbackError(service, resource, numeric, err);
+    }
 }

@@ -23,6 +23,7 @@ import {
     tagLabels
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
+import { createArrTag, deleteArrTag, readArrTagDetails, renameArrTag } from './arrTags.ts';
 import { findArrHistoryForFail, markArrHistoryFailed, readArrHistory, readArrRedownloadFailedConfig } from './arrHistory.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
 import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
@@ -102,6 +103,8 @@ import {
     type ReleaseSearchCapable,
     type RootFolder,
     type Tag,
+    type TagDetail,
+    type TagManageCapable,
     type RemoveQueueOptions,
     type SearchCapable,
     type SearchHit,
@@ -198,6 +201,7 @@ export class SonarrAdapter
         QueueRemoveCapable,
         MediaDeleteCapable,
         MediaAddCapable,
+        TagManageCapable,
         MediaUpdateCapable,
         LibraryMaintenanceCapable,
         CommandStatusCapable,
@@ -323,6 +327,22 @@ export class SonarrAdapter
         return readTags(this.http, this.id);
     }
 
+    async listTagDetails(): Promise<TagDetail[]> {
+        return readArrTagDetails(this.http, this.id);
+    }
+
+    async createTag(label: string): Promise<Tag> {
+        return createArrTag(this.http, this.id, label, () => this.libraryCache.clear());
+    }
+
+    async renameTag(id: number, label: string): Promise<Tag> {
+        return renameArrTag(this.http, this.id, id, label, () => this.libraryCache.clear());
+    }
+
+    async deleteTag(id: number): Promise<void> {
+        return deleteArrTag(this.http, this.id, id, () => this.libraryCache.clear());
+    }
+
     async readProfileDiagnostics(): Promise<ProfileDiagnosticsData> {
         return readArrProfileDiagnostics(this.http);
     }
@@ -378,7 +398,7 @@ export class SonarrAdapter
     }
 
     async updateMedia(id: string, opts: MediaUpdateOptions): Promise<MediaUpdateState> {
-        return updateArrMedia(this.http, this.id, 'series', id, opts);
+        return updateArrMedia(this.http, this.id, 'series', id, opts, () => this.libraryCache.clear());
     }
 
     /** Sonarr resolves by TVDB id, not TMDB: Radarr's id will match nothing. */

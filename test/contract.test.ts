@@ -223,6 +223,29 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 method: 'get',
                 fixture: 'test/fixtures/radarr/log.json',
                 fields: ['records.time', 'records.level', 'records.logger', 'records.message', 'records.exceptionType']
+            },
+            {
+                path: '/api/v3/tag',
+                method: 'get',
+                fixture: 'test/fixtures/radarr/tag.json',
+                fields: ['id', 'label']
+            },
+            {
+                path: '/api/v3/tag/detail',
+                method: 'get',
+                fixture: 'test/fixtures/radarr/tag-detail.json',
+                fields: [
+                    'id',
+                    'label',
+                    'movieIds',
+                    'delayProfileIds',
+                    'importListIds',
+                    'notificationIds',
+                    'releaseProfileIds',
+                    'indexerIds',
+                    'downloadClientIds',
+                    'autoTagIds'
+                ]
             }
             // No `queue` entry: the queue was empty at capture time, and an
             // empty array confirms nothing. Add it when something is downloading.
@@ -348,6 +371,29 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 method: 'get',
                 fixture: 'test/fixtures/sonarr/blocklist.json',
                 fields: ['records.id', 'records.seriesId', 'records.sourceTitle', 'records.date', 'records.indexer', 'records.message']
+            },
+            {
+                path: '/api/v3/tag',
+                method: 'get',
+                fixture: 'test/fixtures/sonarr/tag.json',
+                fields: ['id', 'label']
+            },
+            {
+                path: '/api/v3/tag/detail',
+                method: 'get',
+                fixture: 'test/fixtures/sonarr/tag-detail.json',
+                fields: [
+                    'id',
+                    'label',
+                    'seriesIds',
+                    'delayProfileIds',
+                    'importListIds',
+                    'notificationIds',
+                    'restrictionIds',
+                    'indexerIds',
+                    'downloadClientIds',
+                    'autoTagIds'
+                ]
             }
         ]
     },
@@ -652,6 +698,29 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 method: 'get',
                 fixture: 'test/fixtures/lidarr/config-metadataprovider.json',
                 fields: ['scrubAudioTags', 'writeAudioTags']
+            },
+            {
+                path: '/api/v1/tag',
+                method: 'get',
+                fixture: 'test/fixtures/lidarr/tag.json',
+                fields: ['id', 'label']
+            },
+            {
+                path: '/api/v1/tag/detail',
+                method: 'get',
+                fixture: 'test/fixtures/lidarr/tag-detail.json',
+                fields: [
+                    'id',
+                    'label',
+                    'artistIds',
+                    'delayProfileIds',
+                    'importListIds',
+                    'notificationIds',
+                    'restrictionIds',
+                    'indexerIds',
+                    'downloadClientIds',
+                    'autoTagIds'
+                ]
             }
         ]
     },
@@ -1717,4 +1786,29 @@ describe('mark_history_failed spec contracts', () => {
         expect(specDeclaresField(doc, cfgSchema, 'autoRedownloadFailed')).toBe(true);
         expect(specDeclaresField(doc, cfgSchema, 'autoRedownloadFailedFromInteractiveSearch')).toBe(true);
     });
+});
+
+describe('manage_tag spec contracts', () => {
+    it.each([
+        ['radarr', '/api/v3', 'movieIds', 'releaseProfileIds'],
+        ['sonarr', '/api/v3', 'seriesIds', 'restrictionIds'],
+        ['lidarr', '/api/v1', 'artistIds', 'restrictionIds']
+    ] as const)(
+        '%s declares GET/POST %s/tag, PUT/DELETE %s/tag/{id}, and GET %s/tag/detail usage fields',
+        (service, apiRoot, mediaField, ruleField) => {
+            const doc = read(`specs/${service}.json`) as {
+                paths?: Record<string, Record<string, unknown>>;
+            };
+            expect(doc.paths?.[`${apiRoot}/tag`]?.['get'], `${service} lost GET ${apiRoot}/tag`).toBeDefined();
+            expect(doc.paths?.[`${apiRoot}/tag`]?.['post'], `${service} lost POST ${apiRoot}/tag`).toBeDefined();
+            expect(doc.paths?.[`${apiRoot}/tag/{id}`]?.['put'], `${service} lost PUT ${apiRoot}/tag/{id}`).toBeDefined();
+            expect(doc.paths?.[`${apiRoot}/tag/{id}`]?.['delete'], `${service} lost DELETE ${apiRoot}/tag/{id}`).toBeDefined();
+
+            const detailSchema = resolveResponseSchema(doc, `${apiRoot}/tag/detail`, 'get');
+            expect(detailSchema, `${service} lost GET ${apiRoot}/tag/detail`).toBeDefined();
+            for (const field of ['id', 'label', mediaField, ruleField, 'indexerIds', 'notificationIds', 'delayProfileIds', 'importListIds', 'downloadClientIds', 'autoTagIds']) {
+                expect(specDeclaresField(doc, detailSchema, field), `${service} lost ${field} on TagDetailsResource`).toBe(true);
+            }
+        }
+    );
 });

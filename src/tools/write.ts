@@ -57,6 +57,14 @@ export type WritePlan<Bound extends Record<string, unknown> = Record<string, unk
      */
     next?: NextStep[];
     /**
+     * Optional upward-only tier escalation when fetched state makes a `safe`
+     * write irreversible (for example renaming a legacy tag outside
+     * `^[a-z0-9-]+$`). The harness re-checks permissions, binds the escalated
+     * tier into the token and audit record, and keeps `dry_run` ungated. Never
+     * downgrades a `destructive` write.
+     */
+    tier?: WriteTier;
+    /**
      * The title this write touches, for the cross-checks. Only read when the
      * tool sets `crossCheck`, so a plan can always fill it in. A function is
      * for a subject that costs an upstream read to name: the harness calls it
@@ -797,9 +805,6 @@ export function registerWriteTool<
         // the plan, because that is how "what would I need to enable?"
         // gets answered.
         const verdict = checkPermission(permissions, service, tier);
-        const permission: WriteToolResult['permission'] = verdict.allowed
-            ? { allowed: true }
-            : { allowed: false, reason: verdict.reason, remedy: verdict.remedy };
         // A preview from a credential whose tier refuses this write writes no
         // audit row. It changes nothing and the token can never apply it, so
         // a row per call would only let a read token grow the permanent
@@ -943,11 +948,18 @@ export function registerWriteTool<
                 throw unspent(plan.target, 'the request was cancelled while this write was being planned');
             }
 
+            const effectiveTier: WriteTier = tier === 'destructive' || plan.tier === 'destructive' ? 'destructive' : tier;
+            const effectiveVerdict = effectiveTier === tier ? verdict : checkPermission(permissions, service, effectiveTier);
+            const effectivePermission: WriteToolResult['permission'] = effectiveVerdict.allowed
+                ? { allowed: true }
+                : { allowed: false, reason: effectiveVerdict.reason, remedy: effectiveVerdict.remedy };
+            const effectiveQuiet = effectiveTier === tier ? quiet : permissions.permits?.(effectiveTier, service) === false;
+
             const record = {
                 tool: spec.name,
                 service,
                 operation: spec.operation,
-                tier,
+                tier: effectiveTier,
                 target: plan.target,
                 args: plan.args ?? {},
                 caller
@@ -959,13 +971,13 @@ export function registerWriteTool<
                 tool: spec.name,
                 service,
                 operation: spec.operation,
-                tier,
+                tier: effectiveTier,
                 // Cut down in every reply alike, so a receipt names what its preview named.
                 target: scrubUrls(plan.target),
                 summary: plan.summary,
                 effects: plan.effects,
                 noop: plan.noop === true,
-                permission,
+                permission: effectivePermission,
                 ...extra
             });
 
@@ -1005,7 +1017,7 @@ export function registerWriteTool<
             // --- 1. Nothing to do -------------------------------------------------
             if (plan.noop === true) {
                 acceptedNoop({ tool: spec.name, target: plan.target, args: plan.args ?? {} });
-                const id = quiet ? undefined : audit.begin(record);
+                const id = effectiveQuiet ? undefined : audit.begin(record);
                 const next = plan.next ?? [];
                 if (id !== undefined) audit.settle(id, 'dry_run', next.length > 0 ? 'no-op: listed only' : 'no-op: already in the requested state');
                 if (next.length > 0) {
@@ -1034,8 +1046,8 @@ export function registerWriteTool<
             // unanswerable. The verdict rides along in `permission` instead, so
             // the model learns the write would be refused and can say so.
             if (dryRun) {
-                const id = quiet ? undefined : audit.begin(record);
-                if (id !== undefined) audit.settle(id, 'dry_run', verdict.allowed ? undefined : verdict.reason);
+                const id = effectiveQuiet ? undefined : audit.begin(record);
+                if (id !== undefined) audit.settle(id, 'dry_run', effectiveVerdict.allowed ? undefined : effectiveVerdict.reason);
                 const advice = await advise();
                 return scrubbedReply(respond(
                     preview({ ...(id === undefined ? {} : { audit_id: id }), ...advice.fields }),
@@ -1043,16 +1055,35 @@ export function registerWriteTool<
                         (advice.block === '' ? '' : `\n\n${advice.block}`) +
                         (plan.effects.length === 0 ? '' : `\n\n${plan.effects.map(e => `- ${e}`).join('\n')}`) +
                         (advice.block === '' && plan.effects.length === 0 ? ' ' : '\n\n') +
-                        (verdict.allowed
+                        (effectiveVerdict.allowed
                             ? 'Omit `dry_run` to preview it for real and receive a confirmation token.'
-                            : `Note that this write would currently be refused: ${verdict.reason}. ${verdict.remedy}`)
+                            : `Note that this write would currently be refused: ${effectiveVerdict.reason}. ${effectiveVerdict.remedy}`)
                 ));
+            }
+
+            // --- 3. Post-plan permission gate (for escalated tiers) ---------------
+            //
+            // When `plan` escalated a `safe` tool to `destructive`, enforce the
+            // escalated tier here so `dry_run` stays ungated while live previews
+            // and confirmations are refused and audited under the escalated tier.
+            if (!effectiveVerdict.allowed) {
+                if (effectiveQuiet) {
+                    audit.refusedAboveCeiling(record, effectiveVerdict.reason);
+                } else {
+                    audit.settle(audit.begin(record), 'denied', effectiveVerdict.reason);
+                }
+                throw new ServiceError(
+                    'PermissionDenied',
+                    service,
+                    `${effectiveVerdict.reason} (${effectiveTier} write ${spec.operation} on ${plan.target})`,
+                    { remedy: effectiveVerdict.remedy }
+                );
             }
 
             const intent: WriteIntent = {
                 tool: spec.name,
                 service,
-                tier,
+                tier: effectiveTier,
                 operation: spec.operation,
                 target: plan.target,
                 ...(plan.args === undefined ? {} : { args: plan.args })

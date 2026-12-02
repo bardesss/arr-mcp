@@ -110,6 +110,7 @@ export const LIDARR_STATIC_PATHS = {
     // statuses get monitored at all.
     metadataprofile: '/api/v1/metadataprofile',
     tag: '/api/v1/tag',
+    'tag-detail': '/api/v1/tag/detail',
     indexer: '/api/v1/indexer'
 } as const satisfies Record<string, string>;
 

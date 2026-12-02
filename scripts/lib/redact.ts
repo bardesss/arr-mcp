@@ -434,6 +434,23 @@ export function anonymiseArrLog(body: unknown): unknown {
 }
 
 /**
+ * Scrubs `*arr` tag labels on `/tag` and `/tag/detail` to deterministic
+ * lowercase placeholders (`tag-<id>`) while preserving `id` and every `*Ids`
+ * reference array intact for contract checks.
+ */
+export function anonymiseArrTagRows(body: unknown): unknown {
+    if (!Array.isArray(body)) return body;
+    return (body as unknown[]).map((row, index) => {
+        if (!isFixtureRow(row)) return row;
+        const suffix = typeof row.id === 'number' && Number.isInteger(row.id) && row.id > 0 ? row.id : index + 1;
+        return {
+            ...row,
+            ...(row.label === undefined ? {} : { label: replaceIfString(row.label, `tag-${suffix}`) })
+        };
+    });
+}
+
+/**
  * Seerr's log (`/api/v1/settings/logs`). A row carries whatever the line was
  * logged with, whole library items included, so it is rebuilt from the fields the
  * adapter reads rather than scrubbed field by field. `label` and `level` stay: the

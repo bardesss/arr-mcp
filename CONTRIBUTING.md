@@ -157,8 +157,8 @@ is listed on every stack.
 Fewer tools is better, and the bar for adding one is high. Every tool's name,
 description and schema is sent on every request a client makes, so each tool is
 a standing cost on the context of everyone using the server, and model accuracy
-degrades measurably past roughly 40 tools. There are 54 now, so the ceiling is
-passed and `test/app.test.ts` fails on a fifty-fifth. Descriptions are capped
+degrades measurably past roughly 40 tools. There are 55 now, so the ceiling is
+passed and `test/app.test.ts` fails on a fifty-sixth. Descriptions are capped
 there too, 1,000 characters each and 33,000 together, so new text needs a
 matching trim somewhere else.
 

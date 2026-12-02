@@ -29,7 +29,7 @@ const radarr = [
     'hasHistory', 'hasHistoryFail', 'hasImportExclusions', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan', 'hasLogs', 'hasManualImport',
     'hasMediaAdd', 'hasMediaDelete', 'hasMediaDetails', 'hasMediaUpdate', 'hasProfileDiagnostics', 'hasProfileFix', 'hasQueue',
     'hasQueueRemove', 'hasReleaseGrab', 'hasReleaseSearch', 'hasScanState', 'hasSearch', 'hasSearchTrigger',
-    'hasSeedCriteria', 'hasWanted'
+    'hasSeedCriteria', 'hasTagManagement', 'hasWanted'
 ];
 
 describe('*arr adapter capabilities', () => {
@@ -48,7 +48,7 @@ describe('*arr adapter capabilities', () => {
             'hasHealthChecks', 'hasHistory', 'hasHistoryFail', 'hasImportExclusions', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan',
             'hasLogs', 'hasManualImport', 'hasMediaAdd', 'hasMediaDelete', 'hasMediaDetails', 'hasMediaUpdate', 'hasMetadataProfiles',
             'hasMonitorState', 'hasMonitoring', 'hasProfileDiagnostics', 'hasProfileFix', 'hasQueue', 'hasQueueRemove', 'hasReleaseGrab',
-            'hasReleaseSearch', 'hasScanState', 'hasSearch', 'hasSearchTrigger', 'hasSeedCriteria', 'hasTagRepair', 'hasWanted'
+            'hasReleaseSearch', 'hasScanState', 'hasSearch', 'hasSearchTrigger', 'hasSeedCriteria', 'hasTagManagement', 'hasTagRepair', 'hasWanted'
         ]]
     ])('%s exposes exactly its capabilities', (_name, make, expected) => {
         expect(capabilities(make())).toEqual(expected);

@@ -3,12 +3,16 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { ServiceError } from '../core/errors.ts';
 import type { NextStep } from '../core/nextStep.ts';
+import { shownValue } from '../core/pastedUrl.ts';
 import { assertNoPendingArrCommand } from '../services/arrCommandGuard.ts';
+import { assertValidTagLabel, createArrTagsInOrder, isUncertainArrWriteError } from '../services/arrTags.ts';
+import { ArrUpdateReadbackError } from '../services/arrUpdate.ts';
 import {
     hasArtistMonitor,
     hasMediaAdd,
     hasMediaUpdate,
     hasMetadataProfiles,
+    hasTagManagement,
     type ArtistMonitorNewItems,
     type MediaAddCapable,
     type MediaUpdateCapable,
@@ -187,7 +191,11 @@ const UpdateMediaInput = z.object({
     tags: z
         .array(z.string().min(1))
         .optional()
-        .describe('Tag labels or ids that already exist. Replaces the whole set: pass [] to clear it.'),
+        .describe('Tag labels or ids that already exist (or new labels with create_missing_tags: true). Replaces the whole set: pass [] to clear it.'),
+    create_missing_tags: z
+        .boolean()
+        .default(false)
+        .describe('With tags: create unknown lowercase [a-z0-9-] labels on confirm instead of refusing them. Defaults to false.'),
     move_files: z
         .boolean()
         .default(true)
@@ -205,7 +213,7 @@ export function registerUpdateMedia(
         name: 'update_media',
         title: 'Change what a library item is set to',
         description:
-            '[[radarr|sonarr|lidarr: Changes settings on an item already in {{or: radarr=Radarr; sonarr=Sonarr; lidarr=Lidarr}}: quality profile, root folder, monitoring, tags]][[radarr: , Radarr\'s minimum availability]][[sonarr: , Sonarr\'s series type and rule for new seasons]][[lidarr: , Lidarr\'s metadata profile]][[radarr|sonarr|lidarr: .]] [[radarr: The only way to change a Radarr item\'s monitoring.]] [[grimmory: A Grimmory book is update_book.]] [[lidarr: On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist (`none` stops the wanted list growing by itself). The artist flag is not the album flag: albums keep their own, so stop wanting one with set_monitoring `level: "album"`. A new metadata profile applies at the artist\'s next refresh, which can remove albums.]] Takes `service` and `id`. Changing `root_folder` **moves the files on disk** unless `move_files: false`. `tags` replaces the whole set and an unknown tag is refused; get_instance_options lists profiles, folders and tags. Previews first; confirm to apply. Field reference: arr://docs/update_media.',
+            '[[radarr|sonarr|lidarr: Changes settings on an item already in {{or: radarr=Radarr; sonarr=Sonarr; lidarr=Lidarr}}: quality profile, root folder, monitoring, tags]][[radarr: , Radarr\'s minimum availability]][[sonarr: , Sonarr\'s series type and rule for new seasons]][[lidarr: , Lidarr\'s metadata profile]][[radarr|sonarr|lidarr: .]] [[radarr: Only way to change a Radarr item\'s monitoring.]] [[grimmory: A Grimmory book is update_book.]] [[lidarr: On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist (`none` stops the wanted list growing). Albums keep their own flag (use set_monitoring `level: "album"`). A new metadata profile applies at the next refresh and can remove albums.]] Takes `service` and `id`. Changing `root_folder` **moves files on disk** unless `move_files: false`. `tags` replaces the set; unknown tags are refused unless `create_missing_tags: true`. get_instance_options lists profiles, folders and tags. Previews first; confirm to apply. Field reference: arr://docs/update_media.',
         inputSchema: UpdateMediaInput,
         target: { adapters, to: TARGET },
         operation: 'update_media',
@@ -223,6 +231,7 @@ export function registerUpdateMedia(
             minimum_availability,
             series_type,
             tags,
+            create_missing_tags,
             move_files,
             metadata_profile
             },
@@ -263,6 +272,7 @@ export function registerUpdateMedia(
                     ['quality_profile', quality_profile],
                     ['root_folder', root_folder],
                     ['tags', tags],
+                    ['create_missing_tags', create_missing_tags ? true : undefined],
                     ['metadata_profile', metadata_profile]
                 ].filter(([, v]) => v !== undefined);
                 if (others.length > 0) {
@@ -286,6 +296,12 @@ export function registerUpdateMedia(
                 throw new Error(
                     '`id` is required: only Lidarr can omit it, to reach every artist. Take it from `acquisition.id` on a get_library or get_media_details record.'
                 );
+            }
+
+            if (create_missing_tags && tags === undefined) {
+                throw new ServiceError('InvalidRequest', adapter.id, 'create_missing_tags requires `tags`', {
+                    remedy: 'Pass `tags` with the labels to assign, or drop `create_missing_tags`.'
+                });
             }
 
             if (
@@ -365,19 +381,64 @@ export function registerUpdateMedia(
                           service
                       );
             // A set: `["kids", "kids"]` is one tag, and must not pass for an
-            // item's two.
-            const resolvedTags =
-                tags === undefined
-                    ? undefined
-                    : [
-                          ...new Map(
-                              tags
-                                  .map(requested =>
-                                      chooseOne(knownTags, requested, TAG_MATCH, t => `${t.display} (id ${t.id})`, 'tag', service)
-                                  )
-                                  .map(t => [t.id, t] as const)
-                          ).values()
-                      ];
+            // item's two. With `create_missing_tags: true`, match existing tags
+            // strictly (exact id or label, never substring) so requesting "4k"
+            // creates "4k" instead of loosely matching "4k-hdr".
+            let resolvedTags: Tag[] | undefined;
+            const tagsToCreate: string[] = [];
+            if (tags !== undefined) {
+                if (!create_missing_tags) {
+                    resolvedTags = [
+                        ...new Map(
+                            tags
+                                .map(requested =>
+                                    chooseOne(knownTags, requested, TAG_MATCH, t => `${t.display} (id ${t.id})`, 'tag', service)
+                                )
+                                .map(t => [t.id, t] as const)
+                        ).values()
+                    ];
+                } else {
+                    const existingById = new Map<number, Tag>();
+                    const missingSeen = new Set<string>();
+                    for (const requested of tags) {
+                        if (/^\d+$/.test(requested)) {
+                            const byId = knownTags.find(t => String(t.id) === requested);
+                            if (byId !== undefined) {
+                                existingById.set(byId.id, byId);
+                                continue;
+                            }
+                            throw new ServiceError('NotFound', adapter.id, `no tag on ${adapter.id} has id "${requested}"`, {
+                                remedy:
+                                    knownTags.length === 0
+                                        ? 'Numeric values in update_media tags match tag ids. Use manage_tag to create a numeric label, or pass a tag label matching ^[a-z0-9-]+$.'
+                                        : `Numeric values in update_media tags match tag ids. Available: ${knownTags.map(t => `${t.display} (id ${t.id})`).join('; ')}. Use manage_tag to create a numeric label.`
+                            });
+                        }
+                        const exact = knownTags.filter(t => t.label.toLowerCase() === requested.toLowerCase());
+                        if (exact.length === 1) {
+                            const tag = exact[0]!;
+                            existingById.set(tag.id, tag);
+                            continue;
+                        }
+                        if (exact.length > 1) {
+                            throw new ServiceError('InvalidRequest', adapter.id, `"${shownValue(requested)}" matches more than one tag on ${adapter.id}`, {
+                                remedy: `Be exact. It matches: ${exact.map(t => `${t.display} (id ${t.id})`).join('; ')}. Naming the id is unambiguous.`
+                            });
+                        }
+                        assertValidTagLabel(adapter.id, requested);
+                        if (!missingSeen.has(requested)) {
+                            missingSeen.add(requested);
+                            tagsToCreate.push(requested);
+                        }
+                    }
+                    if (tagsToCreate.length > 0 && !hasTagManagement(adapter)) {
+                        throw new ServiceError('InvalidRequest', adapter.id, `${adapter.id} cannot create tags`, {
+                            remedy: 'Create the tags on the service first, then pass them without `create_missing_tags`.'
+                        });
+                    }
+                    resolvedTags = [...existingById.values()];
+                }
+            }
 
             const effects: string[] = [];
             const changes: string[] = [];
@@ -447,13 +508,26 @@ export function registerUpdateMedia(
             const tagIds = resolvedTags?.map(t => t.id);
             const tagsChanged =
                 tagIds !== undefined &&
-                (tagIds.length !== new Set(current.tagIds).size || tagIds.some(t => !current.tagIds.includes(t)));
+                (tagsToCreate.length > 0 ||
+                    tagIds.length !== new Set(current.tagIds).size ||
+                    tagIds.some(t => !current.tagIds.includes(t)));
             if (tagsChanged && resolvedTags !== undefined) {
+                if (tagsToCreate.length > 0) {
+                    effects.push(
+                        tagsToCreate.length === 1
+                            ? `Creates new tag "${tagsToCreate[0]}" on ${adapter.id}.`
+                            : `Creates ${tagsToCreate.length} new tags (${tagsToCreate.join(', ')}) on ${adapter.id}.`
+                    );
+                }
                 const currentTags = describeTags(current.tagIds, knownTags);
+                const nextLabels = [
+                    ...resolvedTags.map(t => t.display || `#${t.id}`),
+                    ...tagsToCreate.map(t => `${t} (new)`)
+                ];
                 effects.push(
-                    resolvedTags.length === 0
+                    nextLabels.length === 0
                         ? `Removes every tag: ${currentTags} → none.`
-                        : `Sets tags ${currentTags} → ${resolvedTags.map(t => t.display || `#${t.id}`).join(', ')}.`
+                        : `Sets tags ${currentTags} → ${nextLabels.join(', ')}.`
                 );
                 changes.push('tags');
             }
@@ -472,9 +546,15 @@ export function registerUpdateMedia(
                 };
             }
 
+            const currentTagIds = tagsChanged ? [...new Set(current.tagIds)].sort((a, b) => a - b) : undefined;
+            const knownLabelById = tagsChanged ? new Map(knownTags.map(t => [t.id, t.label])) : undefined;
+
             return {
                 target,
-                summary: `Change the ${changes.join(', ')} of ${label} in ${adapter.id}.`,
+                summary:
+                    tagsToCreate.length === 0
+                        ? `Change the ${changes.join(', ')} of ${label} in ${adapter.id}.`
+                        : `Create ${tagsToCreate.length} new tag${tagsToCreate.length === 1 ? '' : 's'} and change the ${changes.join(', ')} of ${label} in ${adapter.id}.`,
                 effects,
                 // The resolved ids and raw paths, never the requested strings:
                 // the token has to commit to what was previewed, and a fenced
@@ -489,6 +569,14 @@ export function registerUpdateMedia(
                     ...(series_type === undefined ? {} : { seriesType: series_type }),
                     ...(newItemsChanged ? { monitorNewItems: monitor_new_items } : {}),
                     ...(tagIds === undefined ? {} : { tagIds }),
+                    ...(currentTagIds === undefined
+                        ? {}
+                        : {
+                              currentTagIds,
+                              currentTagLabels: currentTagIds.map(tagId => [tagId, knownLabelById?.get(tagId) ?? null]),
+                              resolvedTagLabels: (resolvedTags ?? []).map(t => [t.id, t.label])
+                          }),
+                    ...(tagsToCreate.length === 0 ? {} : { createTags: tagsToCreate }),
                     ...(metadataProfile === undefined || metadataProfile.id === current.metadataProfileId
                         ? {}
                         : { metadataProfileId: metadataProfile.id })
@@ -530,25 +618,143 @@ export function registerUpdateMedia(
                 seriesType?: string;
                 monitorNewItems?: ArtistMonitorNewItems;
                 tagIds?: number[];
+                currentTagIds?: number[];
+                currentTagLabels?: Array<[number, string | null]>;
+                resolvedTagLabels?: Array<[number, string]>;
+                createTags?: string[];
                 metadataProfileId?: number;
             };
+
+            let createdTags: Tag[] = [];
+            if (a.createTags !== undefined && a.createTags.length > 0 && hasTagManagement(adapter)) {
+                try {
+                    createdTags = await createArrTagsInOrder(
+                        adapter,
+                        a.createTags,
+                        'Already-created tags remain on the service; the item itself was not updated.'
+                    );
+                } catch (err) {
+                    context.library.invalidate();
+                    throw err;
+                }
+            }
+
+            // After creating tags, re-verify both the item's tag set and all
+            // bound tag definitions (existing and newly created) so concurrent
+            // external edits during `POST /tag` are not overwritten or bound to
+            // a renamed/deleted tag id.
+            if (createdTags.length > 0 && a.currentTagIds !== undefined) {
+                const done = createdTags.map(t => `${t.display} (id ${t.id})`).join(', ');
+                let fresh;
+                let freshKnownTags: Tag[];
+                try {
+                    [fresh, freshKnownTags] = await Promise.all([adapter.readForUpdate(id), adapter.listTags()]);
+                } catch (err) {
+                    context.library.invalidate();
+                    const kind = err instanceof ServiceError ? err.kind : 'UpstreamError';
+                    const detail = err instanceof ServiceError ? err.detail : err instanceof Error ? err.message : String(err);
+                    throw new ServiceError(kind, adapter.id, `created ${done}, then failed re-verifying ${adapter.id}:${id} before updating: ${detail}`, {
+                        remedy: 'The newly created tags remain on the service; the item itself was not updated. Preview update_media again.',
+                        ...(err instanceof ServiceError && err.status !== undefined ? { status: err.status } : {}),
+                        cause: err
+                    });
+                }
+
+                const freshTagIds = [...new Set(fresh.tagIds)].sort((x, y) => x - y);
+                const itemTagsChanged =
+                    freshTagIds.length !== a.currentTagIds.length ||
+                    freshTagIds.some((tagId, idx) => tagId !== a.currentTagIds![idx]);
+
+                const liveLabelById = new Map(freshKnownTags.map(t => [t.id, t.label]));
+                const currentDefsChanged = (a.currentTagLabels ?? []).some(
+                    ([tagId, label]) => (liveLabelById.get(tagId) ?? null) !== label
+                );
+                const expectedTargetLabels: Array<[number, string]> = [
+                    ...(a.resolvedTagLabels ?? []),
+                    ...createdTags.map((t, idx): [number, string] => [t.id, a.createTags?.[idx] ?? t.label])
+                ];
+                const tagDefsChanged =
+                    currentDefsChanged ||
+                    expectedTargetLabels.some(([tagId, label]) => liveLabelById.get(tagId) !== label);
+
+                if (itemTagsChanged || tagDefsChanged) {
+                    context.library.invalidate();
+                    throw new ServiceError(
+                        'InvalidRequest',
+                        adapter.id,
+                        itemTagsChanged
+                            ? `created ${done}, but ${adapter.id}:${id}'s tags changed before the update could be applied`
+                            : `created ${done}, but one or more referenced tags were renamed or deleted on ${adapter.id} before the update could be applied`,
+                        {
+                            remedy: 'The newly created tags remain on the service. Preview update_media again to avoid overwriting concurrent tag changes.'
+                        }
+                    );
+                }
+            }
+
+            const finalTagIds =
+                a.tagIds === undefined && createdTags.length === 0
+                    ? undefined
+                    : [...new Set([...(a.tagIds ?? []), ...createdTags.map(t => t.id)])];
 
             // From the plan rather than re-resolved: re-running `chooseOne`
             // here could land on a profile added in between, and the token
             // guaranteed the one that was previewed.
-            const state = await adapter.updateMedia(id, {
-                ...(a.qualityProfileId === undefined ? {} : { qualityProfileId: a.qualityProfileId }),
-                ...(a.rootFolderPath === undefined ? {} : { rootFolderPath: a.rootFolderPath }),
-                ...(a.monitored === undefined ? {} : { monitored: a.monitored }),
-                ...(a.minimumAvailability === undefined ? {} : { minimumAvailability: a.minimumAvailability }),
-                ...(a.seriesType === undefined ? {} : { seriesType: a.seriesType }),
-                ...(a.monitorNewItems === undefined ? {} : { monitorNewItems: a.monitorNewItems }),
-                ...(a.tagIds === undefined ? {} : { tagIds: a.tagIds }),
-                ...(a.metadataProfileId === undefined ? {} : { metadataProfileId: a.metadataProfileId }),
-                moveFiles: a.moveFiles ?? false
-            });
+            let state;
+            try {
+                state = await adapter.updateMedia(id, {
+                    ...(a.qualityProfileId === undefined ? {} : { qualityProfileId: a.qualityProfileId }),
+                    ...(a.rootFolderPath === undefined ? {} : { rootFolderPath: a.rootFolderPath }),
+                    ...(a.monitored === undefined ? {} : { monitored: a.monitored }),
+                    ...(a.minimumAvailability === undefined ? {} : { minimumAvailability: a.minimumAvailability }),
+                    ...(a.seriesType === undefined ? {} : { seriesType: a.seriesType }),
+                    ...(a.monitorNewItems === undefined ? {} : { monitorNewItems: a.monitorNewItems }),
+                    ...(finalTagIds === undefined ? {} : { tagIds: finalTagIds }),
+                    ...(a.metadataProfileId === undefined ? {} : { metadataProfileId: a.metadataProfileId }),
+                    moveFiles: a.moveFiles ?? false
+                });
+            } catch (err) {
+                if (err instanceof ArrUpdateReadbackError) {
+                    context.library.invalidate();
+                    if (createdTags.length === 0) throw err;
+                    const done = createdTags.map(t => `${t.display} (id ${t.id})`).join(', ');
+                    throw new ServiceError(
+                        err.kind,
+                        adapter.id,
+                        `created ${done}, and ${adapter.id} accepted the update to ${adapter.id}:${id}, but reading it back failed: ${err.readbackDetail}`,
+                        {
+                            remedy: 'Both the newly created tags and the item update were accepted by the service. Check get_media_details before retrying.',
+                            ...(err.status === undefined ? {} : { status: err.status }),
+                            cause: err
+                        }
+                    );
+                }
+                if (createdTags.length === 0) throw err;
+                context.library.invalidate();
+                const done = createdTags.map(t => `${t.display} (id ${t.id})`).join(', ');
+                const kind = err instanceof ServiceError ? err.kind : 'UpstreamError';
+                const detail = err instanceof ServiceError ? err.detail : err instanceof Error ? err.message : String(err);
+                const uncertain = isUncertainArrWriteError(err);
+                throw new ServiceError(
+                    kind,
+                    adapter.id,
+                    uncertain
+                        ? `created ${done}, then updating ${adapter.id}:${id} ended with an uncertain outcome: ${detail}`
+                        : `created ${done}, then failed updating ${adapter.id}:${id}: ${detail}`,
+                    {
+                        remedy: uncertain
+                            ? 'The newly created tags remain on the service, and the item update (or a requested file move) may already have been applied. Check get_media_details before retrying.'
+                            : 'The newly created tags remain on the service. Re-run update_media to apply the item update.',
+                        ...(err instanceof ServiceError && err.status !== undefined ? { status: err.status } : {}),
+                        ...(uncertain ? { ambiguous: true } : {}),
+                        cause: err
+                    }
+                );
+            }
 
-            return state;
+            return createdTags.length === 0
+                ? state
+                : { ...state, createdTags: createdTags.map(t => ({ id: t.id, label: t.display })) };
         }
     });
 }

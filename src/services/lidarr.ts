@@ -20,6 +20,8 @@ import { arrRecentLogs, arrStartLibraryScan } from './arrSystem.ts';
 import { readArrWanted } from './arrWanted.ts';
 import { readSeedCriteria } from './arrSeedCriteria.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
+import { createArrTag, deleteArrTag, readArrTagDetails, renameArrTag } from './arrTags.ts';
+import { ArrUpdateReadbackError } from './arrUpdate.ts';
 import {
     type AddCandidate,
     type AddMediaOptions,
@@ -91,6 +93,8 @@ import {
     type SearchTriggerCapable,
     type ServiceAdapter,
     type Tag,
+    type TagDetail,
+    type TagManageCapable,
     type TagRepairCapable,
     type WantedCapable,
     type WantedItem,
@@ -321,6 +325,7 @@ export class LidarrAdapter
         MetadataProfileCapable,
         MediaUpdateCapable,
         MediaDeleteCapable,
+        TagManageCapable,
         TagRepairCapable
 {
     protected readonly scanTask = LIBRARY_SCAN_TASK;
@@ -805,6 +810,22 @@ export class LidarrAdapter
         return readTags(this.http, this.id);
     }
 
+    async listTagDetails(): Promise<TagDetail[]> {
+        return readArrTagDetails(this.http, this.id);
+    }
+
+    async createTag(label: string): Promise<Tag> {
+        return createArrTag(this.http, this.id, label, () => this.libraryCache.clear());
+    }
+
+    async renameTag(id: number, label: string): Promise<Tag> {
+        return renameArrTag(this.http, this.id, id, label, () => this.libraryCache.clear());
+    }
+
+    async deleteTag(id: number): Promise<void> {
+        return deleteArrTag(this.http, this.id, id, () => this.libraryCache.clear());
+    }
+
     async listMetadataProfiles(): Promise<QualityProfile[]> {
         return readMetadataProfiles(this.http, this.id);
     }
@@ -902,22 +923,37 @@ export class LidarrAdapter
      */
     async updateMedia(id: string, opts: MediaUpdateOptions): Promise<MediaUpdateState> {
         const artistId = this.numericId('artist', id);
-        const updated = await this.http.put<RawArtist[]>('/api/v1/artist/editor', {
-            artistIds: [artistId],
-            ...(opts.monitored === undefined ? {} : { monitored: opts.monitored }),
-            ...(opts.qualityProfileId === undefined ? {} : { qualityProfileId: opts.qualityProfileId }),
-            ...(opts.metadataProfileId === undefined ? {} : { metadataProfileId: opts.metadataProfileId }),
-            ...(opts.rootFolderPath === undefined ? {} : { rootFolderPath: opts.rootFolderPath }),
-            ...(opts.tagIds === undefined ? {} : { tags: opts.tagIds, applyTags: 'replace' }),
-            // Only ever true beside a new root folder, as on Radarr and Sonarr.
-            moveFiles: opts.rootFolderPath !== undefined && opts.moveFiles
-        });
+        let updated: RawArtist[] | undefined;
+        try {
+            updated = await this.http.put<RawArtist[]>('/api/v1/artist/editor', {
+                artistIds: [artistId],
+                ...(opts.monitored === undefined ? {} : { monitored: opts.monitored }),
+                ...(opts.qualityProfileId === undefined ? {} : { qualityProfileId: opts.qualityProfileId }),
+                ...(opts.metadataProfileId === undefined ? {} : { metadataProfileId: opts.metadataProfileId }),
+                ...(opts.rootFolderPath === undefined ? {} : { rootFolderPath: opts.rootFolderPath }),
+                ...(opts.tagIds === undefined ? {} : { tags: opts.tagIds, applyTags: 'replace' }),
+                // Only ever true beside a new root folder, as on Radarr and Sonarr.
+                moveFiles: opts.rootFolderPath !== undefined && opts.moveFiles
+            });
+        } catch (err) {
+            if (err instanceof ServiceError && err.status !== undefined && err.status >= 200 && err.status < 300) {
+                updated = undefined;
+            } else {
+                throw err;
+            }
+        }
         this.libraryCache.clear();
 
         // The editor answers with the artists it updated. A build that answers
-        // something else is read back rather than reported as every field cleared.
+        // something else (or an empty/unreadable 2xx body) is read back rather
+        // than reported as failed or cleared.
         const row = Array.isArray(updated) ? updated.find(a => a.id === artistId) : undefined;
-        return row === undefined ? this.readForUpdate(id) : this.#updateState(row);
+        if (row !== undefined) return this.#updateState(row);
+        try {
+            return await this.readForUpdate(id);
+        } catch (err) {
+            throw new ArrUpdateReadbackError(this.id, 'artist', artistId, err);
+        }
     }
 
     #updateState(raw: RawArtist): MediaUpdateState {

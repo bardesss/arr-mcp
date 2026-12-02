@@ -141,6 +141,7 @@ const DYNAMIC_TOOLS: ToolName[] = [
     'set_watched',
     'remove_blocklist_item',
     'mark_history_failed',
+    'manage_tag',
     // Needs a real Prowlarr indexer id from get_indexers. Dry run of a delete,
     // so the preview reads every app's sync level.
     'delete_indexer',
@@ -345,6 +346,7 @@ let releasesResult: ToolCallResult | undefined;
 let blocklistResult: ToolCallResult | undefined;
 let historyResult: ToolCallResult | undefined;
 let indexersResult: ToolCallResult | undefined;
+let optionsResult: ToolCallResult | undefined;
 
 for (const { tool, args } of CASES) {
     const result = await run(tool, args);
@@ -357,6 +359,7 @@ for (const { tool, args } of CASES) {
     if (tool === 'get_blocklist') blocklistResult = result;
     if (tool === 'get_history') historyResult = result;
     if (tool === 'get_indexers') indexersResult = result;
+    if (tool === 'get_instance_options') optionsResult = result;
 }
 
 /**
@@ -872,6 +875,32 @@ if (grabbedHistoryRow !== undefined) {
     );
 } else {
     console.log('SKIP mark_history_failed: get_history returned no grabbed *arr event to preview against.');
+}
+
+const tagTargetInstance = ((optionsResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(
+    (row): row is { instance: string } => {
+        const inst = (row as { instance?: unknown }).instance;
+        if (typeof inst !== 'string') return false;
+        const svc = inst.split('/')[0] ?? '';
+        return svc === 'radarr' || svc === 'sonarr' || svc === 'lidarr';
+    }
+);
+
+if (tagTargetInstance !== undefined) {
+    const [svc, inst] = tagTargetInstance.instance.split('/');
+    await run(
+        'manage_tag',
+        {
+            service: svc,
+            ...(inst === undefined ? {} : { instance: inst }),
+            action: 'create',
+            label: 'arr-mcp-dry-run-tag',
+            dry_run: true
+        },
+        'DRY RUN ONLY, never applied from this script'
+    );
+} else {
+    console.log('SKIP manage_tag: no Radarr, Sonarr or Lidarr instance was reported by get_instance_options.');
 }
 
 const indexerRow = ((indexersResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(
