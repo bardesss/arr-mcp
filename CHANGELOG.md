@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.2](https://github.com/bardesss/arr-mcp/compare/v2.7.1...v2.7.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **tools:** import a mapped file the *arr cannot judge ([#745](https://github.com/bardesss/arr-mcp/issues/745)) ([0b3d2d8](https://github.com/bardesss/arr-mcp/commit/0b3d2d8c6b08544c4731e43a23fc3413cc5342b0))
+
 ## [2.7.1](https://github.com/bardesss/arr-mcp/compare/v2.7.0...v2.7.1) (2026-12-01)
 
 
