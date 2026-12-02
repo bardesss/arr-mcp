@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.3](https://github.com/bardesss/arr-mcp/compare/v2.7.2...v2.7.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **playback:** fold a deleted Plex episode whose history row lost its title ([#744](https://github.com/bardesss/arr-mcp/issues/744)) ([b63c530](https://github.com/bardesss/arr-mcp/commit/b63c530249f9b8fe294b3f6fb964e2a756a5d92f))
+
 ## [2.7.2](https://github.com/bardesss/arr-mcp/compare/v2.7.1...v2.7.2) (2026-12-02)
 
 
