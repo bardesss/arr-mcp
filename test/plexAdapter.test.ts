@@ -12,7 +12,7 @@ import { jsonResponse, serving } from './helpers/serve.ts';
 const read = (name: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/plex', name), 'utf8'));
 
 // Captured from a live Plex Media Server 1.43.3.10896 (issue #180) — see
-// docs/superpowers/plans/2026-08-31-plex-adapter.md.
+// docs/personal/superpowers/plans/2026-08-31-plex-adapter.md.
 const IDENTITY = read('identity.json');
 const ACCOUNTS = read('accounts.json');
 const CAPTURED_SECTIONS = read('sections.json');
