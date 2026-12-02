@@ -163,6 +163,23 @@ describe('grab_release', () => {
         expect(applied.structuredContent.result).toEqual({ grabbed: preview.structuredContent.target });
     });
 
+    it.each([
+        ['single slash', 'https:/indexer.example/KEY_SECRET/download'],
+        ['backslashes', 'https:\\\\indexer.example\\KEY_SECRET\\download'],
+        ['no slash', 'https:indexer.example/KEY_SECRET/download'],
+        ['tab before colon', 'https\t://indexer.example/KEY_SECRET/download'],
+        ['newline after ://', 'https://\nindexer.example/KEY_SECRET/download'],
+        ['newline inside host', 'https:inde\nxer.example/KEY_SECRET/download'],
+        ['IDN host without slashes', 'https:b\u00fccher.example/KEY_SECRET/download'],
+        ['numeric IPv4 with query', 'https:3221225985/announce?passkey=KEY_SECRET']
+    ])('names a loose special-scheme guid (%s) by its digest and never shows its key', async (_why, guid) => {
+        const row = release({ guid });
+        const h = harness({ releases: [row] });
+        const preview = await h.call({ service: 'radarr', id: '1', release_title: row.title, indexer_id: 3 });
+        expect(preview.structuredContent.target).toMatch(/^radarr:guid-[0-9a-f]{16}$/);
+        expect(JSON.stringify([preview.content, preview.structuredContent, h.audit.recent()])).not.toContain('KEY_SECRET');
+    });
+
     it('scrubs a rejection reason that quotes the release guid in a first preview', async () => {
         const key = '0123456789abcdef0123456789abcdef';
         const guid = `https://indexer.example/get?apikey=${key}`;

@@ -510,6 +510,80 @@ describe('ServiceHttp error mapping', () => {
             expect.objectContaining({ message: expect.not.stringContaining('super-secret-key') })
         );
     });
+
+    it('masks key-like base path segments across redirect exhaustion, body read failures, invalid JSON, and pre-send cancels', async () => {
+        const key = 'd41d8cd98f00b204e9800998ecf8427e';
+        const keyedCfg: BaseServiceConfig = {
+            url: `http://example.test/${key}`,
+            timeout_ms: 10_000,
+            permissions: { safe_write: false, destructive: false }
+        };
+        const makeClient = (fetchImpl: unknown) =>
+            new ServiceHttp('radarr', keyedCfg, apiKeyHeader('X-Api-Key', 'secret'), fetchImpl as typeof fetch);
+
+        const redirectClient = makeClient(async () => new Response(null, { status: 302, headers: { location: `/${key}/loop` } }));
+        await expect(redirectClient.get('/api')).rejects.toThrow(
+            expect.objectContaining({ message: expect.not.stringContaining(key) })
+        );
+
+        const badJsonClient = makeClient(async () => new Response('<html>bad</html>', { status: 200 }));
+        await expect(badJsonClient.get('/api')).rejects.toThrow(
+            expect.objectContaining({ message: expect.not.stringContaining(key) })
+        );
+
+        const brokenBodyClient = makeClient(async () => ({
+            status: 200,
+            headers: new Headers(),
+            text: async () => {
+                throw new Error('stream failed');
+            }
+        }));
+        await expect(brokenBodyClient.getText('/api')).rejects.toThrow(
+            expect.objectContaining({ message: expect.not.stringContaining(key) })
+        );
+
+        const abortController = new AbortController();
+        abortController.abort(new Error('cancelled'));
+        const cancelClient = makeClient(async () => json({ ok: true }));
+        await expect(cancelClient.get(`/${key}/api?apikey=short-secret`, { signal: abortController.signal })).rejects.toThrow(
+            expect.objectContaining({
+                message: expect.not.stringMatching(new RegExp(`${key}|short-secret`))
+            })
+        );
+
+        const wrongShapeClient = makeClient(async () => json({ notAnArray: true }));
+        await expect(wrongShapeClient.getArray('/api?apikey=short-secret')).rejects.toThrow(
+            expect.objectContaining({ message: expect.not.stringContaining('short-secret') })
+        );
+
+        const embeddedCfg: BaseServiceConfig = {
+            url: 'http://example.test/proxy/https://user1:short-secret@example.com/short-secret',
+            timeout_ms: 10_000,
+            permissions: { safe_write: false, destructive: false }
+        };
+        const makeEmbeddedClient = (fetchImpl: unknown) =>
+            new ServiceHttp('radarr', embeddedCfg, apiKeyHeader('X-Api-Key', 'secret'), fetchImpl as typeof fetch);
+
+        await expect(
+            makeEmbeddedClient(
+                async () => new Response(null, { status: 302, headers: { location: '/proxy/https://user1:short-secret@example.com/short-secret' } })
+            ).get('/api')
+        ).rejects.toThrow(expect.objectContaining({ message: expect.not.stringContaining('short-secret') }));
+
+        await expect(
+            makeEmbeddedClient(async () => new Response('<html>bad</html>', { status: 200 })).get('/api')
+        ).rejects.toThrow(expect.objectContaining({ message: expect.not.stringContaining('short-secret') }));
+
+        await expect(
+            makeEmbeddedClient(async () => ({
+                status: 200,
+                headers: new Headers(),
+                text: async () => {
+                    throw new Error('stream failed');
+                }
+            })).getText('/api')
+        ).rejects.toThrow(expect.objectContaining({ message: expect.not.stringContaining('short-secret') }));
+    });
 });
 
 describe('ServiceHttp 400 validation messages', () => {

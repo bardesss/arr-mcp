@@ -133,6 +133,65 @@ describe('classifyHttpStatus', () => {
         expect(err?.detail).toContain('/api/v3/system/status');
         expect(err?.detail).not.toContain('secret');
     });
+
+    // #28: secret path segments are masked without losing 404 classification.
+    it('masks key-like path segments in HTTP errors while keeping 404 classification intact', () => {
+        const key = 'd41d8cd98f00b204e9800998ecf8427e';
+        const authErr = classifyHttpStatus(401, 'radarr', `http://example.test:7878/${key}/api/v3/system/status`);
+        expect(authErr?.detail).toBe('HTTP 401 at /***/api/v3/system/status');
+        expect(authErr?.message).not.toContain(key);
+
+        const joinedErr = classifyHttpStatus(401, 'radarr', `http://example.test:7878/prefix-${key}/api/v3/movie`);
+        expect(joinedErr?.detail).toBe('HTTP 401 at /prefix-***/api/v3/movie');
+
+        const encodedKey = 'd41d8cd98f00%62204e9800998ecf8427e';
+        const encodedErr = classifyHttpStatus(401, 'radarr', `http://example.test:7878/${encodedKey}/api/v3/movie`);
+        expect(encodedErr?.detail).toBe('HTTP 401 at /***/api/v3/movie');
+
+        // Malformed %zz in the same segment neither defeats masking nor gets corrupted,
+        // non-ASCII UTF-8 %C3%A9 stays intact without false-positive masking, and %0A stays escaped.
+        const malformedErr = classifyHttpStatus(404, 'radarr', `http://example.test:7878/api/%0A${encodedKey}%zz/items`);
+        expect(malformedErr?.detail).toBe('HTTP 404 at /api/%0A***%zz/items');
+        expect(malformedErr?.detail).not.toContain('\n');
+
+        expect(classifyHttpStatus(404, 'radarr', 'http://example.test:7878/%zz0123456789abcdef')?.detail).toBe(
+            'HTTP 404 at /%zz***'
+        );
+        expect(classifyHttpStatus(401, 'radarr', 'http://example.test:7878/%g0123456789abcdef')?.detail).toBe(
+            'HTTP 401 at /%g***'
+        );
+        expect(classifyHttpStatus(404, 'radarr', `http://example.test:7878/%zz${key}`)?.detail).toBe(
+            'HTTP 404 at /%zz***'
+        );
+        expect(classifyHttpStatus(404, 'radarr', `http://example.test:7878/api/%C3%A9${key}`)?.detail).toBe(
+            'HTTP 404 at /api/%C3%A9***'
+        );
+        expect(classifyHttpStatus(404, 'radarr', 'http://example.test:7878/api/%C3%A90123456789abcd')?.detail).toBe(
+            'HTTP 404 at /api/%C3%A90123456789abcd'
+        );
+        expect(classifyHttpStatus(401, 'radarr', 'http://bad host:7878/api/v3/movie?apikey=short_secret')?.detail).toBe(
+            'HTTP 401 at (a URL, left out)'
+        );
+
+        // A 32-hex Jellyfin user id still classifies as a missing item even though the segment is masked.
+        const notFound = classifyHttpStatus(404, 'jellyfin', `http://example.test/Users/${key}/Items/Resume`);
+        expect(notFound?.detail).toBe('HTTP 404 at /Users/***/Items/Resume');
+        expect(notFound?.remedy).toMatch(/id/i);
+        expect(notFound?.remedy).not.toMatch(/base path/i);
+
+        // Ordinary numeric ids and collection words stay untouched, and relative paths strip query strings.
+        expect(classifyHttpStatus(404, 'radarr', 'http://example.test/api/v3/movie/999999')?.detail).toBe(
+            'HTTP 404 at /api/v3/movie/999999'
+        );
+        expect(classifyHttpStatus(404, 'radarr', '/api/v3?apikey=sh0rt')?.detail).toBe('HTTP 404 at /api/v3');
+        // Embedded URLs inside a parsed pathname are scrubbed too.
+        const embedded = classifyHttpStatus(
+            500,
+            'radarr',
+            'http://example.test/proxy/https://user:myS3cr3t@tracker.example/myS3cr3t'
+        );
+        expect(embedded?.detail).not.toContain('myS3cr3t');
+    });
 });
 
 describe('classifyFetchError', () => {
@@ -312,5 +371,191 @@ describe('classifyFetchError', () => {
     it('does not throw when the url is unparseable', () => {
         const e = Object.assign(new Error('nope'), { code: 'ECONNREFUSED' });
         expect(() => classifyFetchError(e, 'radarr', 'not a url')).not.toThrow();
+    });
+
+    // #28: passkey-like host labels in the appended request host are masked to match the message scrub.
+    it('masks passkey-like host labels in the appended request host', () => {
+        const key = 'd41d8cd98f00b204e9800998ecf8427e';
+        const connRefused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+        const out = classifyFetchError(connRefused, 'radarr', `https://${key}.service.example:8443/api`);
+        expect(out.detail).toBe('connection refused at ***.service.example:8443');
+        expect(out.message).not.toContain(key);
+
+        const joined = classifyFetchError(
+            new Error(`refused https://node-${key}.service.example/${key}`),
+            'radarr',
+            `https://node-${key}.service.example/api`
+        );
+        expect(joined.detail).toBe('refused https://node-***.service.example/... at node-***.service.example');
+        expect(joined.message).not.toContain(key);
+    });
+
+    // #28: stored causes from real undici/fetch errors are scrubbed so serialising cause never leaks secrets.
+    it('scrubs the stored cause on real undici errors while keeping stack frames and error codes', async () => {
+        const key = 'd41d8cd98f00b204e9800998ecf8427e';
+
+        const credErr = await fetch(`http://user:${key}@192.0.2.1:1/${key}/api?apikey=${key}`).catch((e: unknown) => e);
+        const credOut = classifyFetchError(credErr, 'radarr', 'http://192.0.2.1:1');
+        const credCause = credOut.cause as Error;
+        expect(credCause).toBeInstanceOf(Error);
+        expect(credCause.message).not.toContain(key);
+        expect(credCause.message).toContain('http://192.0.2.1:1/...');
+        expect(credCause.stack).not.toContain(key);
+
+        const invalidErr = await fetch(`http://[invalid/${key}?apikey=${key}`).catch((e: unknown) => e);
+        const invalidOut = classifyFetchError(invalidErr, 'radarr', 'http://example.test:7878');
+        const invalidCause = invalidOut.cause as Error & { cause?: Error & { code?: string; input?: string } };
+        expect(invalidCause.message).not.toContain(key);
+        expect(invalidCause.stack).not.toContain(key);
+        expect(invalidCause.cause?.code).toBe('ERR_INVALID_URL');
+        expect(invalidCause.cause?.input).not.toContain(key);
+        expect(invalidCause.cause?.input).toBe('(a URL, left out)');
+
+        // Spaces and malformed loose URLs in real undici rejections must not leak anything after the space.
+        const spaceCredErr = await fetch(`http://user:s3cret@example.test/a b?apikey=${key}`).catch((e: unknown) => e);
+        const spaceCredOut = classifyFetchError(spaceCredErr, 'radarr', 'http://example.test');
+        expect(spaceCredOut.message).not.toContain(key);
+        expect(spaceCredOut.message).not.toContain('s3cret');
+        expect((spaceCredOut.cause as Error).message).not.toContain(key);
+        expect((spaceCredOut.cause as Error).stack).not.toContain(key);
+
+        const badHostSpaceErr = await fetch(`http://user:${key}@bad host/api?apikey=${key}`).catch((e: unknown) => e);
+        const badHostSpaceOut = classifyFetchError(badHostSpaceErr, 'radarr', `http://bad host/api?apikey=${key}`);
+        expect(badHostSpaceOut.message).not.toContain(key);
+        expect(badHostSpaceOut.detail).toContain('at (a URL, left out)');
+        expect((badHostSpaceOut.cause as Error).message).not.toContain(key);
+        expect(((badHostSpaceOut.cause as { cause?: { input?: string } }).cause)?.input).toBe('(a URL, left out)');
+
+        const badLooseErr = await fetch(`http:bad%zz.test/?apikey=${key}`).catch((e: unknown) => e);
+        const badLooseOut = classifyFetchError(badLooseErr, 'radarr', 'http://example.test');
+        expect(badLooseOut.message).not.toContain(key);
+        expect((badLooseOut.cause as Error).message).not.toContain(key);
+        expect(((badLooseOut.cause as { cause?: { input?: string } }).cause)?.input).toBe('(a URL, left out)');
+
+        // Multi-line undici rejections and spoofed `... at` URLs must not leak lines or credentials.
+        const multiLineErr = await fetch(`https://bad host/a\nb?token=${key}`).catch((e: unknown) => e);
+        const multiLineOut = classifyFetchError(multiLineErr, 'radarr', 'https://example.test');
+        expect(multiLineOut.message).not.toContain(key);
+        expect((multiLineOut.cause as Error).message).not.toContain(key);
+        expect((multiLineOut.cause as Error).stack).not.toContain(key);
+
+        const spoofAtErr = await fetch(`https://user:s3cret@example.test/... at ${key}`).catch((e: unknown) => e);
+        const spoofAtOut = classifyFetchError(spoofAtErr, 'radarr', 'https://example.test');
+        expect(spoofAtOut.message).not.toContain(key);
+        expect(spoofAtOut.message).not.toContain('s3cret');
+        expect(spoofAtOut.cause).toBeInstanceOf(TypeError);
+
+        // Unclassified transport errors naming a passkey host must mask it in detail as well as cause,
+        // including hosts with `$&` metacharacters or percent-encoded characters.
+        const passHost = `foo-${key}.example.test`;
+        const certMismatch = classifyFetchError(
+            new Error(`Hostname does not match: ${passHost} is not in cert`),
+            'radarr',
+            `https://${passHost}/api`
+        );
+        expect(certMismatch.detail).toBe('Hostname does not match: foo-***.example.test is not in cert at foo-***.example.test');
+        expect(certMismatch.message).not.toContain(key);
+
+        const dollarHost = `$&${key}.example.test`;
+        const dollarOut = classifyFetchError(new Error(`bad ${dollarHost}`), 'radarr', `https://${dollarHost}/api`);
+        expect(dollarOut.detail).toBe('bad $&***.example.test at $&***.example.test');
+        expect(dollarOut.message).not.toContain(key);
+
+        const pctHost = 'foo-%30123456789abcdef0123456789abcdef.example.test';
+        const pctOut = classifyFetchError(new Error(`cert mismatch for ${pctHost}`), 'radarr', `https://${pctHost}/api`);
+        expect(pctOut.detail).toBe('cert mismatch for foo-***.example.test at foo-***.example.test');
+        expect(pctOut.message).not.toContain('123456789abcdef');
+
+        // Undici rejections containing forged cause separators or forged V8 frame lines must not leak.
+        for (const forgedUrl of [
+            `https://bad host/a\ncaused by: token=${key}`,
+            `http://example.test:99999/...: Invalid URL: apikey=${key}`,
+            `https://bad host/a\n    at note (node:example/${key}:1:1)`,
+            `https://bad host/a\n    at node: apikey=${key}`,
+            `https://bad host/a\n    at apikey=${key}:1:2`
+        ]) {
+            const forgedErr = await fetch(forgedUrl).catch((e: unknown) => e);
+            const forgedOut = classifyFetchError(forgedErr, 'radarr', 'https://example.test');
+            expect(forgedOut.message).not.toContain(key);
+            expect((forgedOut.cause as Error).message).not.toContain(key);
+            expect((forgedOut.cause as Error).stack).not.toContain(key);
+        }
+
+        // Plain non-URL `input` metadata on custom errors is left intact.
+        const customInput = Object.assign(new Error('validation failed'), { input: 'foo: bar' });
+        const customOut = classifyFetchError(customInput, 'radarr', 'https://example.test');
+        expect((customOut.cause as { input?: string }).input).toBe('foo: bar');
+
+        // Real undici DNS ENOTFOUND on a Unicode-slash host must not leak the Punycode-merged key.
+        const shortKey = '0123456789abcdef';
+        const unicodeSlashUrl = `https://tracker.test\u2215${shortKey}.invalid/`;
+        const unicodeDnsErr = await fetch(unicodeSlashUrl).catch((e: unknown) => e);
+        const unicodeDnsOut = classifyFetchError(unicodeDnsErr, 'radarr', unicodeSlashUrl);
+        expect(unicodeDnsOut.detail).toBe('DNS lookup failed for tracker.test');
+        expect(unicodeDnsOut.message).not.toContain(shortKey);
+        expect(JSON.stringify(unicodeDnsOut.cause)).not.toContain(shortKey);
+        expect((unicodeDnsOut.cause as { cause?: { message?: string; hostname?: string } }).cause?.message).not.toContain(
+            shortKey
+        );
+        expect((unicodeDnsOut.cause as { cause?: { hostname?: string } }).cause?.hostname).toBe('tracker.test');
+    });
+
+    it('masks passkey hostnames in DNS causes and preserves AggregateError and URL-bearing causes', () => {
+        const key = 'd41d8cd98f00b204e9800998ecf8427e';
+        const dnsHost = `foo-${key}.example.test`;
+        const dnsErr = Object.assign(new Error(`getaddrinfo ENOTFOUND ${dnsHost}`), {
+            code: 'ENOTFOUND',
+            hostname: dnsHost
+        });
+        const dnsOut = classifyFetchError(dnsErr, 'radarr', `https://${dnsHost}/api`);
+        const dnsCause = dnsOut.cause as Error & { code?: string; hostname?: string };
+        expect(dnsOut.detail).toBe('DNS lookup failed for foo-***.example.test');
+        expect(dnsCause.code).toBe('ENOTFOUND');
+        expect(dnsCause.hostname).toBe('foo-***.example.test');
+        expect(dnsCause.message).toBe('getaddrinfo ENOTFOUND foo-***.example.test');
+        expect(dnsCause.stack).not.toContain(key);
+
+        const agg = new AggregateError(
+            [new Error(`failed https://example.test/${key}/api`)],
+            `all failed https://example.test/${key}`
+        );
+        const aggOut = classifyFetchError(agg, 'radarr', 'https://example.test');
+        expect(aggOut.cause).toBeInstanceOf(AggregateError);
+        const aggCause = aggOut.cause as AggregateError;
+        expect(aggCause.message).toBe('all failed https://example.test/...');
+        expect((aggCause.errors[0] as Error).message).toBe('failed https://example.test/...');
+        expect(Object.keys(aggCause)).not.toContain('errors');
+
+        const urlCarrier = Object.assign(new Error('bad target'), {
+            url: new URL(`https://example.test/${key}?apikey=${key}`)
+        });
+        const urlOut = classifyFetchError(urlCarrier, 'radarr', 'https://example.test');
+        expect(JSON.stringify(urlOut.cause)).not.toContain(key);
+    });
+
+    it('keeps a clean cause unchanged and handles cyclic causes without looping', () => {
+        const clean = Object.assign(new Error('connect ECONNREFUSED 192.0.2.1:7878'), { code: 'ECONNREFUSED' });
+        expect(classifyFetchError(clean, 'radarr', 'http://192.0.2.1:7878').cause).toBe(clean);
+
+        const key = 'd41d8cd98f00b204e9800998ecf8427e';
+        const cyclic = new Error(`failed at https://example.test/${key}`) as Error & { cause?: unknown };
+        cyclic.cause = cyclic;
+        const out = classifyFetchError(cyclic, 'radarr', 'https://example.test');
+        const cause = out.cause as Error & { cause?: unknown };
+        expect(cause.message).toBe('failed at https://example.test/...');
+        expect(cause.cause).toBe(cause);
+
+        // Non-string URL message or throwing cause getter on a fetch rejection must not throw or leak.
+        const urlMsgErr = { message: new URL(`https://user:${key}@example.test/secret`) };
+        const urlMsgOut = classifyFetchError(urlMsgErr, 'radarr', 'https://example.test');
+        expect(urlMsgOut.message).not.toContain(key);
+
+        const throwingCauseGetter = {};
+        Object.defineProperty(throwingCauseGetter, 'cause', {
+            get() {
+                throw new Error('getter threw');
+            }
+        });
+        expect(() => classifyFetchError(throwingCauseGetter, 'radarr', 'https://example.test')).not.toThrow();
     });
 });

@@ -1,6 +1,6 @@
 import type { BaseServiceConfig } from '../config/schema.ts';
 import { takeUserinfo, type AuthStrategy } from './auth.ts';
-import { ServiceError, classifyFetchError, classifyHttpStatus, redirectedElsewhere } from './errors.ts';
+import { ServiceError, classifyFetchError, classifyHttpStatus, maskPathname, redirectedElsewhere } from './errors.ts';
 import { fenceText } from './fence.ts';
 import { logger } from './logger.ts';
 
@@ -202,7 +202,7 @@ export class ServiceHttp {
             throw new ServiceError(
                 'UpstreamError',
                 this.#id,
-                `expected a JSON array from ${path}, got ${body === null ? 'null' : typeof body}`
+                `expected a JSON array from ${maskPathname(path)}, got ${body === null ? 'null' : typeof body}`
             );
         }
         return body as T[];
@@ -361,7 +361,7 @@ export class ServiceHttp {
     ): Promise<T> {
         const callerAborted = (): boolean => callerSignal?.aborted === true;
         if (callerAborted()) {
-            throw new ServiceError('Timeout', this.#id, `request to ${path} was cancelled before sending`, {
+            throw new ServiceError('Timeout', this.#id, `request to ${maskPathname(path)} was cancelled before sending`, {
                 cause: callerSignal?.reason,
                 preflight: true
             });
@@ -481,7 +481,7 @@ export class ServiceHttp {
             next.password = '';
             if (!followable(target, next)) throw redirectedElsewhere(this.#id, next.origin);
             if (hop >= MAX_REDIRECTS) {
-                throw new ServiceError('UpstreamError', this.#id, `too many redirects from ${url.pathname}`);
+                throw new ServiceError('UpstreamError', this.#id, `too many redirects from ${maskPathname(url.pathname)}`);
             }
             // What fetch does: 303 turns anything but GET/HEAD into GET, 301/302 only POST.
             const toGet =
@@ -535,7 +535,7 @@ export class ServiceHttp {
                 return (await response.text()).trim() as T;
             } catch (err) {
                 if (signal.aborted) throw classifyFetchError(signal.reason, this.#id, safeUrl(target));
-                throw new ServiceError('UpstreamError', this.#id, `could not read the response from ${target.pathname}`, {
+                throw new ServiceError('UpstreamError', this.#id, `could not read the response from ${maskPathname(target.pathname)}`, {
                     cause: err,
                     status: response.status,
                     ambiguous: true
@@ -547,7 +547,7 @@ export class ServiceHttp {
             return (await response.json()) as T;
         } catch (err) {
             if (signal.aborted) throw classifyFetchError(signal.reason, this.#id, safeUrl(target));
-            throw new ServiceError('UpstreamError', this.#id, `response from ${target.pathname} was not valid JSON`, {
+            throw new ServiceError('UpstreamError', this.#id, `response from ${maskPathname(target.pathname)} was not valid JSON`, {
                 cause: err,
                 status: response.status,
                 ambiguous: true

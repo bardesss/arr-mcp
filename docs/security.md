@@ -84,13 +84,36 @@ way in every reply, first previews included, so a receipt names what its
 preview named. A release guid that is a URL is named by the first 16 hex digits
 of its SHA-256 instead, much as a torrent or NZB URL is, so two releases stay
 apart, and an audit target that is still a URL is cut down like an argument.
-The scrub knows a URL by its `scheme://` and a magnet link by `magnet:?`; other
-spellings a URL parser also accepts are not caught yet (#17, #18 and #19). A
-read tool's error for a request that never got an answer (a refused URL, a
-failed connection) has every URL in it, from its `scheme://` to the next
-whitespace, `<` or `>`, cut down to its scheme and host too. One whose address
-a URL parser refuses, or one far longer than any address, is left out whole; a
-short `scheme://` with no address after it stays as written.
+The scrub catches `scheme://`, `magnet:?` and the spellings a WHATWG URL parser
+accepts for `http`, `https`, `ws`, `wss` and `ftp` without `://` (a single
+slash, backslashes, or a bare host with URL structure such as a path, query,
+userinfo or passkey), while leaving ordinary text such as `HTTP:404`,
+`http:8080`, `FTP:Archive.mkv` and `https:1.2/docs` alone.
+
+It also closes common parser-normalisation mismatches:
+
+- Follows ASCII tabs and line breaks a parser strips inside a URL or magnet link,
+  while keeping a line break before ordinary prose, a bullet or a heading intact.
+- Handles form feeds, vertical tabs, no-break spaces, line/paragraph separators
+  and quotes inside a URL (literal ASCII spaces, `<` and `>` still end a
+  free-text URL in `scrubUrls`, while `shownValue` hides the entire pasted
+  value).
+- Masks passkey-like runs anywhere inside a host label (including beside `-`,
+  `;`, `&`, a word prefix, or percent-encoded bytes), normalises percent-encoded
+  and zero-padded IPv4 hosts, and stops raw or percent-encoded Unicode slashes
+  from folding a path into a punycode host.
+
+A read tool's error for a request that never got an answer (a refused URL, a
+failed connection) applies the same scrub to its message, masks passkey-like
+host labels in the appended request host and DNS error details, and scrubs the
+error's cause before it is kept or logged through pino (including stack headers,
+undici's quoted URL suffixes and `ERR_INVALID_URL`'s `input` field). HTTP status
+and response errors keep the request path so a missing id can still be told from
+a wrong base path, while masking path segments that look like keys (including
+across `%HH` escapes). A standard or slash-prefixed URL whose address a URL
+parser refuses, any raw URL quoted by an undici parse failure, or any matched
+URL far longer than an address is left out whole; a short `scheme://` with no
+address after it stays as written.
 
 ## The repair page renders the config file verbatim
 
