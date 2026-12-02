@@ -12,6 +12,7 @@ import {
     hasUserLibrary,
     type BookLibraryScanCapable,
     type EpisodeRemapCapable,
+    type ImportCandidate,
     type ImportMapping,
     type ManualImportCapable,
     type PostProcessCapable,
@@ -186,6 +187,19 @@ async function applyBookdropImport(adapter: ServiceAdapter & BookLibraryScanCapa
         : `${adapter.id} imported Bookdrop file ${a.fileId} as book ${bookId} (grimmory:${bookId}).`;
 }
 
+/**
+ * A mapped file the service re-judged needs no explaining. One it could not
+ * judge at all does: its own reprocess call failed, so nothing but the
+ * caller's answer stands behind the import, and the preview is where that is
+ * said rather than after the fact (#743).
+ */
+const mappingNote = (service: string, c: ImportCandidate): string =>
+    c.mapped !== true
+        ? ''
+        : c.unjudged === true
+          ? ` (your mapping, which ${service} could not judge at all: the import goes on your mapping alone)`
+          : ' (your mapping)';
+
 async function planImportAction(adapters: readonly ServiceAdapter[], args: ImportArgs): Promise<WritePlan> {
     const { service, instance, action, id, library, download_id, reassignments, mapping } = args;
     const resolved = resolveInstance(adapters, service, instance);
@@ -341,7 +355,7 @@ async function planImportAction(adapters: readonly ServiceAdapter[], args: Impor
                 c =>
                     `Imports ${c.display}${c.matchedTitle === undefined ? '' : ` as ${c.matchedTitle}`}${
                         c.episodeLabels === undefined ? '' : ` ${c.episodeLabels.join(', ')}`
-                    }${c.mapped === true ? ' (your mapping)' : ''}. The file is moved or hardlinked out of the download folder by ${adapter.id}.`
+                    }${mappingNote(adapter.id, c)}. The file is moved or hardlinked out of the download folder by ${adapter.id}.`
             ),
             ...rejected.map(c => `Skips ${c.display}: ${c.rejections.join(', ') || 'the service matched it to nothing'}.`)
         ],
@@ -494,7 +508,7 @@ const ImportDownloadInput = z.object({
         'Include every file the change touches: a file moved onto an episode that already has one must say where that one goes too, or the call is refused.'
     ),
     mapping: mappingField.describe(
-        "What each file is. The service judges each mapped file again and imports it only if it accepts it; unmapped files keep its own match."
+        "What each file is. The service judges each mapped file again and imports it only if it accepts it; a file it cannot judge at all imports on the mapping alone. Unmapped files keep its own match."
     )
 });
 
