@@ -1,8 +1,17 @@
 import { readFile, readdir } from 'node:fs/promises';
+import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-// The same pattern the capture script redacts with, not a second copy: the two
-// had already drifted, and the guard silently stopped covering session ids.
+// The same patterns the capture script redacts with, not second copies: the
+// two had already drifted, and the guard silently stopped covering session ids.
+import {
+    IPV6_CORE_SOURCE,
+    IPV6_FULL_END,
+    IPV6_LOOKBEHIND,
+    isCredentialName,
+    QUERY_PARAM_LEAD,
+    safeDecodePercentOnce
+} from '../scripts/lib/identityCapture.ts';
 import { SECRET_KEY } from '../scripts/lib/redact.ts';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures');
@@ -71,27 +80,185 @@ const lastWord = (key: string): string =>
 
 const isIdKey = (key: string): boolean => ID_WORDS.has(lastWord(key)) || ID_WORDS.has(key.toLowerCase());
 
-const IPV4 = /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g;
-// Only the compressed form (`::`) or a full eight groups: a bare `12:34:56`
-// timestamp has neither.
-const IPV6 = /(?<![0-9a-f:])(?:(?:[0-9a-f]{1,4}:){1,7}:[0-9a-f:]*|(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4})(?![0-9a-f:])/gi;
+// Allow a sentence-ending period after the fourth octet, while rejecting
+// five-part runs (`1.2.3.4.5`) and dotted filenames (`v1.2.3.4.zip`).
+const IPV4 = /(?<!\d|\d\.)(?:\d{1,3}\.){3}\d{1,3}(?![A-Za-z0-9]|\.[A-Za-z0-9])/g;
+// Exact RFC 4291 IPv6 grammar shared with `scripts/lib/identityCapture.ts`, with optional `:port`.
+const IPV6 = new RegExp(`${IPV6_LOOKBEHIND}(?:${IPV6_CORE_SOURCE})(?::\\d+)?${IPV6_FULL_END}`, 'gi');
 
-/** Private, loopback, link-local and the RFC 5737 / 3849 documentation ranges
+/** Private, loopback, link-local and the RFC 5737 documentation IPv4 ranges
  *  the capture script rewrites addresses to. Anything else is a real host. */
-const ALLOWED_ADDRESS =
-    /^(?:0\.0\.0\.0|10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|::1?$|f[cd]|fe[89ab]|2001:db8:)/i;
+const ALLOWED_IPV4 =
+    /^(?:0\.0\.0\.0|10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/;
 
-/** Every IP-shaped token in raw text that is not an allowed address. Scans the
- *  whole file, not named fields: the next endpoint captured will carry its own. */
+const FULL_VERSION_VALUE = /^\d+(?:\.\d+){1,3}$/;
+const JSON_STRING_LITERAL = /"(?:\\.|[^"\\])*"/g;
+
+type ParsedLeaf = { key?: string; value: string };
+
+const bumpCount = (counts: Map<string, number>, value: string): void => {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+};
+
+/**
+ * Emits any JSON string literal inside `rawJson` whose decoded value occurred
+ * more often in the raw JSON text than in the parsed value tree (for instance,
+ * shadowed by a duplicate object key, even when another key like `version`
+ * holds the same value), recursing into nested JSON if that shadowed value is
+ * itself JSON.
+ */
+function collectShadowedJsonStrings(rawJson: string, out: ParsedLeaf[], parsedCounts: Map<string, number>): void {
+    const rawCounts = new Map<string, number>();
+    for (const match of rawJson.matchAll(JSON_STRING_LITERAL)) {
+        try {
+            const decoded: unknown = JSON.parse(match[0]);
+            if (typeof decoded === 'string') bumpCount(rawCounts, decoded);
+        } catch {
+            // Malformed literal; ignore.
+        }
+    }
+    for (const [decoded, rawCount] of rawCounts) {
+        const parsedCount = parsedCounts.get(decoded) ?? 0;
+        if (rawCount > parsedCount) {
+            parsedLeaves(decoded, undefined, out);
+        }
+    }
+}
+
+/**
+ * Walks parsed JSON values (recursing into nested JSON-encoded objects, arrays
+ * and quoted string literals, and recovering strings shadowed by duplicate
+ * keys) so JSON Unicode escapes and duplicate keys cannot hide separators,
+ * names or IP literals.
+ */
+function parsedLeaves(
+    node: unknown,
+    key?: string,
+    out: ParsedLeaf[] = [],
+    counts?: Map<string, number>
+): ParsedLeaf[] {
+    if (typeof node === 'string') {
+        if (counts !== undefined) bumpCount(counts, node);
+        const trimmed = node.trim();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[') || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+            try {
+                const nested: unknown = JSON.parse(node);
+                if (typeof nested === 'string' || (nested !== null && typeof nested === 'object')) {
+                    const nestedCounts = new Map<string, number>();
+                    parsedLeaves(nested, key, out, nestedCounts);
+                    collectShadowedJsonStrings(node, out, nestedCounts);
+                    return out;
+                }
+            } catch {
+                // Not valid nested JSON; fall through and inspect the string itself.
+            }
+        }
+        out.push(key === undefined ? { value: node } : { key, value: node });
+        return out;
+    }
+    if (Array.isArray(node)) {
+        for (const item of node) parsedLeaves(item, key, out, counts);
+        return out;
+    }
+    if (node !== null && typeof node === 'object') {
+        for (const [k, value] of Object.entries(node)) {
+            if (counts !== undefined) bumpCount(counts, k);
+            out.push({ value: k });
+            parsedLeaves(value, k, out, counts);
+        }
+    }
+    return out;
+}
+
+function leavesOf(text: string): ParsedLeaf[] {
+    try {
+        const out: ParsedLeaf[] = [];
+        const rootCounts = new Map<string, number>();
+        parsedLeaves(JSON.parse(text), undefined, out, rootCounts);
+        collectShadowedJsonStrings(text, out, rootCounts);
+        return out;
+    } catch {
+        return [{ value: text }];
+    }
+}
+
+function stripTrailingPort(candidate: string): string {
+    if (isIP(candidate) === 6) return candidate;
+    const match = /:(\d+)$/.exec(candidate);
+    if (match === null) return candidate;
+    const withoutPort = candidate.slice(0, -match[0].length);
+    return isIP(withoutPort) === 6 ? withoutPort : candidate;
+}
+
+function expandIpv6(addr: string): number[] | undefined {
+    if (isIP(addr) !== 6) return undefined;
+    const dotted = addr.toLowerCase().replace(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/, (_, a, b, c, d) => {
+        const hi = (Number(a) << 8) | Number(b);
+        const lo = (Number(c) << 8) | Number(d);
+        return `${hi.toString(16)}:${lo.toString(16)}`;
+    });
+    const halves = dotted.split('::');
+    if (halves.length > 2) return undefined;
+    const left = halves[0] === '' ? [] : halves[0]!.split(':');
+    const right = halves.length === 2 && halves[1] !== '' ? halves[1]!.split(':') : [];
+    const fill = 8 - left.length - right.length;
+    if (halves.length === 1 ? fill !== 0 : fill < 0) return undefined;
+    const groups = [...left, ...Array<string>(fill).fill('0'), ...right].map(g => Number.parseInt(g, 16));
+    return groups.length === 8 && groups.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffff) ? groups : undefined;
+}
+
+function isAllowedIpv6(addr: string): boolean {
+    const g = expandIpv6(addr);
+    if (g === undefined) return false;
+    const zeroPrefix = (count: number): boolean => g.slice(0, count).every(v => v === 0);
+    // Unspecified (::) and loopback (::1).
+    if (zeroPrefix(7) && (g[7] === 0 || g[7] === 1)) return true;
+    // Unique-local (fc00::/7), link-local (fe80::/10) and RFC 3849 documentation prefix (2001:db8::/32);
+    // any dotted IPv4 tail must itself be an allowed IPv4 address.
+    if ((g[0]! & 0xfe00) === 0xfc00 || (g[0]! & 0xffc0) === 0xfe80 || (g[0] === 0x2001 && g[1] === 0x0db8)) {
+        if (!addr.includes('.')) return true;
+        const tail = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+        return ALLOWED_IPV4.test(tail);
+    }
+    // IPv4-mapped (::ffff:0:0/96) and IPv4-translated (::ffff:0:0:0/96): judge by the embedded IPv4,
+    // whether written in dotted-quad or hexadecimal form.
+    if ((zeroPrefix(5) && g[5] === 0xffff) || (zeroPrefix(4) && g[4] === 0xffff && g[5] === 0)) {
+        const mapped = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+        return ALLOWED_IPV4.test(mapped);
+    }
+    return false;
+}
+
+/**
+ * Every IP-shaped token in parsed JSON strings (or raw text if unparseable)
+ * that is not an allowed address. Exempts only complete version numbers under
+ * keys whose last word is `version`.
+ */
 export const publicAddresses = (text: string): string[] => {
-    // A four-part version ("2.2.0.108") is shaped like an address, and a
-    // version-named key never holds one, also inside a JSON string, where a
-    // discovery fixture's body holds `\"Version\":\"4.10.2.0\"`.
-    const unversioned = text.replace(/\\?"[^"\\]*version[^"\\]*\\?"\s*:\s*\\?"[^"\\]*\\?"/gi, '');
-    return [...unversioned.matchAll(IPV4), ...unversioned.matchAll(IPV6)]
-        .map(m => m[0])
-        .filter(a => a.includes(':') || a.split('.').every(o => Number(o) <= 255))
-        .filter(a => !ALLOWED_ADDRESS.test(a));
+    const v4Public: string[] = [];
+    const v6Public: string[] = [];
+    for (const { key, value } of leavesOf(text)) {
+        if (key !== undefined && lastWord(key) === 'version' && FULL_VERSION_VALUE.test(value.trim())) continue;
+        const v6Matches: { addr: string; start: number; end: number }[] = [];
+        for (const m of value.matchAll(IPV6)) {
+            const addr = stripTrailingPort(m[0]);
+            if (isIP(addr) !== 6) continue;
+            v6Matches.push({ addr, start: m.index, end: m.index + m[0].length });
+        }
+        let cursor = 0;
+        for (const m of value.matchAll(IPV4)) {
+            const start = m.index;
+            const end = start + m[0].length;
+            while (cursor < v6Matches.length && v6Matches[cursor]!.end <= start) cursor++;
+            const overlapsV6 = cursor < v6Matches.length && v6Matches[cursor]!.start <= start && end <= v6Matches[cursor]!.end;
+            if (overlapsV6) continue;
+            if (m[0].split('.').every(o => Number(o) <= 255) && !ALLOWED_IPV4.test(m[0])) v4Public.push(m[0]);
+        }
+        for (const { addr } of v6Matches) {
+            if (!isAllowedIpv6(addr)) v6Public.push(addr);
+        }
+    }
+    return [...v4Public, ...v6Public];
 };
 
 /** Domains an anonymised address may end in: the one the capture script writes
@@ -109,25 +276,61 @@ const PLACEHOLDER_USER_NAME = /^(?:user\d+|example-user)$/;
 export const realUserNames = (text: string): string[] =>
     [...text.matchAll(/"\w*user_?name"\s*:\s*"([^"]*)"/gi)].map(m => m[1]!).filter(n => n !== '' && !PLACEHOLDER_USER_NAME.test(n));
 
-/** A credential-named query parameter in a URL, such as an indexer search link's `apikey`. */
-// In raw JSON a value ends at the next parameter or the string's closing quote; an escaped quote is part of it.
-// A parameter also counts at the start of a string, as an indexer's extra parameters can begin with one.
-const QUERY_PARAMETER = /[?&"]([^=&"?/\s]+)=((?:[^&"\\]|\\.)*)/g;
-/** The capture's secret-key rule, and a tracker's passkey. */
-const isCredentialName = (name: string): boolean => SECRET_KEY.test(name) || /^passkey$/i.test(name);
+/** A credential-named query parameter in a parsed string, such as an indexer search link's `apikey`. */
+// Uses a lookahead for the value so a non-credential parameter cannot consume a
+// nested `?` or second URL in the same string.
+const QUERY_PARAMETER = new RegExp(`${QUERY_PARAM_LEAD}([^=&?;/#\\s('"]+)=(?=([^&;#]*))`, 'gi');
 
-/** A parameter name as the service reads it: percent-encoding does not hide a credential. */
+/** A parameter name as the service reads it: repeated percent-encoding does not hide a credential. */
 const decodedName = (name: string): string => {
-    try {
-        return decodeURIComponent(name);
-    } catch {
-        return name;
+    let current = name;
+    for (let i = 0; i < 3; i++) {
+        const next = safeDecodePercentOnce(current);
+        if (next === current) break;
+        current = next;
     }
+    return current;
 };
 
-/** Every credential-named URL query parameter in raw text whose value is not the placeholder. */
+/** Raw, HTML-entity-normalised and iteratively percent-decoded forms of a leaf string. */
+function queryVariants(value: string): string[] {
+    const out = [value];
+    const htmlNormalized = value.replace(/&amp;/gi, '&');
+    if (htmlNormalized !== value) out.push(htmlNormalized);
+    let current = htmlNormalized;
+    for (let i = 0; i < 3; i++) {
+        const next = safeDecodePercentOnce(current);
+        if (next === current) break;
+        out.push(next);
+        current = next;
+    }
+    return out;
+}
+
+/** Every credential-named URL query parameter in parsed JSON strings whose value is not the placeholder. */
 export const querySecrets = (text: string): string[] =>
-    [...text.matchAll(QUERY_PARAMETER)].filter(m => isCredentialName(decodedName(m[1]!)) && m[2] !== REDACTED && m[2] !== '').map(m => m[0]);
+    leavesOf(text).flatMap(({ value }) => {
+        const seen = new Set<string>();
+        const found: string[] = [];
+        for (const variant of queryVariants(value)) {
+            for (const m of variant.matchAll(QUERY_PARAMETER)) {
+                const lead = m[1]!;
+                const rawName = m[2]!;
+                let paramValue = m[3]!;
+                if (lead === '(') {
+                    const closeIdx = paramValue.indexOf(')');
+                    if (closeIdx !== -1) paramValue = paramValue.slice(0, closeIdx);
+                }
+                const normalizedName = decodedName(rawName);
+                if (!isCredentialName(normalizedName) || paramValue === REDACTED || paramValue === '') continue;
+                const dedupeKey = `${normalizedName.toLowerCase()}=${paramValue}`;
+                if (seen.has(dedupeKey)) continue;
+                seen.add(dedupeKey);
+                found.push(`${m[0]}${paramValue}`);
+            }
+        }
+        return found;
+    });
 
 /** The names the capture script gives indexers: `Indexer 3`, `Indexer 3 (Prowlarr)`, `indexer 3` as a sort name. */
 const PLACEHOLDER_INDEXER = /^(?:(?:Example )?Indexer(?: \d+)?(?: \(Prowlarr\))?|indexer \d+|Direct Download)$/;
@@ -253,6 +456,79 @@ describe('the guard itself', () => {
         expect(publicAddresses('"192.168.1.5 10.0.0.1 192.0.2.10 2001:db8::a fe80::1 ::1 4.0.5.1234 09:22:10"')).toEqual([]);
     });
 
+    it('flags an IPv4 address followed by a sentence-ending period while rejecting five-part runs and filenames', () => {
+        expect(publicAddresses('{"msg":"Failed to connect to 198.18.0.1."}')).toEqual(['198.18.0.1']);
+        expect(publicAddresses('{"msg":"Failed to connect to 198.18.0.2. Retrying."}')).toEqual(['198.18.0.2']);
+        expect(publicAddresses('{"msg":"OID 1.2.3.4.5, v1.2.3.4.zip and 192.0.2.10."}')).toEqual([]);
+    });
+
+    it('flags hexadecimal, dotted, escaped and port-suffixed IPv6 public addresses without false positives on :: identifiers', () => {
+        expect(publicAddresses('{"a":"::ffff:c612:0001","b":"::ffff:c612:1"}')).toEqual(['::ffff:c612:0001', '::ffff:c612:1']);
+        expect(publicAddresses('{"a":"0:0:0:0:0:ffff:c612:0001","b":"::ffff:0:c612:0001"}')).toEqual([
+            '0:0:0:0:0:ffff:c612:0001',
+            '::ffff:0:c612:0001'
+        ]);
+        expect(publicAddresses('{"a":"0:0:0:0:0:ffff:c612:0001:563","b":"2001:2:1:2:3:4:5:6:563"}')).toEqual([
+            '0:0:0:0:0:ffff:c612:0001',
+            '2001:2:1:2:3:4:5:6'
+        ]);
+        expect(publicAddresses('{"a":"::ffff:198.18.0.1.","b":"2001:db8::198.18.0.1"}')).toEqual([
+            '::ffff:198.18.0.1',
+            '2001:db8::198.18.0.1'
+        ]);
+        expect(publicAddresses('{"ip":"\\u003a\\u003affff\\u003ac612\\u003a0001","v4":"198\\u002e18.0.1"}')).toEqual([
+            '198.18.0.1',
+            '::ffff:c612:0001'
+        ]);
+        expect(publicAddresses('{"conversionNote":"[::ffff:c612:0001]","version":"198.18.0.1 is down"}')).toEqual([
+            '198.18.0.1',
+            '::ffff:c612:0001'
+        ]);
+        expect(publicAddresses('{"msg":"std::bad_alloc Foo::beef foo::1234"}')).toEqual([]);
+        expect(publicAddresses('{"a":"::ffff:c0a8:0105","b":"::ffff:c000:020a","c":"::ffff:192.168.1.5","d":"0:0:0:0:0:0:0:1"}')).toEqual([]);
+        // Prose colon, dotted-IPv4 tail with port, ULA/link-local dotted public IPv4 tail, and duplicate-key nested JSON.
+        expect(publicAddresses('{"a":"Peer 2001:2::1: connection refused","b":"Peer ::ffff:c612:0001: refused"}')).toEqual([
+            '2001:2::1',
+            '::ffff:c612:0001'
+        ]);
+        expect(publicAddresses('{"a":"Peer 2001:2::198.18.0.1:563 failed","b":"Peer 2001:2::203.0.113.10:563 failed"}')).toEqual([
+            '2001:2::198.18.0.1',
+            '2001:2::203.0.113.10'
+        ]);
+        expect(publicAddresses('{"a":"fe80::198.18.0.1","b":"fd00::198.18.0.1"}')).toEqual([
+            'fe80::198.18.0.1',
+            'fd00::198.18.0.1'
+        ]);
+        expect(
+            publicAddresses(
+                JSON.stringify({
+                    payload: '{"peer":"198.18.0.1","peer":""}'
+                })
+            )
+        ).toEqual(['198.18.0.1']);
+        // 5-digit port on compressed mapped IPv6, label-colon prefixes, tight `:word` colons, and shadowed value matching `version`.
+        expect(
+            publicAddresses(
+                '{"a":"Peer ::ffff:c612:102:65535.","b":"host:2001:2::1","c":"Peer 2001:2::1:connection refused","d":"Peer ::ffff:c612:0001:denied"}'
+            )
+        ).toEqual(['::ffff:c612:102', '2001:2::1', '2001:2::1', '::ffff:c612:0001']);
+        expect(publicAddresses('{"peer":"\\u003198.18.0.1","peer":"ok","version":"198.18.0.1"}')).toEqual(['198.18.0.1']);
+        expect(publicAddresses('{"version":"198.18.0.1","other":"198.18.0.1","other":"safe"}')).toEqual(['198.18.0.1']);
+        // 8-group and compressed IPv6 with `:port:word` and numeric suffixes > 65535 / >= 6 digits.
+        expect(
+            publicAddresses(
+                '{"a":"socket=2001:2:0:1:0:2:0:3:563:bad","b":"Peer 2001:2::1:99999","c":"::ffff:c612:0001:99999","d":"2001:2:1:2:3:4:5:6:123456","e":"Peer 0:0:0::0:ffff:c612:1:563:bad","f":"Peer 2001:2::198.18.0.1:563:bad"}'
+            )
+        ).toEqual([
+            '2001:2:0:1:0:2:0:3',
+            '2001:2::1',
+            '::ffff:c612:0001',
+            '2001:2:1:2:3:4:5:6',
+            '0:0:0::0:ffff:c612:1',
+            '2001:2::198.18.0.1'
+        ]);
+    });
+
     it('flags an email that is not on a placeholder domain', () => {
         expect(realEmails('{"email":"someone@gmail.com","b":{"email":"user1@example.test"}}')).toEqual(['someone@gmail.com']);
         expect(realEmails('{"email":"a@example.com","email2":"x@y.nl","email":""}')).toEqual([]);
@@ -276,8 +552,58 @@ describe('the guard itself', () => {
         expect(querySecrets('{"url":"https://indexer.example.test/api?t=caps&api%6Bey=0123abcd"}')).toEqual(['&api%6Bey=0123abcd']);
         expect(querySecrets('{"a":"?passwd=a&secret=b&accessToken=c&session_id=d&q=e"}')).toEqual(['?passwd=a', '&secret=b', '&accessToken=c', '&session_id=d']);
         expect(querySecrets('{"a":"&secret=__REDACTED__ two&q=e"}')).toEqual(['&secret=__REDACTED__ two']);
-        expect(querySecrets(JSON.stringify({ a: '&secret=__REDACTED__"tail&q=e' }))).toEqual(['&secret=__REDACTED__\\"tail']);
-        expect(querySecrets(JSON.stringify({ additionalParameters: 'apikey=0123&q=e' }))).toEqual(['"apikey=0123']);
+        expect(querySecrets(JSON.stringify({ a: '&secret=__REDACTED__"tail&q=e' }))).toEqual(['&secret=__REDACTED__"tail']);
+        expect(querySecrets(JSON.stringify({ additionalParameters: 'apikey=0123&q=e' }))).toEqual(['apikey=0123']);
+    });
+
+    it('flags a credential in a query string across Unicode escapes, HTML entities, nested URLs, percent-encoding and tracker tokens', () => {
+        expect(querySecrets('{"url":"https://indexer.example.test/api?t=search\\u0026apikey=0123abcd"}')).toEqual(['&apikey=0123abcd']);
+        expect(querySecrets('{"url":"https://indexer.example.test/api\\u003fpasskey=secret"}')).toEqual(['?passkey=secret']);
+        expect(querySecrets('{"url":"https://indexer.example.test/api?api\\u006bey\\u003d0123abcd"}')).toEqual(['?apikey=0123abcd']);
+        expect(querySecrets('{"body":"{\\"url\\":\\"https://indexer.example.test/api?t=1\\\\u0026apikey=0123abcd\\"}"}')).toEqual([
+            '&apikey=0123abcd'
+        ]);
+        expect(querySecrets('{"body":"\\"https://indexer.example.test/api?\\\\u0061pikey=0123abcd\\""}')).toEqual(['?apikey=0123abcd']);
+        expect(querySecrets('{"body":"{\\"url\\":\\"https://indexer.example.test/api?apikey=__REDACTED__\\"}"}')).toEqual([]);
+        expect(querySecrets('{"a":"https://one.example.test/?q=ok https://two.example.test/?apikey=0123abcd"}')).toEqual(['?apikey=0123abcd']);
+        expect(querySecrets('{"a":"url=https://indexer.example.test/api?apikey=0123abcd"}')).toEqual(['?apikey=0123abcd']);
+        expect(querySecrets('{"a":"https://indexer.example.test/api?t=search&amp;apikey=0123abcd"}')).toEqual(['&amp;apikey=0123abcd']);
+        expect(querySecrets('{"a":"https://indexer.example.test/api?t=1;apikey=0123abcd#access_token=tok1"}')).toEqual([
+            ';apikey=0123abcd',
+            '#access_token=tok1'
+        ]);
+        expect(
+            querySecrets(
+                JSON.stringify({
+                    m: 'magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ftracker.example.test%2Fannounce%3Fpasskey%3DSECRET',
+                    g: 'https://tracker.example.test/torrents.php?action=download&authkey=AK&torrent_pass=TP'
+                })
+            )
+        ).toEqual(['?passkey=SECRET', '&authkey=AK', '&torrent_pass=TP']);
+        // Stray `%` must not blind percent-decoding; duplicate-key nested JSON, parentheses and hyphenated keys are caught.
+        expect(
+            querySecrets(
+                JSON.stringify({
+                    a: 'Download 50% failed for magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ftracker.example.test%2Fannounce%3Fpasskey%3DSECRET123',
+                    b: 'redirect=https%3A%2F%2Fexample.test%2Fa%3Fapi%6Bey%3Ddemo-value malformed%',
+                    c: '(api-key=SECRET456)',
+                    d: '{"url":"https://example.test/?apikey=demo-marker","url":""}',
+                    e: '?api-key=__REDACTED__)secret-tail',
+                    f: 'access-token=SECRET3&auth-token=SECRET4&nzb-key=SECRET5'
+                })
+            )
+        ).toEqual([
+            '?passkey=SECRET123',
+            '?apikey=demo-value malformed%',
+            '(api-key=SECRET456',
+            '?apikey=demo-marker',
+            '?api-key=__REDACTED__)secret-tail',
+            'access-token=SECRET3',
+            '&auth-token=SECRET4',
+            '&nzb-key=SECRET5'
+        ]);
+        expect(querySecrets('{"a":"(api-key=__REDACTED__)","b":"Auth failed (api-key=__REDACTED__) on server"}')).toEqual([]);
+        expect(querySecrets('{"url":"https://indexer.example.test/apikey=SECRET123"}')).toEqual(['/apikey=SECRET123']);
     });
 
     it('flags an indexer name that is not a placeholder', () => {

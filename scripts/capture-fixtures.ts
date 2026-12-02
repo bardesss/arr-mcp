@@ -53,10 +53,11 @@ import {
     anonymiseCleanuparrSeeker,
     anonymiseJellyfinSystemInfo,
     anonymiseProwlarrHistory,
-    anonymiseProwlarrIndexer,
+    anonymiseProwlarrIndexers,
     captureProwlarrIndexerStats,
     anonymiseSabnzbdServerStats,
-    captureSabnzbdWarnings
+    captureSabnzbdWarnings,
+    fetchSabnzbdWarnings
 } from './lib/identityCapture.ts';
 import { anonymiseShelfmarkConfig, anonymiseShelfmarkHistory, anonymiseShelfmarkReleases, anonymiseShelfmarkSearch, anonymiseShelfmarkSnapshot, anonymiseShelfmarkStatus } from './lib/shelfmarkCapture.ts';
 import {
@@ -837,11 +838,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'system-status', path: '/api/v1/system/status' },
         { name: 'health', path: '/api/v1/health' },
         { name: 'diskspace', path: '/api/v1/diskspace' },
-        {
-            name: 'indexer',
-            path: '/api/v1/indexer',
-            anonymise: body => (Array.isArray(body) ? (body as Row[]).map(anonymiseProwlarrIndexer) : body)
-        },
+        { name: 'indexer', path: '/api/v1/indexer', anonymise: anonymiseProwlarrIndexers },
         { name: 'indexerstatus', path: '/api/v1/indexerstatus' },
         { name: 'indexerstats', path: '/api/v1/indexerstats', anonymise: captureProwlarrIndexerStats },
         { name: 'history', path: '/api/v1/history?pageSize=20', anonymise: anonymiseProwlarrHistory },
@@ -1249,7 +1246,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'version', path: '/api?mode=version&output=json' },
         { name: 'queue', path: '/api?mode=queue&output=json' },
         { name: 'server-stats', path: '/api?mode=server_stats&output=json', anonymise: anonymiseSabnzbdServerStats },
-        { name: 'warnings', path: '/api?mode=warnings&output=json', anonymise: captureSabnzbdWarnings }
+        { name: 'warnings', fetch: fetchSabnzbdWarnings, anonymise: captureSabnzbdWarnings }
     ],
     nzbget: [
         { name: 'version', path: '/jsonrpc', body: { jsonrpc: '2.0', method: 'version', params: [], id: 1 } },
