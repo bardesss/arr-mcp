@@ -4,6 +4,7 @@ import { apiKeyHeader } from '../core/auth.ts';
 import { TtlCache } from '../core/cache.ts';
 import { ServiceHttp } from '../core/http.ts';
 import { arrItemId, type ArrIdKind } from './arrCommands.ts';
+import { registerArrGuardHttp } from './arrCommandGuard.ts';
 import { arrDiskSpace, arrFailedHealthChecks, arrScanState, arrVersion } from './arrSystem.ts';
 import { diagnoseConnection, type ArrDownloadClient, type ConnectionDiagnosis, type DiskSpace, type HealthCheck, type ScanState } from './types.ts';
 
@@ -28,6 +29,7 @@ export abstract class ArrAdapterBase {
     readonly type: ServiceId;
     readonly instance: string | undefined;
     readonly id: string;
+    readonly backendKey: string;
     protected readonly http: ServiceHttp;
 
     /** The whole-library read shared by `search(_, 'library')` and `listLibrary`.
@@ -50,6 +52,8 @@ export abstract class ArrAdapterBase {
         // indistinguishable failures.
         this.id = instanceId(type, config.name);
         this.http = new ServiceHttp(this.id, config, apiKeyHeader('X-Api-Key', config.api_key), fetchImpl, opts);
+        this.backendKey = this.http.endpointKey;
+        registerArrGuardHttp(this, this.http);
     }
 
     async getVersion(): Promise<string> {

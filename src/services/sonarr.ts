@@ -29,8 +29,8 @@ import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from '
 import {
     listArrImportCandidates,
     planArrEpisodeRemap,
-    runArrEpisodeRemap,
-    runArrManualImport
+    runArrManualImport,
+    startArrEpisodeRemap
 } from './arrManualImport.ts';
 import { readArrForUpdate, updateArrMedia } from './arrUpdate.ts';
 import { deleteArrMedia, readArrQueue, readSonarrCalendar, removeArrQueueItem, sonarrCalendarPath } from './arrQueue.ts';
@@ -46,6 +46,7 @@ import {
     type BlocklistEntry,
     type IndexerSeedCriteria,
     type SeedCriteriaCapable,
+    type SentWrite,
     type CalendarCapable,
     type CalendarEntry,
     type DiskSpaceCapable,
@@ -342,16 +343,26 @@ export class SonarrAdapter
         return listArrImportCandidates(this.http, this.id, 'series', downloadId, mapping);
     }
 
-    async runManualImport(downloadId: string, mapping?: ImportMapping[], paths?: string[]): Promise<CommandHandle> {
-        return runArrManualImport(this.http, this.id, 'series', downloadId, mapping, paths);
+    async runManualImport(
+        downloadId: string,
+        mapping?: ImportMapping[],
+        paths?: string[],
+        expectedTargets?: readonly { path: string; matchedId: number }[]
+    ): Promise<CommandHandle> {
+        return runArrManualImport(this.http, this.id, 'series', downloadId, mapping, paths, expectedTargets, this);
     }
 
     async planEpisodeRemap(seriesId: string, reassignments: EpisodeReassignment[]): Promise<EpisodeRemapPlan> {
         return planArrEpisodeRemap(this.http, this.id, seriesId, reassignments);
     }
 
+    async startEpisodeRemap(seriesId: string, reassignments: EpisodeReassignment[]): Promise<SentWrite<EpisodeRemapOutcome>> {
+        return startArrEpisodeRemap(this.http, this.id, seriesId, reassignments, this);
+    }
+
     async runEpisodeRemap(seriesId: string, reassignments: EpisodeReassignment[]): Promise<EpisodeRemapOutcome> {
-        return runArrEpisodeRemap(this.http, this.id, seriesId, reassignments);
+        const sent = await this.startEpisodeRemap(seriesId, reassignments);
+        return sent.wait();
     }
 
     async refreshItem(id: string): Promise<CommandHandle> {

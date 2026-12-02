@@ -197,6 +197,7 @@ export class TransmissionAdapter
     readonly endpoint: string;
     readonly instance: string | undefined;
     readonly id: string;
+    readonly backendKey: string;
     readonly #http: ServiceHttp;
     /** One session-get serves the disk check, seed limits and speed limit of a get_stack_health pass. */
     readonly #sessionRead = cached(SHORT_READ_TTL_MS, () => this.#readSession());
@@ -214,6 +215,7 @@ export class TransmissionAdapter
             }),
             fetchImpl
         );
+        this.backendKey = this.#http.endpointKey;
     }
 
     async getVersion(): Promise<string> {

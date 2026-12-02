@@ -536,6 +536,10 @@ export function registerTorrentTools(server: McpServer, context: WriteContext, a
             'Has qBittorrent verify torrents against the data on disk: the usual next step for a torrent at `missing files` once its data is back. `resume_if_complete` watches about 45 seconds and starts stopped ones found complete, unless a later write or no-op came first (`left_stopped`); slower: still checking. Previews first. Field reference: arr://docs/recheck_torrents.',
         inputSchema: RecheckInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
+        laneKey: ({ instance }) => {
+            const client = clientOf(adapters, instance);
+            return client.backendKey ?? client.id;
+        },
         operation: 'recheck_torrents',
         tier: ({ allow_removal }) => (allow_removal ? 'destructive' : 'safe'),
 
@@ -637,6 +641,10 @@ export function registerTorrentTools(server: McpServer, context: WriteContext, a
             'Adds a torrent to qBittorrent from a `magnet`, a `url` of a .torrent file, or the file itself as `torrent_base64`, into an existing `category` and a `save_path` inside the allowed paths. The preview names where it will land and warns when an *arr watches that category. Nothing vets the torrent, and no *arr imports it unless it watches the category. Safe tier: undo with remove_queue_item. Previews first; the confirm token is bound to that exact source. Field reference: arr://docs/add_torrent.',
         inputSchema: AddTorrentInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
+        laneKey: ({ instance }) => {
+            const client = clientOf(adapters, instance);
+            return client.backendKey ?? client.id;
+        },
         operation: 'add_torrent',
         tier: ({ allow_removal }) => (allow_removal ? 'destructive' : 'safe'),
 
@@ -703,6 +711,10 @@ export function registerTorrentTools(server: McpServer, context: WriteContext, a
             'Points a torrent at a new save path inside the allowed paths. qBittorrent moves what is at the old path, so without `move_files` this is only for a torrent at `missing files`, fetching metadata, or with unfinished data in the incomplete folder, and not if dropping automatic management gathers its files first. After a `missing files` repoint with metadata, run recheck_torrents. `move_files: true` moves data and needs `destructive`. Previews first; confirm to apply. Field reference: arr://docs/set_torrent_location.',
         inputSchema: LocationInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
+        laneKey: ({ instance }) => {
+            const client = clientOf(adapters, instance);
+            return client.backendKey ?? client.id;
+        },
         operation: 'set_torrent_location',
         tier: ({ move_files }) => (move_files ? 'destructive' : 'safe'),
 
@@ -839,6 +851,10 @@ export function registerTorrentTools(server: McpServer, context: WriteContext, a
             'Renames one file inside a torrent, on disk and in qBittorrent. The new name stays inside the torrent\'s own folder. Take `old_path` from get_queue at `detail: "full"`. Safe tier: rename it back to undo. Previews first; confirm to apply. Field reference: arr://docs/rename_torrent_file.',
         inputSchema: RenameInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
+        laneKey: ({ instance }) => {
+            const client = clientOf(adapters, instance);
+            return client.backendKey ?? client.id;
+        },
         operation: 'rename_torrent_file',
         tier: 'safe',
 
@@ -880,6 +896,10 @@ export function registerTorrentTools(server: McpServer, context: WriteContext, a
             'Changes the category of a torrent, or clears it with an empty string. The category must already exist. The preview warns when an *arr watches the old or new category. If the change would relocate an automatically managed torrent it is refused unless `move_files: true`, and a category whose share limits would remove the torrent unless `allow_removal: true`; each needs `destructive`. Previews first; confirm to apply. Field reference: arr://docs/set_torrent_category.',
         inputSchema: CategoryInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
+        laneKey: ({ instance }) => {
+            const client = clientOf(adapters, instance);
+            return client.backendKey ?? client.id;
+        },
         operation: 'set_torrent_category',
         tier: ({ move_files, allow_removal }) => (move_files || allow_removal ? 'destructive' : 'safe'),
 
@@ -983,6 +1003,10 @@ export function registerTorrentTools(server: McpServer, context: WriteContext, a
             'Has qBittorrent announce one torrent to its trackers now, for a tracker that has not caught up or a torrent short of peers. Trackers rate-limit announces, so do not repeat it in a loop. Previews first; confirm to apply. Field reference: arr://docs/reannounce_torrent.',
         inputSchema: ReannounceInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
+        laneKey: ({ instance }) => {
+            const client = clientOf(adapters, instance);
+            return client.backendKey ?? client.id;
+        },
         operation: 'reannounce_torrent',
         tier: 'safe',
 

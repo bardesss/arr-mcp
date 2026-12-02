@@ -9,7 +9,15 @@ import { permissionSourceFrom, type WriteTier } from '../src/core/permissions.ts
 import { cappedTo } from '../src/mcp/scopes.ts';
 import type { LibraryLoader } from '../src/tools/library.ts';
 import type { CrossChecker, CrossCheckProfile } from '../src/tools/crossChecks.ts';
-import { rawTarget, registerWriteTool, type AfterWrite, type WritePlan, type WriteToolResult } from '../src/tools/write.ts';
+import {
+    rawTarget,
+    registerWriteTool,
+    type AfterWrite,
+    type LaneEntered,
+    type PrepareConfirmContext,
+    type WritePlan,
+    type WriteToolResult
+} from '../src/tools/write.ts';
 
 /**
  * A stand-in for McpServer that keeps the one behaviour the harness depends on:
@@ -59,7 +67,12 @@ type Harness = ReturnType<typeof buildHarness>;
 function buildHarness(
     opts: {
         permissions?: Partial<Record<ServiceId, AnyServiceConfig>>;
-        plan?: WritePlan | ((args: { id: string }) => Promise<WritePlan>);
+        plan?: WritePlan | ((args: { id: string }, adapter: undefined, prepared?: unknown) => Promise<WritePlan>);
+        prepareConfirm?: (
+            args: { id: string },
+            adapter: undefined,
+            ctx: PrepareConfirmContext<unknown>
+        ) => Promise<LaneEntered>;
         route?: (args: { id: string }) => string;
         apply?: (plan: WritePlan, args: { id: string }) => Promise<unknown>;
         afterWrite?: (sent: unknown, then: AfterWrite) => Promise<unknown>;
@@ -103,6 +116,7 @@ function buildHarness(
             service: opts.route ?? 'radarr',
             operation: 'delete_movie',
             tier: opts.tier ?? 'destructive',
+            ...(opts.prepareConfirm === undefined ? {} : { prepareConfirm: opts.prepareConfirm }),
             plan,
             apply,
             ...(opts.afterWrite === undefined ? {} : { afterWrite: opts.afterWrite }),
@@ -1606,6 +1620,124 @@ describe('write tool harness: the instance is free once the write is sent (#12)'
         }
         await expect(noopCall).rejects.toThrow(/still changing while this request was being planned\. Call delete_media again/);
         expect(planCount).toBe(4);
+    });
+});
+
+describe('write tool harness: prepareConfirm runs slow reads outside the lane (#32)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    function gate(): { open: () => void; opened: Promise<void> } {
+        let open = () => {};
+        const opened = new Promise<void>(resolve => {
+            open = resolve;
+        });
+        return { open, opened };
+    }
+    const settled = () => new Promise(resolve => setTimeout(resolve, 20));
+
+    it('lets another confirmed write apply while prepareConfirm waits past 30 seconds, then enters the lane', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const search = gate();
+        const log: string[] = [];
+        const h = buildHarness({
+            prepareConfirm: async ({ id }, _adapter, ctx) => {
+                log.push(`prepare ${id}`);
+                if (id === '5') await search.opened;
+                return ctx.enter({ ...PLAN, target: id });
+            },
+            plan: ({ id }, _adapter, prepared) => {
+                log.push(`plan ${id}`);
+                return Promise.resolve((prepared as WritePlan | undefined) ?? { ...PLAN, target: id });
+            },
+            apply: (_plan, { id }) => {
+                log.push(`apply ${id}`);
+                return Promise.resolve({ id });
+            }
+        });
+        const t5 = (await h.call('delete_media', { id: '5' })).structuredContent.confirm_token;
+        const t9 = (await h.call('delete_media', { id: '9' })).structuredContent.confirm_token;
+        log.length = 0;
+
+        const first = h.call('delete_media', { id: '5', confirm: t5 });
+        const second = h.call('delete_media', { id: '9', confirm: t9 });
+        await vi.advanceTimersByTimeAsync(31_000);
+
+        const doneSecond = await second;
+        expect(doneSecond.structuredContent.applied).toBe(true);
+        expect(log).toContain('prepare 5');
+        expect(log).not.toContain('apply 5');
+
+        search.open();
+        const doneFirst = await first;
+        expect(doneFirst.structuredContent.applied).toBe(true);
+        expect(log.slice(-2)).toEqual(['plan 5', 'apply 5']);
+    });
+
+    it('records one denied audit row and leaves the token unspent when prepareConfirm fails or cancels before enter', async () => {
+        const abort = new AbortController();
+        const search = gate();
+        let shouldFail = true;
+        const h = buildHarness({
+            prepareConfirm: async ({ id }, _adapter, ctx) => {
+                if (id === 'fail' && shouldFail) {
+                    shouldFail = false;
+                    throw new ServiceError('NotFound', 'radarr', 'release expired');
+                }
+                if (id === 'cancel') {
+                    await search.opened;
+                    if (ctx.signal?.aborted === true) throw ctx.unspent('cancelled mid-search');
+                }
+                return ctx.enter({ ...PLAN, target: id });
+            },
+            plan: ({ id }, _adapter, prepared) => Promise.resolve((prepared as WritePlan | undefined) ?? { ...PLAN, target: id })
+        });
+
+        const failToken = (await h.call('delete_media', { id: 'fail' })).structuredContent.confirm_token;
+        await expect(h.call('delete_media', { id: 'fail', confirm: failToken })).rejects.toThrow(/release expired/);
+        expect(outcomes(h)).toEqual(['unconfirmed', 'denied']);
+        // Token stayed unspent and still applies on retry.
+        const retried = await h.call('delete_media', { id: 'fail', confirm: failToken });
+        expect(retried.structuredContent.applied).toBe(true);
+
+        const cancelToken = (await h.call('delete_media', { id: 'cancel' })).structuredContent.confirm_token;
+        const cancelled = h.call('delete_media', { id: 'cancel', confirm: cancelToken }, abort.signal);
+        await settled();
+        abort.abort();
+        search.open();
+        await expect(cancelled).rejects.toThrow(/Not applied: cancelled mid-search/);
+        // Single denied audit row for the cancellation, not two.
+        expect(outcomes(h).filter(o => o === 'denied')).toHaveLength(2);
+        // Token still unspent.
+        const appliedAfterCancel = await h.call('delete_media', { id: 'cancel', confirm: cancelToken });
+        expect(appliedAfterCancel.structuredContent.applied).toBe(true);
+    });
+
+    it('refuses a second enter call inside prepareConfirm', async () => {
+        const h = buildHarness({
+            prepareConfirm: async ({ id }, _adapter, ctx) => {
+                await ctx.enter({ ...PLAN, target: id });
+                return ctx.enter({ ...PLAN, target: id });
+            },
+            plan: ({ id }, _adapter, prepared) => Promise.resolve((prepared as WritePlan | undefined) ?? { ...PLAN, target: id })
+        });
+        const token = (await h.call('delete_media', { id: '5' })).structuredContent.confirm_token;
+        await expect(h.call('delete_media', { id: '5', confirm: token })).rejects.toThrow(/called enter more than once/);
+    });
+
+    it('still settles afterWrite and the audit row if prepareConfirm throws after enter succeeded', async () => {
+        const afterWrite = vi.fn(async () => ({ cleaned: true }));
+        const h = buildHarness({
+            prepareConfirm: async ({ id }, _adapter, ctx) => {
+                await ctx.enter({ ...PLAN, target: id });
+                throw new Error('cleanup failed after enter');
+            },
+            plan: ({ id }, _adapter, prepared) => Promise.resolve((prepared as WritePlan | undefined) ?? { ...PLAN, target: id }),
+            afterWrite
+        });
+        const token = (await h.call('delete_media', { id: '5' })).structuredContent.confirm_token;
+        await expect(h.call('delete_media', { id: '5', confirm: token })).rejects.toThrow(/cleanup failed after enter/);
+        expect(afterWrite).toHaveBeenCalledTimes(1);
+        expect(outcomes(h)).toEqual(['unconfirmed', 'applied']);
     });
 });
 

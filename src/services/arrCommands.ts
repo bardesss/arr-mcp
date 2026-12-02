@@ -37,17 +37,18 @@ export async function postArrCommand(
     service: string,
     body: Record<string, unknown> & { name: string }
 ): Promise<CommandHandle> {
-    const queued = await http.post<RawCommand>(`${http.apiRoot}/command`, body);
+    const raw = await http.post<RawCommand | null | undefined>(`${http.apiRoot}/command`, body);
+    const queued = raw !== null && typeof raw === 'object' ? raw : undefined;
     // Left out rather than handed back as 0, which would tell the model to
-    // follow a command nothing will ever list. The command is queued all the
-    // same, so it is not an error; a caller that has to wait on it gets one
-    // from `awaitArrCommand`.
-    const id = Number.isInteger(queued.id) && (queued.id ?? 0) > 0 ? (queued.id as number) : undefined;
+    // follow a command nothing will ever list. A `2xx` response carrying `null`
+    // or a non-object also routes through the missing-id path so callers retain
+    // their ambiguous-POST guard instead of throwing a plain TypeError.
+    const id = queued !== undefined && Number.isInteger(queued.id) && (queued.id ?? 0) > 0 ? (queued.id as number) : undefined;
     return {
         service,
         ...(id === undefined ? {} : { commandId: id }),
-        name: queued.name ?? body.name,
-        ...(typeof queued.status === 'string' ? { status: queued.status } : {})
+        name: typeof queued?.name === 'string' && queued.name !== '' ? queued.name : body.name,
+        ...(typeof queued?.status === 'string' ? { status: queued.status } : {})
     };
 }
 
@@ -80,6 +81,7 @@ const FOLLOWABLE = new Set([
     'RefreshSeries',
     'RenameMovie',
     'RenameSeries',
+    'RenameFiles',
     'RefreshArtist',
     'RenameArtist',
     'ManualImport',
@@ -219,7 +221,7 @@ export const COMMAND_WAIT_MS = 180_000;
 
 /** Sonarr's terminal states. `completed` is not success on its own: see
  *  `renamedCount` below for the command that lies about it. */
-const SETTLED = new Set(['completed', 'failed', 'aborted', 'cancelled']);
+export const SETTLED_COMMAND_STATUSES = new Set(['completed', 'failed', 'aborted', 'cancelled', 'orphaned']);
 
 type RawCommandDetail = RawCommand & { message?: string; result?: string };
 
@@ -235,12 +237,12 @@ export async function awaitArrCommand(
     sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))
 ): Promise<{ status: string; result?: string; message?: string }> {
     if (commandId === undefined || !Number.isInteger(commandId) || commandId <= 0) throw noCommandId(service);
-    const deadline = Date.now() + COMMAND_WAIT_MS;
+    const deadline = performance.now() + COMMAND_WAIT_MS;
 
     for (;;) {
         const row = await http.get<RawCommandDetail>(`${http.apiRoot}/command/${commandId}`);
-        const status = (row.status ?? 'unknown').toLowerCase();
-        if (SETTLED.has(status)) {
+        const status = (row.status ?? 'unknown').trim().toLowerCase();
+        if (SETTLED_COMMAND_STATUSES.has(status)) {
             return {
                 status,
                 ...(row.result === undefined ? {} : { result: row.result }),
@@ -248,7 +250,7 @@ export async function awaitArrCommand(
             };
         }
 
-        if (Date.now() >= deadline) {
+        if (performance.now() >= deadline) {
             throw new ServiceError(
                 'Timeout',
                 service,

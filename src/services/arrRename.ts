@@ -3,7 +3,8 @@ import { fenceText } from '../core/fence.ts';
 import type { ServiceHttp } from '../core/http.ts';
 import { logger } from '../core/logger.ts';
 import { awaitArrCommand, postArrCommand, renamedCount } from './arrCommands.ts';
-import type { HealthCheck } from './types.ts';
+import { isAmbiguousTransportError, registerPendingArrCommand } from './arrCommandGuard.ts';
+import type { CommandHandle, HealthCheck, SentWrite } from './types.ts';
 
 /**
  * Renaming a set of files whose names are each other's.
@@ -276,10 +277,32 @@ const renamePass = async (
     service: string,
     seriesId: number,
     fileIds: number[],
-    remedy: string
+    remedy: string,
+    owner: object
 ): Promise<number | undefined> => {
-    const queued = await postArrCommand(http, service, { name: 'RenameFiles', seriesId, files: fileIds });
-    const settled = await awaitArrCommand(http, service, queued.commandId);
+    const guard = registerPendingArrCommand(owner, http, {
+        service,
+        kind: 'series',
+        itemId: String(seriesId),
+        commandName: 'RenameFiles'
+    });
+    let queued: CommandHandle;
+    try {
+        queued = await postArrCommand(http, service, { name: 'RenameFiles', seriesId, files: fileIds });
+    } catch (err) {
+        if (isAmbiguousTransportError(err)) guard.markAmbiguousPost();
+        else guard.markSettled();
+        throw err;
+    }
+    guard.setCommandId(queued.commandId);
+    let settled: Awaited<ReturnType<typeof awaitArrCommand>>;
+    try {
+        settled = await awaitArrCommand(http, service, queued.commandId);
+    } catch (err) {
+        guard.markUnsettled();
+        throw err;
+    }
+    guard.markSettled();
     if (settled.status !== 'completed') {
         throw new ServiceError('UpstreamError', service, `${service}'s RenameFiles command ended ${settled.status}`, { remedy });
     }
@@ -293,7 +316,9 @@ type TwoPassResult = {
 };
 
 /**
- * Renames a rotated set, through a temporary naming format.
+ * Runs the first pass under a temporary naming format and puts the real format
+ * back, then posts the second `RenameFiles` and hands back a `wait` for it so
+ * the instance's write lane can be released once the format is restored (#30).
  *
  * Both passes are sent for the whole set rather than one file at a time. The
  * cheaper-looking alternative (break the cycle at one file and let the rest
@@ -305,13 +330,14 @@ type TwoPassResult = {
  * `readFormat` on the next run, because a `finally` does not run when the
  * process is killed.
  */
-export async function renameThroughTemporaryFormat(
+export async function startRenameThroughTemporaryFormat(
     http: ServiceHttp,
     service: string,
     seriesId: number,
     seriesType: string | undefined,
-    fileIds: number[]
-): Promise<TwoPassResult> {
+    fileIds: number[],
+    owner: object = http
+): Promise<SentWrite<TwoPassResult>> {
     await assertQueueClear(http, service);
 
     const key = namingFormatKey(seriesType);
@@ -325,7 +351,8 @@ export async function renameThroughTemporaryFormat(
             service,
             seriesId,
             fileIds,
-            `The naming format has been put back. The reassignment is applied and correct; the filenames are not. Check ${service}'s log, then run trigger_scan with action "rename" on this series.`
+            `The naming format has been put back. The reassignment is applied and correct; the filenames are not. Check ${service}'s log, then run trigger_scan with action "rename" on this series.`,
+            owner
         );
         if (first !== undefined && first < fileIds.length) {
             throw new ServiceError(
@@ -342,27 +369,72 @@ export async function renameThroughTemporaryFormat(
     }
 
     // Second pass under the real format: every destination is free now,
-    // because the first pass moved every one of these files off it.
-    const second = await renamePass(
-        http,
+    // because the first pass moved every one of these files off it. The
+    // command is pre-registered before POST so conflicting same-series writes
+    // stay guarded across the POST and after the write lane is released.
+    const guard = registerPendingArrCommand(owner, http, {
         service,
-        seriesId,
-        fileIds,
-        `The naming format is back to what it was, but these files may still carry "${RENAME_MARKER.trim()}". Check ${service}'s log, then run trigger_scan with action "rename" on this series to finish it.`
-    );
-
-    // The command's own count is not trusted alone: a build that stops sending
-    // the message reports undefined, and two undefineds would otherwise read as
-    // every file renamed. Sonarr's own list of what still wants a different
-    // name is the ground truth, and is read whenever it can be.
-    const short = (await stillMisnamed(http, seriesId, fileIds)) ?? (second === undefined ? 0 : fileIds.length - second);
-    const renamed = fileIds.length - short;
-
-    if (short > 0) {
-        throw new ServiceError('UpstreamError', service, `${service} left ${short} file(s) under a temporary name`, {
-            remedy: `The naming format is back to what it was, and every file is still on disk, but ${short} of them is not named as it should be, and may still carry "${RENAME_MARKER.trim()}". Run trigger_scan with action "rename" on this series to finish it.`
-        });
+        kind: 'series',
+        itemId: String(seriesId),
+        commandName: 'RenameFiles'
+    });
+    let queued: CommandHandle;
+    try {
+        queued = await postArrCommand(http, service, { name: 'RenameFiles', seriesId, files: fileIds });
+    } catch (err) {
+        if (isAmbiguousTransportError(err)) guard.markAmbiguousPost();
+        else guard.markSettled();
+        throw err;
     }
+    guard.setCommandId(queued.commandId);
+    const secondPassRemedy = `The naming format is back to what it was, but these files may still carry "${RENAME_MARKER.trim()}". Check ${service}'s log, then run trigger_scan with action "rename" on this series to finish it.`;
 
-    return { renamed, caughtInWindow: await importsDuring(http, service, importedBefore) };
+    return {
+        wait: async () => {
+            let settled: Awaited<ReturnType<typeof awaitArrCommand>>;
+            try {
+                settled = await awaitArrCommand(http, service, queued.commandId);
+            } catch (err) {
+                guard.markUnsettled();
+                throw err;
+            }
+            try {
+                if (settled.status !== 'completed') {
+                    throw new ServiceError('UpstreamError', service, `${service}'s RenameFiles command ended ${settled.status}`, {
+                        remedy: secondPassRemedy
+                    });
+                }
+                const second = renamedCount(settled.message);
+
+                // The command's own count is not trusted alone: a build that stops sending
+                // the message reports undefined, and two undefineds would otherwise read as
+                // every file renamed. Sonarr's own list of what still wants a different
+                // name is the ground truth, and is read whenever it can be.
+                const short = (await stillMisnamed(http, seriesId, fileIds)) ?? (second === undefined ? 0 : fileIds.length - second);
+                const renamed = fileIds.length - short;
+
+                if (short > 0) {
+                    throw new ServiceError('UpstreamError', service, `${service} left ${short} file(s) under a temporary name`, {
+                        remedy: `The naming format is back to what it was, and every file is still on disk, but ${short} of them is not named as it should be, and may still carry "${RENAME_MARKER.trim()}". Run trigger_scan with action "rename" on this series to finish it.`
+                    });
+                }
+
+                return { renamed, caughtInWindow: await importsDuring(http, service, importedBefore) };
+            } finally {
+                guard.markSettled();
+            }
+        }
+    };
+}
+
+/** Renames a rotated set, through a temporary naming format, waiting until both passes settle. */
+export async function renameThroughTemporaryFormat(
+    http: ServiceHttp,
+    service: string,
+    seriesId: number,
+    seriesType: string | undefined,
+    fileIds: number[]
+): Promise<TwoPassResult> {
+    const sent = await startRenameThroughTemporaryFormat(http, service, seriesId, seriesType, fileIds);
+    return sent.wait();
 }

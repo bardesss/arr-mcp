@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import type { ServiceId } from '../config/schema.ts';
 import { ServiceError } from '../core/errors.ts';
+import { assertNoPendingArrCommand } from '../services/arrCommandGuard.ts';
 import { hasBookDelete, hasMediaDelete, hasMediaDetails, type BookDeleteCapable, type MediaDeleteCapable, type ServiceAdapter } from '../services/types.ts';
 import { arrSubject } from './crossChecks.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
@@ -166,6 +167,11 @@ export function registerDeleteMedia(
             }
             if (!hasMediaDetails(adapter)) {
                 throw new ServiceError('NotFound', service, `${service} cannot describe its own items`);
+            }
+            if (adapter.type === 'sonarr') {
+                await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'series', itemId: id });
+            } else if (adapter.type === 'lidarr') {
+                await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'artist', itemId: id });
             }
 
             // The read that makes the preview approvable, and that fails

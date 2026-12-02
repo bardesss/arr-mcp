@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
+import { assertNoPendingArrCommand } from '../services/arrCommandGuard.ts';
 import { hasEpisodeFiles, type EpisodeSummary, type ServiceAdapter } from '../services/types.ts';
 import { arrSubject } from './crossChecks.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
@@ -61,6 +62,9 @@ export function registerDeleteEpisodeFiles(
                 throw new Error(
                     'Give either `season` or `episodes`. There is no whole-series form here; use delete_media with `delete_files: true` for that.'
                 );
+            }
+            if (adapter.type === 'sonarr') {
+                await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'series', itemId: id });
             }
 
             // Episodes on both paths, not just the `episodes` one. The

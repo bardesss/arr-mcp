@@ -6,7 +6,7 @@ import { serviceOf } from '../config/schema.ts';
 import { ServiceError } from '../core/errors.ts';
 import { guidForText } from '../core/fence.ts';
 import { DetailSchema, LimitSchema, OffsetSchema, PagedOutputSchema, READ_ONLY, applyLimit, listText, toolInput, type DetailLevel } from '../core/shape.ts';
-import { RELEASE_SEARCH_TIMEOUT_MS } from '../services/arrRelease.ts';
+import { RELEASE_SEARCH_TIMEOUT_MS, runWithReleaseSearchSignal } from '../services/arrRelease.ts';
 import { hasReleaseSearch, type ReleaseCandidate, type ServiceAdapter } from '../services/types.ts';
 import { managedIdByTitle } from './byTitle.ts';
 import type { LibraryLoader } from './library.ts';
@@ -170,23 +170,26 @@ export function registerGetReleases(
             outputSchema: PagedOutputSchema,
             inputSchema: GetReleasesInput
         },
-        async ({ service, instance, title, id: given, season, episode, album, detail, limit, offset }) => {
+        async ({ service, instance, title, id: given, season, episode, album, detail, limit, offset }, ctx?: unknown) => {
             if ((given === undefined) === (title === undefined)) throw new Error('Pass either `id` or `title`, not both.');
             let id: string;
             if (given !== undefined) id = given;
             else if (loader === undefined) throw new Error('`title` cannot be resolved here; pass `id`.');
             else id = await managedIdByTitle(adapters, loader, title as string, resolveInstance(adapters, service, instance).id);
-            const result = await buildGetReleases(adapters, {
-                service,
-                ...(instance === undefined ? {} : { instance }),
-                id,
-                ...(season === undefined ? {} : { season }),
-                ...(episode === undefined ? {} : { episode }),
-                ...(album === undefined ? {} : { album }),
-                detail,
-                limit,
-                offset
-            });
+            const signal = (ctx as { mcpReq?: { signal?: AbortSignal } } | undefined)?.mcpReq?.signal;
+            const result = await runWithReleaseSearchSignal(signal, () =>
+                buildGetReleases(adapters, {
+                    service,
+                    ...(instance === undefined ? {} : { instance }),
+                    id,
+                    ...(season === undefined ? {} : { season }),
+                    ...(episode === undefined ? {} : { episode }),
+                    ...(album === undefined ? {} : { album }),
+                    detail,
+                    limit,
+                    offset
+                })
+            );
             const rejectedCount = result.items.filter(r => r.rejected).length;
             const summary =
                 `${result.returned} of ${result.total} release${result.returned === 1 ? '' : 's'} for ${service} ${id}` +

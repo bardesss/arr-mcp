@@ -9,6 +9,7 @@ import type { IndexInput } from '../core/resolver.ts';
 import { readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFolders, readTagNames, readTags, tagLabels } from './arrAdd.ts';
 import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from './arrBlocklist.ts';
 import { awaitArrCommand, postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
+import { isAmbiguousTransportError, registerPendingArrCommand } from './arrCommandGuard.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
 import { findArrHistoryForFail, markArrHistoryFailed, readArrHistory, readArrRedownloadFailedConfig } from './arrHistory.ts';
 import { listArrImportCandidates, runArrManualImport } from './arrManualImport.ts';
@@ -38,6 +39,7 @@ import {
     type DownloadTraceCapable,
     type IndexerSeedCriteria,
     type SeedCriteriaCapable,
+    type SentWrite,
     type ArrQualityProfileRecord,
     type ProfileDiagnosticsCapable,
     type ProfileDiagnosticsData,
@@ -528,11 +530,13 @@ export class LidarrAdapter
         const artist = album.artist?.artistName;
         const year = yearOf(album.releaseDate);
 
+        const artistId = album.artistId ?? album.artist?.id;
         return {
             label: `${title}${artist === undefined ? '' : ` by ${fenceText(artist, { service: this.id, field: 'artist' })}`}${
                 year === undefined ? '' : ` (${year})`
             }`,
-            monitored: album.monitored ?? false
+            monitored: album.monitored ?? false,
+            ...(typeof artistId === 'number' && Number.isInteger(artistId) && artistId > 0 ? { artistId } : {})
         };
     }
 
@@ -719,8 +723,13 @@ export class LidarrAdapter
         return listArrImportCandidates(this.http, this.id, 'artist', downloadId, mapping);
     }
 
-    async runManualImport(downloadId: string, mapping?: ImportMapping[], paths?: string[]): Promise<CommandHandle> {
-        return runArrManualImport(this.http, this.id, 'artist', downloadId, mapping, paths);
+    async runManualImport(
+        downloadId: string,
+        mapping?: ImportMapping[],
+        paths?: string[],
+        expectedTargets?: readonly { path: string; matchedId: number }[]
+    ): Promise<CommandHandle> {
+        return runArrManualImport(this.http, this.id, 'artist', downloadId, mapping, paths, expectedTargets, this);
     }
 
     async listCommands(): Promise<CommandStatus[]> {
@@ -1002,30 +1011,73 @@ export class LidarrAdapter
     }
 
     /**
+     * Posts Lidarr's `RetagFiles` command and registers it as pending before
+     * returning a `wait` for it to settle, so the write harness can hand the
+     * Lidarr lane on while conflicting same-artist plans stay guarded (#30).
+     */
+    async startRetagFiles(id: string, trackFileIds: readonly number[]): Promise<SentWrite<RetagRun>> {
+        const artistId = this.numericId('artist', id);
+        // Pre-register before POST so no alias or concurrent plan can slip in
+        // while the POST itself is in flight.
+        const guard = registerPendingArrCommand(this, this.http, {
+            service: this.id,
+            kind: 'artist',
+            itemId: String(artistId),
+            commandName: 'RetagFiles'
+        });
+        let handle: CommandHandle;
+        try {
+            handle = await postArrCommand(this.http, this.id, { name: 'RetagFiles', artistId, files: [...trackFileIds] });
+        } catch (err) {
+            if (isAmbiguousTransportError(err)) {
+                guard.markAmbiguousPost();
+            } else {
+                guard.markSettled();
+            }
+            throw err;
+        }
+        guard.setCommandId(handle.commandId);
+        let settled = false;
+        return {
+            wait: async () => {
+                let row: Awaited<ReturnType<typeof awaitArrCommand>>;
+                try {
+                    // A handle with no id refuses here: queued all the same, so it can still run.
+                    row = await awaitArrCommand(this.http, this.id, handle.commandId);
+                } catch (err) {
+                    guard.markUnsettled();
+                    return {
+                        settled: false,
+                        ...(handle.commandId === undefined ? {} : { commandId: handle.commandId }),
+                        reason: err instanceof Error ? err.message : String(err)
+                    };
+                }
+                settled = true;
+                return {
+                    settled: true,
+                    status: row.status,
+                    ...(row.message === undefined ? {} : { message: fenceText(row.message, { service: this.id, field: 'message' }) })
+                };
+            },
+            release: () => {
+                if (settled) guard.markSettled();
+            }
+        };
+    }
+
+    /**
      * `RetagFiles` for those track files, waited on. It writes with `force`, so
      * it runs whatever "Tag Audio Files with Metadata" says, as Lidarr's own
      * Retag button does (`AudioTagService`). Once Lidarr has queued it, a wait
      * that fails is not a write that failed: the command can still run.
      */
     async retagFiles(id: string, trackFileIds: readonly number[]): Promise<RetagRun> {
-        const artistId = this.numericId('artist', id);
-        const handle = await postArrCommand(this.http, this.id, { name: 'RetagFiles', artistId, files: [...trackFileIds] });
-        let row: Awaited<ReturnType<typeof awaitArrCommand>>;
+        const sent = await this.startRetagFiles(id, trackFileIds);
         try {
-            // A handle with no id refuses here: queued all the same, so it can still run.
-            row = await awaitArrCommand(this.http, this.id, handle.commandId);
-        } catch (err) {
-            return {
-                settled: false,
-                ...(handle.commandId === undefined ? {} : { commandId: handle.commandId }),
-                reason: err instanceof Error ? err.message : String(err)
-            };
+            return await sent.wait();
+        } finally {
+            sent.release?.();
         }
-        return {
-            settled: true,
-            status: row.status,
-            ...(row.message === undefined ? {} : { message: fenceText(row.message, { service: this.id, field: 'message' }) })
-        };
     }
 
     /** An artist has albums, not seasons or episodes. Refused rather than

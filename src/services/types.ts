@@ -27,6 +27,8 @@ export interface ServiceAdapter {
     readonly type: ServiceId;
     /** The instance name, absent when there is only one. */
     readonly instance?: string | undefined;
+    /** Normalized backend endpoint (`origin + basePath`), shared by instances pointing at the same server and across config reloads. */
+    readonly backendKey?: string;
     testConnection(): Promise<ConnectionDiagnosis>;
     getVersion(): Promise<string>;
     /** Drop any cached whole-library read. Internal cache plumbing rather than
@@ -1247,6 +1249,17 @@ export type RetagFile = {
 export type RetagRun = { settled: true; status: string; message?: string } | { settled: false; commandId?: number; reason: string };
 
 /**
+ * A write whose last change has already been sent to the service, with the
+ * wait for it to finish separated out so the write harness can hand the
+ * instance's lane on first (#30).
+ */
+export type SentWrite<T> = {
+    wait: () => Promise<T>;
+    /** Releases any post-wait read-back guard once the caller finishes its verification read. */
+    release?: () => void;
+};
+
+/**
  * Rewriting a music file's embedded tags from Lidarr's metadata, which is
  * how `fix_metadata` repairs music: the media server reads its music
  * metadata from those tags.
@@ -1258,6 +1271,8 @@ export interface TagRepairCapable {
     readTagSettings(): Promise<{ scrubAudioTags: boolean | undefined; writeAudioTags: string }>;
     /** Runs Lidarr's `RetagFiles` on those files and waits for it to settle. */
     retagFiles(artistId: string, trackFileIds: readonly number[]): Promise<RetagRun>;
+    /** Posts Lidarr's `RetagFiles` and returns a `wait` for the rest, so the instance's lane is free while it runs. */
+    startRetagFiles?(artistId: string, trackFileIds: readonly number[]): Promise<SentWrite<RetagRun>>;
 }
 
 export const hasTagRepair = (a: ServiceAdapter): a is ServiceAdapter & TagRepairCapable =>
@@ -1770,7 +1785,12 @@ export type ImportMapping = {
 
 export interface ManualImportCapable {
     listImportCandidates(downloadId: string, mapping?: ImportMapping[]): Promise<ImportCandidate[]>;
-    runManualImport(downloadId: string, mapping?: ImportMapping[], paths?: string[]): Promise<CommandHandle>;
+    runManualImport(
+        downloadId: string,
+        mapping?: ImportMapping[],
+        paths?: string[],
+        expectedTargets?: readonly { path: string; matchedId: number }[]
+    ): Promise<CommandHandle>;
 }
 
 export const hasManualImport = (a: ServiceAdapter): a is ServiceAdapter & ManualImportCapable =>
@@ -1970,6 +1990,8 @@ export type EpisodeRemapOutcome = {
 export interface EpisodeRemapCapable {
     planEpisodeRemap(seriesId: string, reassignments: EpisodeReassignment[]): Promise<EpisodeRemapPlan>;
     runEpisodeRemap(seriesId: string, reassignments: EpisodeReassignment[]): Promise<EpisodeRemapOutcome>;
+    /** Runs the remap through posting the final `RenameFiles` and returns a `wait` for it to settle. */
+    startEpisodeRemap?(seriesId: string, reassignments: EpisodeReassignment[]): Promise<SentWrite<EpisodeRemapOutcome>>;
 }
 
 export const hasEpisodeRemap = (a: ServiceAdapter): a is ServiceAdapter & EpisodeRemapCapable =>
@@ -2041,7 +2063,7 @@ export const hasMonitoring = (a: ServiceAdapter): a is ServiceAdapter & Monitori
  * refuses an album on purpose, so an album needs a narrower read that returns
  * the two facts `set_monitoring` actually consumes and nothing else.
  */
-export type MonitorState = { label: string; monitored: boolean };
+export type MonitorState = { label: string; monitored: boolean; artistId?: number };
 
 export interface MonitorStateCapable {
     getMonitorState(id: string): Promise<MonitorState>;

@@ -242,6 +242,13 @@ export function registerSetWatched(
             ((w => withBoth(mediaServerIds, w === undefined ? '' : `When ${w.other} is the primary media server, take it from \`media_servers.${w.writer}.itemId\` instead: \`playback.itemId\` is then a ${w.other} id.`))(writerBesidePlex(mediaServerIds))),
         inputSchema: setWatchedInput(mediaServerIds),
         service: ({ item_id }) => (item_id !== undefined && isBookId(item_id) ? (adapters.find(hasBookReadStatus)?.id ?? 'grimmory') : (identity?.serviceId ?? 'jellyfin')),
+        laneKey: ({ item_id }) => {
+            const target =
+                item_id !== undefined && isBookId(item_id)
+                    ? adapters.find(hasBookReadStatus)
+                    : adapters.find(a => a.id === (identity?.serviceId ?? 'jellyfin'));
+            return target?.backendKey ?? target?.id ?? (identity?.serviceId ?? 'jellyfin');
+        },
         operation: 'set_watched',
         tier: 'safe',
 

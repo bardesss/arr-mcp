@@ -268,6 +268,7 @@ export class MediaBrowserAdapter
 {
     readonly type: ServiceId;
     readonly id: string;
+    readonly backendKey: string;
     readonly unlockHow: string;
     readonly identifyClearsLocks: boolean;
     readonly #http: ServiceHttp;
@@ -284,6 +285,7 @@ export class MediaBrowserAdapter
         this.unlockHow = dialect.unlock;
         this.identifyClearsLocks = !dialect.identifyKeepsLocks;
         this.#http = new ServiceHttp(dialect.type, config, embyToken(config.api_key, dialect.apiKeys), fetchImpl);
+        this.backendKey = this.#http.endpointKey;
     }
 
     /** Jellyfin or Emby, as previews and remedies name it. */

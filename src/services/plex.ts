@@ -251,6 +251,7 @@ export class PlexAdapter
 {
     readonly type: ServiceId = 'plex';
     readonly id: string = 'plex';
+    readonly backendKey: string;
     readonly tokenOwnerOnly = true;
     readonly unlockHow = 'Edit, then the lock icon beside the field';
     readonly #http: ServiceHttp;
@@ -260,6 +261,7 @@ export class PlexAdapter
 
     constructor(config: Omit<ConfigByService['plex'], 'allow_metadata_repair'>, fetchImpl: typeof fetch = fetch) {
         this.#http = new ServiceHttp('plex', config, plexToken(config.api_key), fetchImpl);
+        this.backendKey = this.#http.endpointKey;
         this.#defaultUser = config.default_user;
     }
 
@@ -933,7 +935,14 @@ export class PlexAdapter
         } catch (err) {
             const kind = err instanceof ServiceError && KEPT_STEP_KINDS.has(err.kind) ? err.kind : 'UpstreamError';
             const detail = err instanceof ServiceError ? err.detail : String(err);
-            throw new ServiceError(kind, this.id, `the ${name} step failed: ${detail}`, { cause: err, remedy });
+            throw new ServiceError(kind, this.id, `the ${name} step failed: ${detail}`, {
+                cause: err,
+                remedy,
+                ...(err instanceof ServiceError && err.status !== undefined ? { status: err.status } : {}),
+                ...(err instanceof ServiceError && err.preflight !== undefined ? { preflight: err.preflight } : {}),
+                ...(err instanceof ServiceError && err.ambiguous !== undefined ? { ambiguous: err.ambiguous } : {}),
+                ...(err instanceof ServiceError && err.reason !== undefined ? { reason: err.reason } : {})
+            });
         }
     }
 

@@ -304,8 +304,13 @@ export class RadarrAdapter
         return listArrImportCandidates(this.http, this.id, 'movie', downloadId, mapping);
     }
 
-    async runManualImport(downloadId: string, mapping?: ImportMapping[], paths?: string[]): Promise<CommandHandle> {
-        return runArrManualImport(this.http, this.id, 'movie', downloadId, mapping, paths);
+    async runManualImport(
+        downloadId: string,
+        mapping?: ImportMapping[],
+        paths?: string[],
+        expectedTargets?: readonly { path: string; matchedId: number }[]
+    ): Promise<CommandHandle> {
+        return runArrManualImport(this.http, this.id, 'movie', downloadId, mapping, paths, expectedTargets, this);
     }
 
     async refreshItem(id: string): Promise<CommandHandle> {

@@ -356,6 +356,7 @@ export class QbittorrentAdapter
     readonly endpoint: string;
     readonly instance: string | undefined;
     readonly id: string;
+    readonly backendKey: string;
     readonly allowedPaths: readonly string[];
     readonly deleteProtection: { readonly private: boolean; readonly all: boolean };
     readonly #http: ServiceHttp;
@@ -382,6 +383,7 @@ export class QbittorrentAdapter
             }),
             fetchImpl
         );
+        this.backendKey = this.#http.endpointKey;
     }
 
     /** Answered as a bare `v5.0.4`, not JSON. */

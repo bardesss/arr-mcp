@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { ServiceError } from '../core/errors.ts';
 import { ARR_NAMES } from '../core/resolver.ts';
+import { assertNoPendingArrCommand } from '../services/arrCommandGuard.ts';
 import {
     hasMediaDetails,
     hasMonitorState,
@@ -126,12 +127,18 @@ export function registerSetMonitoring(
                 adapter.refusePartialSelection({ season, episodeIds: episodes });
 
                 const state = await adapter.getMonitorState(id);
+                if (state.artistId !== undefined) {
+                    await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'artist', itemId: String(state.artistId) });
+                }
                 label = state.label;
                 scope = label;
                 // The album flag is one value Lidarr actually holds, so `noop`
                 // is honest here the way it is for a whole series.
                 current = state.monitored;
             } else if (hasMediaDetails(adapter)) {
+                if (adapter.type === 'sonarr') {
+                    await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'series', itemId: id });
+                }
                 // The read that makes the preview approvable and fails legibly on a
                 // bad id, rather than issuing a PUT into the dark. The episode form
                 // asks for the episode list and then *uses* it, below: paying for

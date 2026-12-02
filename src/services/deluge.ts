@@ -288,6 +288,7 @@ export class DelugeAdapter
     readonly endpoint: string;
     readonly instance: string | undefined;
     readonly id: string;
+    readonly backendKey: string;
     readonly #http: ServiceHttp;
     /**
      * Whether the Web UI has a daemon behind it, asked before every daemon
@@ -317,6 +318,7 @@ export class DelugeAdapter
             }),
             fetchImpl
         );
+        this.backendKey = this.#http.endpointKey;
     }
 
     /** The daemon's version: the Web UI does not report its own. */

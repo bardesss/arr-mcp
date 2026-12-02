@@ -175,6 +175,7 @@ describe('LidarrAdapter', () => {
             'setArtistMonitorPolicy',
             'setMonitoring',
             'startLibraryScan',
+            'startRetagFiles',
             'testConnection',
             'traceDownload',
             'triggerSearch',

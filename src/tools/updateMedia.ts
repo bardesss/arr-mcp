@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { ServiceError } from '../core/errors.ts';
 import type { NextStep } from '../core/nextStep.ts';
+import { assertNoPendingArrCommand } from '../services/arrCommandGuard.ts';
 import {
     hasArtistMonitor,
     hasMediaAdd,
@@ -275,6 +276,9 @@ export function registerUpdateMedia(
                 if (!hasArtistMonitor(adapter)) {
                     throw new ServiceError('NotFound', adapter.id, `${adapter.id} cannot read or set an artist monitoring policy`);
                 }
+                if (id !== undefined) {
+                    await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'artist', itemId: id });
+                }
                 return planArtistPolicy(adapters, adapter, { instance, artists: id === undefined ? undefined : [id], monitored, monitor_new_items });
             }
 
@@ -317,6 +321,11 @@ export function registerUpdateMedia(
                 throw new ServiceError('NotFound', service, 'metadata_profile is a Lidarr option', {
                     remedy: 'Only an artist has a metadata profile. Use quality_profile for a film or series.'
                 });
+            }
+            if (sonarr) {
+                await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'series', itemId: id });
+            } else if (lidarr) {
+                await assertNoPendingArrCommand(adapter, { service: adapter.id, kind: 'artist', itemId: id });
             }
 
             // Only the lists this call actually needs: an update of monitoring
