@@ -5,6 +5,7 @@ import type * as z from 'zod/v4';
 import type { AnyServiceConfig, KeyedServiceConfig, ServiceId } from '../src/config/schema.ts';
 import { WriteAudit } from '../src/core/audit.ts';
 import { ConfirmTokens } from '../src/core/confirm.ts';
+import { fenceText } from '../src/core/fence.ts';
 import { permissionSourceFrom } from '../src/core/permissions.ts';
 import { unfenced } from '../src/core/titleMatch.ts';
 import { scopeText } from '../src/mcp/toolSurface.ts';
@@ -432,6 +433,9 @@ describe('update_media on Lidarr', () => {
         const call = updateMedia([adapter]);
         const args = { service: 'lidarr', id: '101', quality_profile: 'Quality profile 11', tags: ['tag-1'] };
         const first = await call(args);
+        expect(first.structuredContent.effects.join(' ')).toContain(
+            `Sets tags none → ${fenceText('tag-1', { service: 'lidarr', field: 'label' })}.`
+        );
         await call({ ...args, confirm: first.structuredContent.confirm_token });
         expect(sent.find(s => s.method === 'PUT')?.body).toEqual({
             artistIds: [101],

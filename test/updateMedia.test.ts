@@ -4,6 +4,7 @@ import type * as z from 'zod/v4';
 import type { AnyServiceConfig, KeyedServiceConfig } from '../src/config/schema.ts';
 import { WriteAudit } from '../src/core/audit.ts';
 import { ConfirmTokens } from '../src/core/confirm.ts';
+import { fenceText } from '../src/core/fence.ts';
 import { permissionSourceFrom } from '../src/core/permissions.ts';
 import { RadarrAdapter } from '../src/services/radarr.ts';
 import { SonarrAdapter } from '../src/services/sonarr.ts';
@@ -184,6 +185,95 @@ describe('update_media previews', () => {
         await h.call({ service: 'radarr', id: '15', quality_profile: 'Ultra-HD' });
         expect(s.sent.filter(x => x.method === 'PUT')).toHaveLength(0);
     });
+
+    it('shows resolved current and new tags when replacing tags, with no extra reads', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [2] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: ['4k'], dry_run: true });
+
+        const kids = fenceText('kids', { service: 'radarr', field: 'label' });
+        const fourK = fenceText('4k', { service: 'radarr', field: 'label' });
+        expect(structuredContent.effects).toEqual([`Sets tags ${kids} → ${fourK}.`]);
+        expect(s.sent.map(x => `${x.method} ${x.path}`).sort()).toEqual(['GET /api/v3/movie/15', 'GET /api/v3/tag']);
+    });
+
+    it('shows current tags when clearing with an empty list', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [1, 2] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: [], dry_run: true });
+
+        const fourK = fenceText('4k', { service: 'radarr', field: 'label' });
+        const kids = fenceText('kids', { service: 'radarr', field: 'label' });
+        expect(structuredContent.effects).toEqual([`Removes every tag: ${fourK}, ${kids} → none.`]);
+    });
+
+    it('shows none as the current tags when setting tags on an untagged item', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: ['4k'], dry_run: true });
+
+        const fourK = fenceText('4k', { service: 'radarr', field: 'label' });
+        expect(structuredContent.effects).toEqual([`Sets tags none → ${fourK}.`]);
+    });
+
+    it('falls back to #<id> for unknown current tag ids and deduplicates repeated ids', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [2, 2, 99, 99] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: ['4k'], dry_run: true });
+
+        const kids = fenceText('kids', { service: 'radarr', field: 'label' });
+        const fourK = fenceText('4k', { service: 'radarr', field: 'label' });
+        expect(structuredContent.effects).toEqual([`Sets tags ${kids}, #99 → ${fourK}.`]);
+    });
+
+    it('falls back to #<id> when clearing an item whose tags are missing from the tag list', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [99] });
+        const noTags = (async (input: string | URL | Request, init?: RequestInit) =>
+            new URL(input instanceof Request ? input.url : String(input)).pathname === '/api/v3/tag'
+                ? jsonResponse([])
+                : s.impl(input, init)) as unknown as typeof fetch;
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), noTags)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: [], dry_run: true });
+        expect(structuredContent.effects).toEqual(['Removes every tag: #99 → none.']);
+    });
+
+    it('replaces non-integer current tag entries with a fixed placeholder instead of unfenced text', async () => {
+        const s = stack('movie', { ...MOVIE, tags: ['inject-me' as unknown as number] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: ['4k'], dry_run: true });
+
+        const fourK = fenceText('4k', { service: 'radarr', field: 'label' });
+        expect(structuredContent.effects).toEqual([`Sets tags #? → ${fourK}.`]);
+        expect(structuredContent.effects.join(' ')).not.toContain('inject-me');
+    });
+
+    it('is a no-op when the requested tag set matches the current tags', async () => {
+        const cases: { current: number[]; requested: string[] }[] = [
+            { current: [1, 2], requested: ['4k', 'kids'] },
+            { current: [1, 2], requested: ['kids', '4k'] },
+            { current: [], requested: [] },
+            { current: [1], requested: ['4k', '4k'] },
+            { current: [1, 1], requested: ['4k'] }
+        ];
+        for (const { current, requested } of cases) {
+            const s = stack('movie', { ...MOVIE, tags: current });
+            const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+            const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags: requested });
+            expect(structuredContent.noop).toBe(true);
+            expect(structuredContent.confirm_token).toBeUndefined();
+            expect(structuredContent.effects).toEqual([]);
+        }
+    });
+
+    it('fences current and new tag labels with the target service id on Sonarr', async () => {
+        const s = stack('series', { ...SERIES, tags: [2] });
+        const h = harness({ adapters: [new SonarrAdapter(keyed(8989), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'sonarr', id: '7', tags: ['4k'], dry_run: true });
+
+        const kids = fenceText('kids', { service: 'sonarr', field: 'label' });
+        const fourK = fenceText('4k', { service: 'sonarr', field: 'label' });
+        expect(structuredContent.effects).toEqual([`Sets tags ${kids} → ${fourK}.`]);
+    });
 });
 
 describe('update_media applying', () => {
@@ -218,7 +308,17 @@ describe('update_media applying', () => {
     it('replaces the tag set rather than adding to it', async () => {
         const s = stack('movie', { ...MOVIE, tags: [2] });
         const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
-        await apply(h, { service: 'radarr', id: '15', tags: ['4k'] });
+        const preview = await h.call({ service: 'radarr', id: '15', tags: ['4k'] });
+
+        const kids = fenceText('kids', { service: 'radarr', field: 'label' });
+        const fourK = fenceText('4k', { service: 'radarr', field: 'label' });
+        const expectedEffect = `Sets tags ${kids} → ${fourK}.`;
+        expect(preview.structuredContent.effects).toEqual([expectedEffect]);
+        expect(preview.content[0]?.text).toContain(expectedEffect);
+        expect(preview.structuredContent.confirm_token).toBeTruthy();
+
+        const applied = await h.call({ service: 'radarr', id: '15', tags: ['4k'], confirm: preview.structuredContent.confirm_token });
+        expect(applied.structuredContent.applied).toBe(true);
         expect(s.sent.find(x => x.method === 'PUT')?.body).toMatchObject({ tags: [1], applyTags: 'replace' });
     });
 

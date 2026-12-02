@@ -12,7 +12,8 @@ import {
     type MediaAddCapable,
     type MediaUpdateCapable,
     type QualityProfile,
-    type ServiceAdapter
+    type ServiceAdapter,
+    type Tag
 } from '../services/types.ts';
 import { applyArtistPolicy, planArtistPolicy } from './artistPolicy.ts';
 import { chooseOne, freeSpace, FOLDER_MATCH, PROFILE_MATCH, TAG_MATCH } from './chooseOne.ts';
@@ -124,6 +125,13 @@ function artistMonitoredEffect(service: string, label: string, monitored: boolea
         return `${service} grabs automatically for ${label}, for the albums that are monitored. The albums keep their own flags; set_monitoring with \`level: "album"\` changes those.`;
     }
     return `${service} stops grabbing automatically for ${label}: RSS sync and its own searches skip it. The albums keep their own flags, trigger_search can still grab the monitored ones, and files already on disk are untouched.`;
+}
+
+function describeTags(ids: readonly number[], knownTags: readonly Tag[]): string {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return 'none';
+    const byId = new Map(knownTags.map(t => [t.id, t.display]));
+    return unique.map(id => byId.get(id) || (Number.isInteger(id) ? `#${id}` : '#?')).join(', ');
 }
 
 type Updatable = ServiceAdapter & MediaUpdateCapable & MediaAddCapable;
@@ -431,11 +439,12 @@ export function registerUpdateMedia(
             const tagsChanged =
                 tagIds !== undefined &&
                 (tagIds.length !== new Set(current.tagIds).size || tagIds.some(t => !current.tagIds.includes(t)));
-            if (tagsChanged) {
+            if (tagsChanged && resolvedTags !== undefined) {
+                const currentTags = describeTags(current.tagIds, knownTags);
                 effects.push(
-                    tagIds.length === 0
-                        ? 'Removes every tag.'
-                        : `Sets the tags to ${resolvedTags?.map(t => t.display).join(', ')}, replacing whatever it had.`
+                    resolvedTags.length === 0
+                        ? `Removes every tag: ${currentTags} → none.`
+                        : `Sets tags ${currentTags} → ${resolvedTags.map(t => t.display || `#${t.id}`).join(', ')}.`
                 );
                 changes.push('tags');
             }

@@ -3728,9 +3728,9 @@ records. Switching back restores only the artist's folder: Lidarr skips the
 move, and with it those paths, when the folder it moves from is not on disk. The
 preview says so.
 
-`tags` replaces the whole set rather than adding to it; `[]` clears it. An
-unknown label is refused, listing the ones that exist: nothing here creates a
-tag.
+`tags` replaces the whole set rather than adding to it; `[]` clears it, and the
+preview shows the item's current tags alongside the new set. An unknown label is
+refused, listing the ones that exist: nothing here creates a tag.
 
 Safe tier. Every field is one the same tool sets back, and a move loses
 nothing: the undo is moving it back. A Lidarr metadata profile is the one
