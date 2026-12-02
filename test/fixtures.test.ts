@@ -1,6 +1,8 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 // The same patterns the capture script redacts with, not second copies: the
 // two had already drifted, and the guard silently stopped covering session ids.
@@ -13,7 +15,14 @@ import {
     safeDecodePercentOnce
 } from '../scripts/lib/identityCapture.ts';
 import { SECRET_KEY } from '../scripts/lib/redact.ts';
+import {
+    findDenylistedTitles,
+    loadExternalTitleDenylist,
+    parseTitleDenylist,
+    TITLE_DENYLIST_ENV
+} from '../scripts/lib/titleDenylist.ts';
 
+const REPO_ROOT = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const REDACTED = '__REDACTED__';
 
@@ -394,6 +403,16 @@ async function fixtureContents(): Promise<{ file: string; text: string }[]> {
     return Promise.all(files.map(async file => ({ file, text: await readFile(file, 'utf8') })));
 }
 
+async function allFixtureFiles(): Promise<string[]> {
+    const entries = await readdir(FIXTURES, { recursive: true, withFileTypes: true });
+    return entries.filter(e => e.isFile() && !e.name.startsWith('.')).map(e => join(e.parentPath, e.name));
+}
+
+async function allFixtureContents(): Promise<{ file: string; text: string }[]> {
+    const files = await allFixtureFiles();
+    return Promise.all(files.map(async file => ({ file, text: await readFile(file, 'utf8') })));
+}
+
 describe('committed fixtures', () => {
     it('contain no secret-shaped content', async () => {
         const findings: Finding[] = [];
@@ -444,6 +463,19 @@ describe('committed fixtures', () => {
             const parsed: unknown = JSON.parse(text);
             expect(typeof parsed).toBe('object');
         }
+    });
+
+    // #37: optional fork-only guard against a private library title denylist stored
+    // outside the repository. Passes in CI only when the environment variable is unset;
+    // a defined-but-empty value or empty file fails closed.
+    it('contain no title from the external denylist when configured', async () => {
+        const rawPath = process.env[TITLE_DENYLIST_ENV];
+        if (rawPath === undefined) return;
+        const entries = await loadExternalTitleDenylist(rawPath, REPO_ROOT);
+        const findings = (await allFixtureContents()).flatMap(({ file, text }) =>
+            findDenylistedTitles(text, entries).map(match => `${relative(REPO_ROOT, file)}: denylist line ${match.lineNumber}`)
+        );
+        expect(findings).toEqual([]);
     });
 });
 
@@ -670,5 +702,133 @@ describe('the guard itself', () => {
     it('reports where it found the problem, not just that it did', () => {
         const [finding] = scan('t', { settings: { api_key: 'live-key' } });
         expect(finding?.path).toBe('$.settings.api_key');
+    });
+
+    it('flags denylisted titles across casing, slugs, mixed alnum, percent-encoding, sharp-s, soft hyphens, cleanTitle, Unicode escapes, dynamic keys and shadowed keys', () => {
+        const entries = parseTitleDenylist(
+            [
+                '\uFEFF# comment line',
+                '',
+                'Sample Silver Horizon',
+                "Sample Café's River",
+                'Arc',
+                'X2 Beta',
+                'Ab3cd',
+                'Sample Straße',
+                'Arcadia',
+                'Cobalt Horizon',
+                'Vela',
+                'Swift & Bold',
+                'The Beacon of the Peaks',
+                'Bakers Eleven',
+                'Speed'
+            ].join('\n')
+        );
+        expect(entries.map(e => e.lineNumber)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+
+        expect(
+            findDenylistedTitles(
+                JSON.stringify({
+                    title: 'sample silver horizon',
+                    titleSlug: 'sample-silver-horizon-2024',
+                    sourceTitle: 'Sample.Silver.Horizon.S01E02.1080p.WEB-DL-GROUP',
+                    cleanTitle: 'samplesilverhorizon',
+                    nested: JSON.stringify({ note: 'Added "Sample Cafes River" to library' })
+                }),
+                entries
+            )
+        ).toEqual([{ lineNumber: 3 }, { lineNumber: 4 }]);
+
+        // Mixed letter+digit tokens, percent-encoding (up to 4 passes), sharp-s (`ß` <-> `ss`), soft hyphen & ZWSP.
+        expect(findDenylistedTitles('{"title":"X2 Beta"}', entries)).toEqual([{ lineNumber: 6 }]);
+        expect(findDenylistedTitles('{"title":"Ab3cd"}', entries)).toEqual([{ lineNumber: 7 }]);
+        expect(findDenylistedTitles('{"url":"https://example.test/Sample%20Silver%20Horizon"}', entries)).toEqual([{ lineNumber: 3 }]);
+        expect(findDenylistedTitles('{"url":"https://example.test/Sample%2520Silver%2520Horizon"}', entries)).toEqual([{ lineNumber: 3 }]);
+        expect(findDenylistedTitles('{"url":"https://example.test/Sample%252520Silver%252520Horizon"}', entries)).toEqual([{ lineNumber: 3 }]);
+        expect(findDenylistedTitles('{"title":"SAMPLE STRASSE"}', entries)).toEqual([{ lineNumber: 8 }]);
+        expect(findDenylistedTitles('{"title":"Sam\\u00adple Sil\\u200bver Horizon"}', entries)).toEqual([{ lineNumber: 3 }]);
+
+        // JSON Unicode escape, shadowed duplicate-key values (preserving cleanTitle context), dynamic keys & slugs.
+        expect(findDenylistedTitles('{"title":"Sample \\u0053ilver Horizon"}', entries)).toEqual([{ lineNumber: 3 }]);
+        expect(findDenylistedTitles('{"title":"Sample Silver Horizon","title":"Title 1"}', entries)).toEqual([{ lineNumber: 3 }]);
+        expect(findDenylistedTitles('{"cleanTitle":"arcadia2024","cleanTitle":"title1"}', entries)).toEqual([{ lineNumber: 9 }]);
+        expect(findDenylistedTitles('{"Sample Silver Horizon":{"id":1}}', entries)).toEqual([{ lineNumber: 3 }]);
+        expect(findDenylistedTitles('{"cobalt-horizon":1}', entries)).toEqual([{ lineNumber: 10 }]);
+        expect(findDenylistedTitles('{"Speed (1994)":{"id":1}}', entries)).toEqual([{ lineNumber: 15 }]);
+        expect(findDenylistedTitles('{"blob":"{\\"Vela (2021)\\":1}"}', entries)).toEqual([{ lineNumber: 11 }]);
+
+        // Compact titles inside paths with spaces, glued years in free text (including 4-char titles like Vela),
+        // leading-article-dropped forms, Arr stop-word cleanTitle, multi-pass HTML entities & percent-encoding, &/and, apostrophes, and .form payloads.
+        expect(findDenylistedTitles('{"path":"/media/CobaltHorizon (2024).mkv"}', entries)).toEqual([{ lineNumber: 10 }]);
+        expect(findDenylistedTitles('{"note":"Imported Arcadia2024 successfully"}', entries)).toEqual([{ lineNumber: 9 }]);
+        expect(findDenylistedTitles('{"cleanTitle":"vela2021"}', entries)).toEqual([{ lineNumber: 11 }]);
+        expect(findDenylistedTitles('{"path":"/media/Vela2021.mkv"}', entries)).toEqual([{ lineNumber: 11 }]);
+        expect(findDenylistedTitles('{"vela2021":1}', entries)).toEqual([{ lineNumber: 11 }]);
+        expect(findDenylistedTitles('{"cleanTitle":"thebeaconpeaks"}', entries)).toEqual([{ lineNumber: 13 }]);
+        expect(findDenylistedTitles('{"title":"Beacon of the Peaks"}', entries)).toEqual([{ lineNumber: 13 }]);
+        expect(findDenylistedTitles('{"slug":"beacon-of-the-peaks"}', entries)).toEqual([{ lineNumber: 13 }]);
+        expect(findDenylistedTitles('{"cleanTitle":"beaconofthepeaks"}', entries)).toEqual([{ lineNumber: 13 }]);
+        expect(findDenylistedTitles('{"sourceTitle":"Beacon.of.the.Peaks.2024.1080p"}', entries)).toEqual([{ lineNumber: 13 }]);
+        expect(findDenylistedTitles('{"title":"Cobalt&#32;Horizon"}', entries)).toEqual([{ lineNumber: 10 }]);
+        expect(findDenylistedTitles('{"title":"Swift &amp; Bold"}', entries)).toEqual([{ lineNumber: 12 }]);
+        expect(findDenylistedTitles('{"title":"Swift &amp;amp; Bold"}', entries)).toEqual([{ lineNumber: 12 }]);
+        expect(findDenylistedTitles('{"url":"https://example.test/Cobalt%2525252520Horizon"}', entries)).toEqual([{ lineNumber: 10 }]);
+        expect(findDenylistedTitles('{"title":"Swift and Bold"}', entries)).toEqual([{ lineNumber: 12 }]);
+        expect(findDenylistedTitles('{"slug":"swift-and-bold"}', entries)).toEqual([{ lineNumber: 12 }]);
+        expect(findDenylistedTitles('{"title":"Baker\'s Eleven"}', entries)).toEqual([{ lineNumber: 14 }]);
+        expect(findDenylistedTitles('payload=Cobalt+Horizon&event=PlaybackStop', entries)).toEqual([{ lineNumber: 10 }]);
+
+        // Fixed schema keys (including single-word keys like `speed` in sabnzbd/queue.json,
+        // Transmission kebab-case keys like `alt-speed-down`, and HTTP headers) are not flagged
+        // by single-word titles, while dynamic year-tagged keys and values carrying those titles are caught.
+        expect(
+            findDenylistedTitles(
+                '{"arc":"archive","search":"searching","speed":"0","alt-speed-down":50,"slots":[],"headers":{"content-type":"application/json"},"title":"Title 1"}',
+                entries
+            )
+        ).toEqual([]);
+        expect(findDenylistedTitles('{"speed-1994":1}', entries)).toEqual([{ lineNumber: 15 }]);
+        expect(findDenylistedTitles('{"title":"Arc"}', entries)).toEqual([{ lineNumber: 5 }]);
+        expect(findDenylistedTitles('{"title":"Speed"}', entries)).toEqual([{ lineNumber: 15 }]);
+    });
+
+    it('loads an external denylist file outside the repo and refuses in-repo paths (including ..name), symlinks into the repo, empty values, empty files, and missing files', async () => {
+        const externalDir = await mkdtemp(join(tmpdir(), 'arr-mcp-denylist-'));
+        const externalFile = join(externalDir, 'titles.txt');
+        const emptyExternalFile = join(externalDir, 'empty.txt');
+        const symlinkToRepo = join(externalDir, 'in-repo-link.txt');
+        try {
+            await writeFile(externalFile, '# Private titles\nSample Silver Horizon\n', 'utf8');
+            await writeFile(emptyExternalFile, '# only comments\n\n', 'utf8');
+            const entries = await loadExternalTitleDenylist(externalFile, REPO_ROOT);
+            expect(entries).toHaveLength(1);
+            expect(entries[0]?.lineNumber).toBe(2);
+
+            await expect(loadExternalTitleDenylist('', REPO_ROOT)).rejects.toThrow(/empty/i);
+            await expect(loadExternalTitleDenylist('   ', REPO_ROOT)).rejects.toThrow(/empty/i);
+            await expect(loadExternalTitleDenylist(emptyExternalFile, REPO_ROOT)).rejects.toThrow(/no denylist entries/i);
+
+            await expect(loadExternalTitleDenylist(join(REPO_ROOT, 'README.md'), REPO_ROOT)).rejects.toThrow(/outside the repository/i);
+            await expect(loadExternalTitleDenylist(join(REPO_ROOT, '..titles.txt'), REPO_ROOT)).rejects.toThrow(/outside the repository/i);
+            await expect(loadExternalTitleDenylist(join(REPO_ROOT, 'nonexistent-denylist.txt'), REPO_ROOT)).rejects.toThrow(/outside the repository/i);
+
+            await symlink(join(REPO_ROOT, 'README.md'), symlinkToRepo);
+            await expect(loadExternalTitleDenylist(symlinkToRepo, REPO_ROOT)).rejects.toThrow(/inside the repository/i);
+
+            await expect(loadExternalTitleDenylist(externalDir, REPO_ROOT)).rejects.toThrow(/regular file/i);
+            let missingErr: unknown;
+            try {
+                await loadExternalTitleDenylist(join(externalDir, 'missing.txt'), REPO_ROOT);
+            } catch (err) {
+                missingErr = err;
+            }
+            expect(missingErr).toBeInstanceOf(Error);
+            expect((missingErr as Error).message).toMatch(/could not be resolved/i);
+            expect((missingErr as Error).cause).toBeUndefined();
+            expect((missingErr as Error).message).not.toContain(externalDir);
+            expect(inspect(missingErr)).not.toContain(externalDir);
+        } finally {
+            await rm(externalDir, { recursive: true, force: true });
+        }
     });
 });

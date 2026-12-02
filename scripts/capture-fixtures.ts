@@ -5,9 +5,10 @@
  *   npm run capture                        # reads ./config/config.yaml
  *   ARR_MCP_CAPTURE_CONFIG=/path npm run capture
  *
- * Credentials are read from the config file and never printed. Redaction is
- * secrets-only by decision (Phase 2 design §7): real titles, usernames, LAN
- * addresses and mount paths are published.
+ * Credentials are read from the config file and never printed. This fork scrubs
+ * credentials, identity fields, and personal library titles before writing
+ * fixtures (issue #37), and optionally enforces an external title denylist via
+ * ARR_MCP_FIXTURE_TITLE_DENYLIST.
  */
 import { listInstances } from '../src/config/instances.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -100,6 +101,13 @@ import {
     plexSectionAllPath,
     sectionKeys
 } from './lib/plexCapture.ts';
+import { createTitleScrubber, extractEpisodeCodeFrom } from './lib/titleCapture.ts';
+import {
+    findDenylistedTitles,
+    loadExternalTitleDenylist,
+    TITLE_DENYLIST_ENV,
+    type DenylistEntry
+} from './lib/titleDenylist.ts';
 
 /**
  * `path` may be a function when the endpoint needs an id from something
@@ -316,12 +324,14 @@ const neutraliseResumeState = (body: unknown): unknown => {
  */
 function anonymiseEpisodeFile(row: Row, index: number): Row {
     const n = String(index + 1).padStart(2, '0');
-    const file = `Series.Title.S01E${n}.1080p.WEB-DL.x264-GROUP`;
+    const code = extractEpisodeCodeFrom(row.sceneName, row.relativePath, row.path) ?? `S01E${n}`;
+    const season = /^S(\d{2,4})/i.exec(code)?.[1] ?? '01';
+    const file = `Series.Title.${code}.1080p.WEB-DL.x264-GROUP`;
     return {
         ...row,
-        path: replaceIfString(row.path, `/media/tv/Series Title/Season 01/${file}.mkv`),
-        relativePath: replaceIfString(row.relativePath, `Season 01/${file}.mkv`),
-        originalFilePath: replaceIfString(row.originalFilePath, `Series Title/Season 01/${file}.mkv`),
+        path: replaceIfString(row.path, `/media/tv/Series Title/Season ${season}/${file}.mkv`),
+        relativePath: replaceIfString(row.relativePath, `Season ${season}/${file}.mkv`),
+        originalFilePath: replaceIfString(row.originalFilePath, `Series Title/Season ${season}/${file}.mkv`),
         sourcePath: replaceIfString(row.sourcePath, `/downloads/${file}/${file}.mkv`),
         sceneName: replaceIfString(row.sceneName, file),
         releaseGroup: replaceIfString(row.releaseGroup, 'GROUP')
@@ -532,6 +542,28 @@ function anonymiseWhisparrQueueItem(row: Row, index: number): Row {
         // torrent it is the info hash — which identifies the content exactly.
         downloadId: replaceIfString(row.downloadId, String(n).repeat(32).slice(0, 32)),
         errorMessage: replaceIfString(row.errorMessage, ''),
+        ...(Array.isArray(row.statusMessages)
+            ? {
+                  statusMessages: (row.statusMessages as unknown[]).map((sm, j) => {
+                      if (!isRow(sm)) return sm;
+                      const sameAsRow = typeof sm.title === 'string' && typeof row.title === 'string' && sm.title === row.title;
+                      const ext =
+                          typeof sm.title === 'string'
+                              ? /(\.(?:mkv|mp4|avi|m4v|ts|rar|zip|nzb))$/i.exec(sm.title)?.[1] ?? ''
+                              : '';
+                      const smTitle = sameAsRow
+                          ? `Scene.${n}.1080p.WEB-DL.x264-GROUP`
+                          : `Scene.${n}.Part${j + 1}.1080p.WEB-DL.x264-GROUP${ext}`;
+                      return {
+                          ...sm,
+                          ...(sm.title === undefined ? {} : { title: replaceIfString(sm.title, smTitle) }),
+                          ...(Array.isArray(sm.messages)
+                              ? { messages: (sm.messages as unknown[]).map(() => `Status message ${j + 1}`) }
+                              : {})
+                      };
+                  })
+              }
+            : {}),
         series: isRow(row.series) ? anonymiseWhisparrSeries(row.series, index) : row.series,
         episode: isRow(row.episode) ? anonymiseWhisparrEpisode(row.episode, index) : row.episode
     };
@@ -1366,12 +1398,12 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         // Same MediaContainer.Metadata shape as onDeck/history: Plex scopes a
         // library response to the requesting account, so a search result can
         // carry that account's viewCount/lastViewedAt same as any other listing.
-        // includeGuids=1 matches what PlexAdapter#search actually sends —
-        // without it Plex returns Guid-less rows. See F3. title/summary/studio
-        // stay real (a library listing, published by design), but
-        // sourceTitle (the server's own friendlyName) and librarySectionUUID
-        // are not media data, and Media[].Part[].file is the tester's real
-        // path, not a title — see redactPlexLibraryListing/synthesisePlexFilePaths.
+        // includeGuids=1 matches what PlexAdapter#search actually sends:
+        // without it Plex returns Guid-less rows. See F3. Upstream keeps
+        // title/summary/studio real here, and in this fork TitleScrubber
+        // replaces them after capture while redactPlexLibraryListing and
+        // synthesisePlexFilePaths clear sourceTitle, librarySectionUUID and
+        // real on-disk paths first.
         {
             name: 'search',
             path: plexSearchPath('a'),
@@ -1867,15 +1899,24 @@ const configDir = process.env.ARR_MCP_CAPTURE_CONFIG ?? './config';
 const { config } = await loadConfig(configDir, { persist: false });
 const secrets = secretsOf(config);
 const hosts = hostsOf(config);
+const repoRoot = join(import.meta.dirname, '..');
+const rawDenylistEnv = process.env[TITLE_DENYLIST_ENV];
+const titleDenylist: DenylistEntry[] =
+    rawDenylistEnv !== undefined ? await loadExternalTitleDenylist(rawDenylistEnv, repoRoot) : [];
 
 // Hosts rather than secrets: a Shelfmark with no authentication has none to hold.
 if (hosts.length === 0) {
-    console.error(`No services found in ${configDir}/config.yaml — nothing to capture.`);
+    console.error(`No services found in ${configDir}/config.yaml: nothing to capture.`);
     process.exit(1);
 }
 
 let captured = 0;
 let skipped = 0;
+
+// Shared across all services in this capture run so the same movie, series,
+// episode, artist, album or book keeps one placeholder everywhere it appears.
+const titleScrubber = createTitleScrubber();
+const pendingWrites: { service: ServiceId; endpoint: string; dir: string; body: unknown }[] = [];
 
 // One instance per service type. Fixtures are recorded per service, not per
 // instance — `test/fixtures/radarr` describes what a Radarr says, and an HD and
@@ -1933,31 +1974,10 @@ for (const instance of listInstances(config)) {
             }
             soFar.set(endpoint.name, raw);
 
-            // Anonymise identity first, then redact credentials — so a value
-            // the anonymiser rewrites is still checked for leaked secrets.
+            // Anonymise identity first, then buffer so the fork's title scrub
+            // seeds authoritative entity lists across endpoints before writing.
             const identified = endpoint.anonymise === undefined ? raw : endpoint.anonymise(raw, soFar);
-            const serialised = JSON.stringify(redact(identified, secrets, hosts), null, 2);
-
-            // The gate. If a configured credential or host survived, refuse to
-            // write rather than trusting a reviewer to spot it in a diff.
-            if (secrets.some(s => serialised.includes(s))) {
-                console.error(`REFUSING TO WRITE ${id}/${endpoint.name}: a configured credential survived redaction`);
-                process.exit(1);
-            }
-            // hostsInAuthorityPosition, not a substring check: `redact()` above
-            // only rewrites a host in authority position, so a blind substring
-            // gate disagreed with it and fired on ordinary text (a host named
-            // `plex` next to `agent: "tv.plex.agents.movie"`). Both now share
-            // one predicate (scripts/lib/redact.ts), so they cannot drift
-            // apart again. See C1.
-            if (hostsInAuthorityPosition(serialised, hosts)) {
-                console.error(`REFUSING TO WRITE ${id}/${endpoint.name}: a configured host survived redaction`);
-                process.exit(1);
-            }
-
-            await writeFile(join(dir, `${endpoint.name}.json`), `${serialised}\n`);
-            console.log(`captured ${id}/${endpoint.name}`);
-            captured += 1;
+            pendingWrites.push({ service: id, endpoint: endpoint.name, dir, body: identified });
         } catch (err) {
             // A missing endpoint is information, not a failure: it tells us the
             // service does not have that capability. Record and continue.
@@ -1973,5 +1993,53 @@ for (const instance of listInstances(config)) {
     }
 }
 
+const scrubbedBodies = titleScrubber.scrubBatch(pendingWrites);
+const observedTitleDenylist = titleScrubber.buildObservedTitleDenylist();
+const validatedWrites: { filePath: string; label: string; serialised: string }[] = [];
+
+for (let i = 0; i < pendingWrites.length; i++) {
+    const entry = pendingWrites[i]!;
+    const titleScrubbed = scrubbedBodies[i];
+    const serialised = JSON.stringify(redact(titleScrubbed, secrets, hosts), null, 2);
+
+    // The gate. If a configured credential, host, observed title or external
+    // denylisted title survived, refuse to write rather than trusting a reviewer
+    // to spot it in a diff.
+    if (secrets.some(s => serialised.includes(s))) {
+        console.error(`REFUSING TO WRITE ${entry.service}/${entry.endpoint}: a configured credential survived redaction`);
+        process.exit(1);
+    }
+    // hostsInAuthorityPosition, not a substring check: `redact()` above
+    // only rewrites a host in authority position, so a blind substring
+    // gate disagreed with it and fired on ordinary text (a host named
+    // `plex` next to `agent: "tv.plex.agents.movie"`). Both now share
+    // one predicate (scripts/lib/redact.ts), so they cannot drift
+    // apart again. See C1.
+    if (hostsInAuthorityPosition(serialised, hosts)) {
+        console.error(`REFUSING TO WRITE ${entry.service}/${entry.endpoint}: a configured host survived redaction`);
+        process.exit(1);
+    }
+    if (titleDenylist.length > 0 && findDenylistedTitles(serialised, titleDenylist).length > 0) {
+        console.error(`REFUSING TO WRITE ${entry.service}/${entry.endpoint}: a denylisted title survived scrubbing`);
+        process.exit(1);
+    }
+    if (observedTitleDenylist.length > 0 && findDenylistedTitles(serialised, observedTitleDenylist).length > 0) {
+        console.error(`REFUSING TO WRITE ${entry.service}/${entry.endpoint}: an observed library title survived scrubbing`);
+        process.exit(1);
+    }
+
+    validatedWrites.push({
+        filePath: join(entry.dir, `${entry.endpoint}.json`),
+        label: `${entry.service}/${entry.endpoint}`,
+        serialised
+    });
+}
+
+for (const item of validatedWrites) {
+    await writeFile(item.filePath, `${item.serialised}\n`);
+    console.log(`captured ${item.label}`);
+    captured += 1;
+}
+
 console.log(`\n${captured} captured, ${skipped} skipped.`);
-console.log('Review `git diff test/fixtures/` before committing — redaction is secrets-only by design.');
+console.log('Review `git diff test/fixtures/` and run `npm test` (with ARR_MCP_FIXTURE_TITLE_DENYLIST when available) before committing.');

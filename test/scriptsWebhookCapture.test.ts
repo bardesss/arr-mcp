@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parseTitleDenylist } from '../scripts/lib/titleDenylist.ts';
 import { anonymiseWebhook, createDownloadIdMapper, startCaptureServer, type CaptureServer } from '../scripts/lib/webhookCapture.ts';
 
 const PASSWORD = 'one-run-password';
@@ -118,13 +119,233 @@ describe('capture server', () => {
 
     const written = async () => (await readdir(dir, { recursive: true })).map(String).sort();
 
-    it('writes one scrubbed file per service and event', async () => {
-        const res = await post('/radarr', { eventType: 'Grab', instanceName: 'My Radarr', movie: { title: 'The Matrix' } });
-        expect(res.status).toBe(200);
-        const saved = JSON.parse(await readFile(join(dir, 'radarr', 'Grab.json'), 'utf8')) as Scrubbed;
-        expect(saved.movie?.title).toBe('The Matrix');
-        expect(saved.instanceName).not.toBe('My Radarr');
+    it('writes one scrubbed file per service and event, keeping one placeholder title across events for the same id', async () => {
+        const grab = await post('/radarr', {
+            eventType: 'Grab',
+            instanceName: 'My Radarr',
+            movie: { id: 42, tmdbId: 603, title: 'Sample Film Alpha', overview: 'Private synopsis' },
+            remoteMovie: { tmdbId: 603, title: 'Sample Film Alpha' }
+        });
+        expect(grab.status).toBe(200);
+        const downloaded = await post('/radarr', {
+            eventType: 'Download',
+            instanceName: 'My Radarr',
+            movie: { id: 42, tmdbId: 603, title: 'Sample Film Alpha' }
+        });
+        expect(downloaded.status).toBe(200);
+        const savedGrab = JSON.parse(await readFile(join(dir, 'radarr', 'Grab.json'), 'utf8')) as Scrubbed;
+        const savedDownload = JSON.parse(await readFile(join(dir, 'radarr', 'Download.json'), 'utf8')) as Scrubbed;
+        expect(savedGrab.movie?.id).toBe(42);
+        expect(savedGrab.movie?.tmdbId).toBe(603);
+        expect(savedGrab.movie?.title).toBe('Title 1');
+        expect(savedGrab.movie?.overview).toBe('A movie.');
+        expect(savedGrab.remoteMovie?.title).toBe('Title 1');
+        expect(savedDownload.movie?.title).toBe('Title 1');
+        expect(savedGrab.instanceName).not.toBe('My Radarr');
         expect(logs.join('\n')).toContain('radarr/Grab');
+    });
+
+    it('refuses to write when a denylisted title survives webhook scrubbing', async () => {
+        await server.close();
+        server = await startCaptureServer({
+            port: 0,
+            host: '127.0.0.1',
+            outDir: dir,
+            username: 'capture',
+            password: PASSWORD,
+            secrets: ['service-api-key'],
+            hosts: ['radarr.lan'],
+            titleDenylist: parseTitleDenylist('Sample Denylisted Canary'),
+            log: line => logs.push(line)
+        });
+        url = `http://127.0.0.1:${(server.server.address() as AddressInfo).port}`;
+
+        const res = await post('/radarr', {
+            eventType: 'Grab',
+            unscrubbedNote: 'Contains Sample Denylisted Canary in an unexpected field'
+        });
+        expect(res.status).toBe(500);
+        expect(await written()).toEqual([]);
+        expect(logs.join('\n')).toContain('denylisted title');
+        expect(logs.join('\n')).not.toContain('Sample Denylisted Canary');
+    });
+
+    it('preserves discordant episodeFile numbering ranges through anonymiseWebhook + scrubWebhook', async () => {
+        const res = await post('/sonarr', {
+            eventType: 'Download',
+            series: { id: 77, tvdbId: 7700, title: 'Sample Range Show' },
+            episodes: [{ id: 1, seasonNumber: 1, episodeNumber: 3, title: 'Wrong Metadata Ep' }],
+            episodeFile: {
+                relativePath: 'Season 01/Sample.Range.Show.S01E04-E06.1080p.WEB-DL.mkv',
+                sceneName: 'Sample.Range.Show.S01E04-E06.1080p.WEB-DL-GROUP'
+            }
+        });
+        expect(res.status).toBe(200);
+        const saved = JSON.parse(await readFile(join(dir, 'sonarr', 'Download.json'), 'utf8')) as {
+            series: { title: string };
+            episodeFile: { sceneName: string; relativePath: string };
+        };
+        expect(saved.series.title).toBe('Title 1');
+        expect(saved.episodeFile.sceneName).toBe('Title.1.S01E04-E06.1080p.WEB-DL.x264-GROUP');
+        expect(saved.episodeFile.relativePath).toContain('S01E04-E06');
+        expect(JSON.stringify(saved)).not.toContain('Sample Range Show');
+        expect(JSON.stringify(saved)).not.toContain('Wrong Metadata Ep');
+
+        // Also when the range exists only in relativePath/path (no sceneName).
+        const resNoScene = await post('/sonarr', {
+            eventType: 'EpisodeFileDelete',
+            series: { id: 77, tvdbId: 7700, title: 'Sample Range Show' },
+            episodes: [{ id: 1, seasonNumber: 1, episodeNumber: 3, title: 'Wrong Metadata Ep' }],
+            episodeFile: {
+                relativePath: 'Season 01/Sample.Range.Show.S01E04-E06.1080p.WEB-DL.mkv',
+                path: '/media/tv/Sample Range Show/Season 01/Sample.Range.Show.S01E04-E06.1080p.WEB-DL.mkv'
+            }
+        });
+        expect(resNoScene.status).toBe(200);
+        const savedNoScene = JSON.parse(await readFile(join(dir, 'sonarr', 'EpisodeFileDelete.json'), 'utf8')) as {
+            episodeFile: { relativePath: string; path: string };
+        };
+        expect(savedNoScene.episodeFile.relativePath).toContain('S01E04-E06');
+        expect(savedNoScene.episodeFile.path).toContain('S01E04-E06');
+    });
+
+    it('refuses to write when an observed multi-word library title survives in an unexpected field without an external denylist', async () => {
+        const res = await post('/radarr', {
+            eventType: 'Grab',
+            movie: { id: 5, tmdbId: 500, title: 'Example Cobalt Horizon' },
+            customUnexpectedNote: 'Leaked Example Cobalt Horizon here'
+        });
+        expect(res.status).toBe(500);
+        expect(await written()).toEqual([]);
+        expect(logs.join('\n')).toContain('observed library title');
+        expect(logs.join('\n')).not.toContain('Example Cobalt Horizon');
+    });
+
+    it('refuses to write when an observed multi-word episode title leaks into a secondary field, keeps shared downloadId unified when unlinked arrives first, and recovers range behind a code-less sceneName', async () => {
+        // 1. Multi-word episode title leaked in unexpected secondary field is caught by observed-title gate.
+        const epLeak = await post('/sonarr', {
+            eventType: 'Download',
+            series: { id: 90, tvdbId: 9000, title: 'Sample Series' },
+            episodes: [{ id: 1, seasonNumber: 1, episodeNumber: 1, title: 'The Winter of Our Discontent' }],
+            extraNote: 'Repeated The Winter of Our Discontent'
+        });
+        expect(epLeak.status).toBe(500);
+
+        // 2. Unlinked failure -> linked grab -> unlinked download sharing downloadId all emit the same Title N.
+        const e1 = await post('/radarr', {
+            eventType: 'DownloadFailure',
+            downloadId: 'ORDER-SHARED-99',
+            release: { releaseTitle: 'Sample.Order.Film.1080p' }
+        });
+        const e2 = await post('/radarr', {
+            eventType: 'Grab',
+            downloadId: 'ORDER-SHARED-99',
+            movie: { id: 55, tmdbId: 5500, title: 'Sample Order Film' },
+            release: { releaseTitle: 'Sample.Order.Film.1080p' }
+        });
+        const e3 = await post('/radarr', {
+            eventType: 'Download',
+            downloadId: 'ORDER-SHARED-99',
+            release: { releaseTitle: 'Sample.Order.Film.1080p' }
+        });
+        expect([e1.status, e2.status, e3.status]).toEqual([200, 200, 200]);
+        const j1 = JSON.parse(await readFile(join(dir, 'radarr', 'DownloadFailure.json'), 'utf8')) as { release: { releaseTitle: string } };
+        const j2 = JSON.parse(await readFile(join(dir, 'radarr', 'Grab.json'), 'utf8')) as { release: { releaseTitle: string } };
+        const j3 = JSON.parse(await readFile(join(dir, 'radarr', 'Download.json'), 'utf8')) as { release: { releaseTitle: string } };
+        expect(j1.release.releaseTitle).toBe(j2.release.releaseTitle);
+        expect(j3.release.releaseTitle).toBe(j2.release.releaseTitle);
+
+        // 3. Non-empty code-less sceneName does not mask S03E04-E06 in relativePath.
+        const rangeRes = await post('/sonarr', {
+            eventType: 'Rename',
+            series: { id: 91, tvdbId: 9100, title: 'Sample Masked Range' },
+            episodes: [{ id: 2, seasonNumber: 1, episodeNumber: 1, title: 'Metadata Ep' }],
+            episodeFile: {
+                sceneName: 'Sample.Masked.Range.1080p.WEB-DL',
+                relativePath: 'Season 03/Sample.Masked.Range.S03E04-E06.1080p.mkv',
+                path: '/media/tv/Sample Masked Range/Season 03/Sample.Masked.Range.S03E04-E06.1080p.mkv'
+            }
+        });
+        expect(rangeRes.status).toBe(200);
+        const savedRange = JSON.parse(await readFile(join(dir, 'sonarr', 'Rename.json'), 'utf8')) as {
+            episodeFile: { sceneName: string; relativePath: string };
+        };
+        expect(savedRange.episodeFile.sceneName).toContain('S03E04-E06');
+        expect(savedRange.episodeFile.relativePath).toContain('S03E04-E06');
+
+        // 4. Series linked to download A, then unlinked failure B -> Grab B (with series) -> unlinked Download B all share one placeholder.
+        const gA = await post('/sonarr', {
+            eventType: 'Grab',
+            downloadId: 'DL-MULTI-A',
+            series: { id: 300, tvdbId: 3000, title: 'Sample Multi Download Show' },
+            release: { releaseTitle: 'Sample.Multi.Download.Show.S01E01' }
+        });
+        const fB = await post('/sonarr', {
+            eventType: 'DownloadFailure',
+            downloadId: 'DL-MULTI-B',
+            release: { releaseTitle: 'Sample.Multi.Download.Show.S01E02' }
+        });
+        const gB = await post('/sonarr', {
+            eventType: 'Grab',
+            downloadId: 'DL-MULTI-B',
+            series: { id: 300, tvdbId: 3000, title: 'Sample Multi Download Show' },
+            release: { releaseTitle: 'Sample.Multi.Download.Show.S01E02' }
+        });
+        const dB = await post('/sonarr', {
+            eventType: 'Download',
+            downloadId: 'DL-MULTI-B',
+            release: { releaseTitle: 'Sample.Multi.Download.Show.S01E02' }
+        });
+        expect([gA.status, fB.status, gB.status, dB.status]).toEqual([200, 200, 200, 200]);
+        const fBJson = JSON.parse(await readFile(join(dir, 'sonarr', 'DownloadFailure.json'), 'utf8')) as {
+            release: { releaseTitle: string };
+        };
+        const gBJson = JSON.parse(await readFile(join(dir, 'sonarr', 'Grab.json'), 'utf8')) as {
+            series: { title: string };
+            release: { releaseTitle: string };
+        };
+        const dBJson = JSON.parse(await readFile(join(dir, 'sonarr', 'Download.json'), 'utf8')) as {
+            release: { releaseTitle: string };
+        };
+        const seriesNum = /^Title (\d+)$/.exec(gBJson.series.title)?.[1];
+        expect(seriesNum).toBeDefined();
+        expect(fBJson.release.releaseTitle).toMatch(new RegExp(`^Title\\.${seriesNum}\\.`));
+        expect(gBJson.release.releaseTitle).toMatch(new RegExp(`^Title\\.${seriesNum}\\.`));
+        expect(dBJson.release.releaseTitle).toMatch(new RegExp(`^Title\\.${seriesNum}\\.`));
+
+        // 5. A rejected (500) bridge webhook followed by a clean Download still reconciles prior DownloadFailure.json.
+        const gC = await post('/radarr', {
+            eventType: 'Grab',
+            downloadId: 'DL-RETRY-A',
+            movie: { id: 400, tmdbId: 4000, title: 'Sample Retry Movie' },
+            release: { releaseTitle: 'Sample.Retry.Movie.2024.1080p' }
+        });
+        const fC = await post('/radarr', {
+            eventType: 'DownloadFailure',
+            downloadId: 'DL-RETRY-B',
+            release: { releaseTitle: 'Sample.Retry.Movie.2024.2160p' }
+        });
+        // Rejected because a secret survives in a key name, even though it bridges DL-RETRY-B to movie 400.
+        const leakyBridge = await post('/radarr', {
+            eventType: 'Grab',
+            downloadId: 'DL-RETRY-B',
+            'service-api-key': 1,
+            movie: { id: 400, tmdbId: 4000, title: 'Sample Retry Movie' },
+            release: { releaseTitle: 'Sample.Retry.Movie.2024.2160p' }
+        });
+        const cleanFollowup = await post('/radarr', {
+            eventType: 'Download',
+            downloadId: 'DL-RETRY-B',
+            release: { releaseTitle: 'Sample.Retry.Movie.2024.2160p' }
+        });
+        expect([gC.status, fC.status, leakyBridge.status, cleanFollowup.status]).toEqual([200, 200, 500, 200]);
+        const fCJson = JSON.parse(await readFile(join(dir, 'radarr', 'DownloadFailure.json'), 'utf8')) as {
+            release: { releaseTitle: string };
+        };
+        const cleanJson = JSON.parse(await readFile(join(dir, 'radarr', 'Download.json'), 'utf8')) as {
+            release: { releaseTitle: string };
+        };
+        expect(fCJson.release.releaseTitle).toBe(cleanJson.release.releaseTitle);
     });
 
     it('refuses a request with no Basic header, says so, and asks for it', async () => {

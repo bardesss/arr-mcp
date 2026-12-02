@@ -1110,14 +1110,68 @@ const syntheticMoviePath = (item: Row, i: number): string => {
  * a section's episodes are mostly one show, and a directory per row would
  * disagree with the row's own `grandparentTitle`, which is published real.
  */
-const syntheticEpisodePath = (item: Row, showIndex: number): string | undefined => {
+const PLEX_PART_EXT = /(\.(?:mkv|mp4|avi|mov|m4v|ts|wmv|flv|webm|flac|mp3|m4a|m4b|ogg|opus|wav|aac|alac|srt|ass|sub|idx|vtt))$/i;
+const PLEX_EPISODE_CODE = /(?<![A-Za-z0-9])S(\d{1,4})E(\d{1,4})(?:(?:-[Ee]?|[Ee])(\d{1,4}))?(?!\d)/gi;
+const PLEX_SEASON_FOLDER = /^season\s*(\d{1,3})$/i;
+const PLEX_SPECIALS_FOLDER = /^specials?$/i;
+const PLEX_EPISODE_WORD = /\bepisode\s*(\d{1,4})\b/i;
+
+const extractPlexPartExt = (file: unknown): string =>
+    typeof file === 'string' ? (PLEX_PART_EXT.exec(file)?.[1] ?? '.mkv') : '.mkv';
+
+const PLEX_ALT_EPISODE_CODE = /(?:^|[\s._-])(\d{1,2})x(\d{2,3})(?:-(\d{2,3}))?(?=$|[\s._-])/gi;
+
+const extractPlexCodeFromSegment = (segment: string): string | undefined => {
+    const padAtLeast2 = (d: string): string => (d.length >= 2 ? d : d.padStart(2, '0'));
+    let last: RegExpExecArray | null = null;
+    PLEX_EPISODE_CODE.lastIndex = 0;
+    for (let m = PLEX_EPISODE_CODE.exec(segment); m !== null; m = PLEX_EPISODE_CODE.exec(segment)) last = m;
+    if (last !== null) {
+        const s = padAtLeast2(last[1]!);
+        const e = padAtLeast2(last[2]!);
+        return last[3] !== undefined ? `S${s}E${e}-E${padAtLeast2(last[3])}` : `S${s}E${e}`;
+    }
+    let lastAlt: RegExpExecArray | null = null;
+    PLEX_ALT_EPISODE_CODE.lastIndex = 0;
+    for (let m = PLEX_ALT_EPISODE_CODE.exec(segment); m !== null; m = PLEX_ALT_EPISODE_CODE.exec(segment)) lastAlt = m;
+    if (lastAlt !== null) {
+        const base = `S${padAtLeast2(lastAlt[1]!)}E${padAtLeast2(lastAlt[2]!)}`;
+        return lastAlt[3] !== undefined ? `${base}-E${padAtLeast2(lastAlt[3])}` : base;
+    }
+    return undefined;
+};
+
+const extractPlexEpisodeCode = (file: unknown): string | undefined => {
+    if (typeof file !== 'string') return undefined;
+    const padAtLeast2 = (d: string): string => (d.length >= 2 ? d : d.padStart(2, '0'));
+    const parts = file.split(/[/\\]/).filter(p => p !== '');
+    const base = (parts.at(-1) ?? '').replace(/\.[^./]+$/, '');
+    const parent = (parts.at(-2) ?? '').trim();
+    const fromBase = extractPlexCodeFromSegment(base);
+    if (fromBase !== undefined) return fromBase;
+    const worded = PLEX_EPISODE_WORD.exec(base);
+    if (worded?.[1] !== undefined) {
+        const seasonDigits = PLEX_SPECIALS_FOLDER.test(parent)
+            ? '00'
+            : PLEX_SEASON_FOLDER.exec(parent)?.[1] !== undefined
+              ? padAtLeast2(PLEX_SEASON_FOLDER.exec(parent)![1]!)
+              : undefined;
+        if (seasonDigits !== undefined) return `S${seasonDigits}E${padAtLeast2(worded[1])}`;
+    }
+    return extractPlexCodeFromSegment(file);
+};
+
+const syntheticEpisodePath = (item: Row, showIndex: number, rawFile?: unknown): string | undefined => {
     const season = item.parentIndex;
     const episode = item.index;
     if (item.type !== 'episode' || typeof season !== 'number' || typeof episode !== 'number') return undefined;
 
     const pad = (n: number): string => String(n).padStart(2, '0');
     const show = syntheticDisplayValue('show', showIndex);
-    return `/library/tv/${show}/Season ${pad(season)}/${show} - S${pad(season)}E${pad(episode)}.mkv`;
+    const ext = extractPlexPartExt(rawFile);
+    const code = extractPlexEpisodeCode(rawFile) ?? `S${pad(season)}E${pad(episode)}`;
+    const seasonDigits = /^S(\d{2,4})/i.exec(code)?.[1] ?? pad(season);
+    return `/library/tv/${show}/Season ${seasonDigits}/${show} - ${code}${ext}`;
 };
 
 export function synthesisePlexFilePaths(body: unknown): unknown {
@@ -1137,16 +1191,22 @@ export function synthesisePlexFilePaths(body: unknown): unknown {
             ...container,
             Metadata: container.Metadata.map((item, i) => {
                 if (!Array.isArray(item.Media)) return item;
-                const synthetic =
-                    (item.type === 'episode' ? syntheticEpisodePath(item, showIndexOf(item, i)) : undefined) ??
-                    syntheticMoviePath(item, i);
+                const showIndex = item.type === 'episode' ? showIndexOf(item, i) : 0;
                 return {
                     ...item,
                     Media: (item.Media as Row[]).map(m =>
                         Array.isArray(m.Part)
                             ? {
                                   ...m,
-                                  Part: (m.Part as Row[]).map(p => ('file' in p ? { ...p, file: synthetic } : p))
+                                  Part: (m.Part as Row[]).map(p => {
+                                      if (!('file' in p)) return p;
+                                      const ext = extractPlexPartExt(p.file);
+                                      const baseMovie = syntheticMoviePath(item, i).replace(/\.mkv$/i, ext);
+                                      const synthetic =
+                                          (item.type === 'episode' ? syntheticEpisodePath(item, showIndex, p.file) : undefined) ??
+                                          baseMovie;
+                                      return { ...p, file: synthetic };
+                                  })
                               }
                             : m
                     )

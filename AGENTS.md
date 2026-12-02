@@ -29,7 +29,7 @@ Strictly forbidden:
 Rules when working with live services or examples:
 
 - Never paste raw or unredacted output from a live service into files, commits, PRs, or issues.
-- Never write fixtures by hand from real service data. When capturing with `npm run capture -- <service>` or `npm run capture:webhooks`, run `test/fixtures.test.ts` and inspect `git diff test/fixtures/` line by line to ensure no private data, paths, trackers, or personal library titles remain (stricter than upstream on library titles).
+- Never write fixtures by hand from real service data. When capturing with `npm run capture -- <service>` or `npm run capture:webhooks`, the fork's title scrubber (`scripts/lib/titleCapture.ts`) replaces library titles (movies, series, episodes, artists, albums, books, release titles, and nested titles) with deterministic placeholders (`Title N` and matching entity labels) while preserving IDs and cross-field relationships, and refuses writes if any observed multi-word title survives. Set `ARR_MCP_FIXTURE_TITLE_DENYLIST=/path/outside/repo/titles.txt` (pointing to a newline-delimited denylist stored outside the repository) on live captures and when running `test/fixtures.test.ts` to cover single-word titles as well, and inspect `git diff test/fixtures/` line by line to ensure no private data, paths, trackers, or personal library titles remain (stricter than upstream on library titles).
 - When synthetic examples are needed in tests or docs, use only reserved placeholders (`example.test`, `example.com`, RFC 5737/3849 documentation IPs, `user1`, `Indexer 1`, `/media/...`).
 - Before pushing or opening a PR, audit `git diff` and commit messages to confirm no personal or environment-specific data is present.
 

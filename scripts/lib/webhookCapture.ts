@@ -11,11 +11,13 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { ANONYMOUS_URL, hostsInAuthorityPosition, isRow, redact } from './redact.ts';
+import { createTitleScrubber } from './titleCapture.ts';
+import { findDenylistedTitles, type DenylistEntry } from './titleDenylist.ts';
 
 /**
- * The *arrs that send library events and whose fixtures can publish real titles.
- * Whisparr is left out on purpose: its library is the sensitive part, and the
- * scrubbing here keeps titles.
+ * The *arrs supported by webhook capture. Whisparr stays excluded on purpose
+ * because its library is sensitive; in this fork, `startCaptureServer` also
+ * scrubs library titles on Radarr, Sonarr and Lidarr payloads (issue #37).
  */
 export const CAPTURE_SERVICES = ['radarr', 'sonarr', 'lidarr'] as const;
 
@@ -90,9 +92,9 @@ function walk(node: unknown, key: string, inDownloadRow: boolean, mapId: Downloa
 }
 
 /**
- * Removes who and where you are, and keeps titles and ids, which are what the
- * parser reads and are public facts. Keys and types survive, values are replaced.
- * This is a list of known fields, so a person still reads every file before commit.
+ * Removes paths, release names, indexers, download ids and free-text messages
+ * while preserving structural keys and types. Library titles themselves are
+ * scrubbed by `TitleScrubber.scrubWebhook` inside `startCaptureServer`.
  */
 export function anonymiseWebhook(body: unknown, mapId: DownloadIdMapper): unknown {
     return walk(body, '', false, mapId);
@@ -132,6 +134,7 @@ export type CaptureOptions = {
     password: string;
     secrets: string[];
     hosts: string[];
+    titleDenylist?: readonly DenylistEntry[];
     log: (line: string) => void;
 };
 
@@ -143,11 +146,14 @@ const answer = (res: ServerResponse, status: number, text: string, headers: Reco
 };
 
 export async function startCaptureServer(options: CaptureOptions): Promise<CaptureServer> {
-    const { outDir, username, password, secrets, hosts, log } = options;
+    const { outDir, username, password, secrets, hosts, titleDenylist = [], log } = options;
     const mapId = createDownloadIdMapper();
+    const titleScrubber = createTitleScrubber();
+    const savedEvents = new Map<string, { service: (typeof CAPTURE_SERVICES)[number]; eventType: string; rawBody: unknown; anonymised: unknown }>();
+    const lastRewrittenMergeGen = new Map<string, number>();
 
     const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-        const service = (CAPTURE_SERVICES as readonly string[]).find(
+        const service = CAPTURE_SERVICES.find(
             s => `/${s}` === new URL(req.url ?? '/', 'http://capture.invalid').pathname
         );
         if (service === undefined) return answer(res, 404, 'Use /radarr, /sonarr or /lidarr.');
@@ -183,7 +189,9 @@ export async function startCaptureServer(options: CaptureOptions): Promise<Captu
             return answer(res, 400, 'No usable eventType.');
         }
 
-        const serialised = JSON.stringify(redact(anonymiseWebhook(body, mapId), secrets, hosts), null, 2);
+        const anonymised = anonymiseWebhook(body, mapId);
+        const titleScrubbed = titleScrubber.scrubWebhook(service, anonymised, body);
+        const serialised = JSON.stringify(redact(titleScrubbed, secrets, hosts), null, 2);
 
         // The same gate capture-fixtures.ts uses. Redaction rewrites values, so what
         // this catches is a credential or a host somewhere it does not look.
@@ -191,9 +199,45 @@ export async function startCaptureServer(options: CaptureOptions): Promise<Captu
             log(`REFUSING TO WRITE ${service}/${eventType}: a configured credential or host survived redaction`);
             return answer(res, 500, 'Refused to save.');
         }
+        if (titleDenylist.length > 0 && findDenylistedTitles(serialised, titleDenylist).length > 0) {
+            log(`REFUSING TO WRITE ${service} webhook: a denylisted title survived scrubbing`);
+            return answer(res, 500, 'Refused to save.');
+        }
+        const observedTitleDenylist = titleScrubber.buildObservedTitleDenylist();
+        if (observedTitleDenylist.length > 0 && findDenylistedTitles(serialised, observedTitleDenylist).length > 0) {
+            log(`REFUSING TO WRITE ${service} webhook: an observed library title survived scrubbing`);
+            return answer(res, 500, 'Refused to save.');
+        }
 
         await mkdir(join(outDir, service), { recursive: true });
         await writeFile(join(outDir, service, `${eventType}.json`), `${serialised}\n`);
+        savedEvents.set(`${service}/${eventType}`, { service, eventType, rawBody: body, anonymised });
+
+        // If any accepted or earlier bridge event unified previously separate
+        // placeholders (e.g. an earlier unlinked event sharing the same downloadId),
+        // rewrite prior saved files for this service so all captured events stay
+        // consistent on disk.
+        const currentMergeGen = titleScrubber.mergeGeneration;
+        if ((lastRewrittenMergeGen.get(service) ?? 0) !== currentMergeGen) {
+            let allRewritten = true;
+            for (const prior of savedEvents.values()) {
+                if (prior.service !== service || prior.eventType === eventType) continue;
+                const reScrubbed = titleScrubber.scrubWebhook(prior.service, prior.anonymised, prior.rawBody);
+                const reSerialised = JSON.stringify(redact(reScrubbed, secrets, hosts), null, 2);
+                if (
+                    secrets.some(secret => reSerialised.includes(secret)) ||
+                    hostsInAuthorityPosition(reSerialised, hosts) ||
+                    (titleDenylist.length > 0 && findDenylistedTitles(reSerialised, titleDenylist).length > 0) ||
+                    (observedTitleDenylist.length > 0 && findDenylistedTitles(reSerialised, observedTitleDenylist).length > 0)
+                ) {
+                    allRewritten = false;
+                    continue;
+                }
+                await writeFile(join(outDir, prior.service, `${prior.eventType}.json`), `${reSerialised}\n`);
+            }
+            if (allRewritten) lastRewrittenMergeGen.set(service, currentMergeGen);
+        }
+
         log(`saved ${service}/${eventType} (Basic auth arrived)`);
         answer(res, 200, 'Saved.');
     };

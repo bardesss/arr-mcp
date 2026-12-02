@@ -10,13 +10,16 @@
  * machine has to reach it, so each run makes its own password. The config is read
  * only for what to scrub: its credentials and hosts are never printed or sent.
  *
- * Titles stay in the files. Read every file before committing it.
+ * Library titles are scrubbed to deterministic placeholders (issue #37) and an
+ * external title denylist can be enforced via ARR_MCP_FIXTURE_TITLE_DENYLIST.
+ * Read every file before committing it.
  */
 import { randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '../src/config/load.ts';
 import { hostsOf, secretsOf } from './lib/redact.ts';
+import { loadExternalTitleDenylist, TITLE_DENYLIST_ENV } from './lib/titleDenylist.ts';
 import { CAPTURE_SERVICES, startCaptureServer } from './lib/webhookCapture.ts';
 
 const portArg = process.argv[2] ?? '9099';
@@ -36,7 +39,11 @@ if (hosts.length === 0) {
 
 const username = 'capture';
 const password = randomBytes(18).toString('base64url');
-const outDir = join(import.meta.dirname, '..', 'test', 'fixtures', 'webhooks');
+const repoRoot = join(import.meta.dirname, '..');
+const outDir = join(repoRoot, 'test', 'fixtures', 'webhooks');
+const rawDenylistEnv = process.env[TITLE_DENYLIST_ENV];
+const titleDenylist =
+    rawDenylistEnv !== undefined ? await loadExternalTitleDenylist(rawDenylistEnv, repoRoot) : [];
 
 await startCaptureServer({
     port,
@@ -46,6 +53,7 @@ await startCaptureServer({
     password,
     secrets: secretsOf(config),
     hosts,
+    titleDenylist,
     log: line => console.log(line)
 });
 

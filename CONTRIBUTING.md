@@ -696,8 +696,9 @@ npm run capture:webhooks          # port 9099, or pass another
 It prints a URL per service and a password that exists only for that run. Add a
 Webhook connection in the *arr with those, press Test, then cause the real events.
 Each event type keeps one file in `test/fixtures/webhooks/<service>/`, and a repeat
-overwrites it. Radarr, Sonarr and Lidarr only: Whisparr is refused because titles
-are kept, and on Whisparr the titles are the sensitive part.
+overwrites it. Radarr, Sonarr and Lidarr only: Whisparr stays excluded on purpose,
+and in this fork `npm run capture:webhooks` also scrubs library titles to
+deterministic placeholders.
 
 **Read every file before committing it.** Paths, release names, indexers and
 download ids are replaced by field name, so a field nobody has seen yet can get
@@ -718,8 +719,22 @@ deliberate: `Name` is an account on Jellyfin's `/Users` and a scheduled task on
 `/ScheduledTasks`. A blanket rule on the key would destroy the fixture that
 tells us which task scans the library.
 
-Real film and series titles are kept: they are not sensitive and they keep the
-fixtures realistic.
+Upstream keeps real film and series titles in fixtures. In this fork, `npm run capture`
+and `npm run capture:webhooks` scrub library titles (movies, series, episodes, artists,
+albums, books, `sourceTitle`, and nested titles) to deterministic placeholders
+(`Title N`, `Episode N`, `Artist N`, `Album N`, `Track N`, `Author N`, `Collection N`)
+while intentionally keeping catalog and internal IDs (`tmdbId`, `tvdbId`, `imdbId`,
+MusicBrainz IDs, and cross-field joins) intact for adapter contract tests. Both
+capture gates also re-scan each output against multi-word titles observed during
+the run and refuse to write if any observed title survives in an unexpected field.
+
+Set `ARR_MCP_FIXTURE_TITLE_DENYLIST` to a newline-delimited file stored outside
+the repository to make both the capture write gate and `test/fixtures.test.ts`
+fail if any listed title survives in any fixture under `test/fixtures/`
+(including JSON and `.form` fixtures; avoid very short common words like `Up`
+or `It` that match ordinary prose). In-repo paths, symlinks into the repository,
+empty values, and empty denylist files are refused; when the variable is unset,
+CI passes without a local file.
 
 `test/fixtures.test.ts` re-checks every committed fixture on every PR, on key
 names and value shape, since CI does not have the secrets themselves.
