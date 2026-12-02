@@ -1,6 +1,6 @@
 # Tools
 
-Fifty-three of them. Twenty read and thirty-three write, and the writes are
+Fifty-four of them. Twenty read and thirty-four write, and the writes are
 off until you turn them on; see [writes](writes.md).
 
 | Tool | Answers |
@@ -34,6 +34,7 @@ off until you turn them on; see [writes](writes.md).
 | `pause_downloads` | Pause, resume or throttle a download client, or one item in its queue |
 | `remove_queue_item` | Get rid of this stuck or wrong download, or with `orphaned: true` list the import-blocked downloads the *arr matched to nothing in its library; on Grimmory, discard a file waiting in the Bookdrop |
 | `remove_blocklist_item` | Let this blocklisted release be grabbed again |
+| `mark_history_failed` | Mark an *arr history event failed to blocklist an already-imported release without deleting files or needing a queue row |
 | `delete_media` | Remove this film, series or artist, optionally from disk; on Grimmory, delete a book and its files |
 | `delete_episode_files` | Free disk from one season or a handful of episodes, without touching the series |
 | `respond_to_request` | Approve or decline what someone asked for, or retry a failed request |
@@ -95,6 +96,7 @@ A write is listed only when one of these is configured, and a read too with `too
 | `set_watched` ✎ | Jellyfin, Emby, Grimmory |
 | `fix_metadata` ✎ | Lidarr, Jellyfin, Emby, Plex, Grimmory |
 | `remove_blocklist_item` ✎ | Radarr, Sonarr, Whisparr, Lidarr |
+| `mark_history_failed` ✎ | Radarr, Sonarr, Whisparr, Lidarr |
 | `manage_indexer` ✎ | Prowlarr |
 | `update_book` ✎ | Grimmory |
 | `import_download` ✎ | Radarr, Sonarr, Lidarr, NZBGet, Grimmory |
@@ -265,13 +267,13 @@ tests:
 
 | Stack | Tools listed | `tools/list` | Roughly |
 | --- | --- | --- | --- |
-| Nothing configured yet | 53 | 133,971 bytes | 33,500 tokens |
-| Radarr, Sonarr, SABnzbd, Jellyfin | 39 | 89,355 bytes | 22,300 tokens |
-| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 45 | 109,400 bytes | 27,400 tokens |
+| Nothing configured yet | 54 | 135,977 bytes | 34,000 tokens |
+| Radarr, Sonarr, SABnzbd, Jellyfin | 40 | 91,341 bytes | 22,800 tokens |
+| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 46 | 111,395 bytes | 27,800 tokens |
 
 Four limits hold it there, each one asserted in `test/app.test.ts`:
 
-- **Fifty-three tools, and a fifty-fourth fails the build.** Accuracy drops
+- **Fifty-four tools, and a fifty-fifth fails the build.** Accuracy drops
   measurably past roughly forty, so new capability extends a tool wherever it
   fits. Raising the ceiling is a decision a pull request argues for rather than
   a way to make a test pass; see
@@ -280,11 +282,11 @@ Four limits hold it there, each one asserted in `test/app.test.ts`:
   together. A description says what the tool is for, when to pick it over its
   neighbour, and what makes a call go wrong. Field-by-field detail is a
   resource instead, `arr://docs/<tool>`, read only when a client asks for it.
-- **The whole list under 135,000 bytes.** Declaring only the fields every write
+- **The whole list under 137,000 bytes.** Declaring only the fields every write
   result carries, and cutting the parameter text that each tool repeated, took
-  it from 130,045 bytes to 113,613; the nine qBittorrent and SABnzbd chores
-  plus the four adapters and tag/discover options from upstream 2.4 to 2.7
-  brought it to 133,971.
+  it from 130,045 bytes to 113,613; the nine qBittorrent and SABnzbd chores,
+  the four adapters and tag/discover options from upstream 2.4 to 2.7, and
+  `mark_history_failed` brought it to 135,977.
 - **Nothing in it that does not apply to your stack.** The rest of this section
   is what that means.
 
@@ -2244,6 +2246,26 @@ Its preview reads the live blocklist first, because the services answer a
 `DELETE` of a blocklist id that **does not exist** with success; a stale id
 would otherwise be reported as removed when nothing had happened.
 
+## `mark_history_failed`
+
+Marks a history event as failed on Radarr, Sonarr, Whisparr (`POST /api/v3/history/failed/{id}`) or Lidarr (`POST /api/v1/history/failed/{id}`), adding the release to the service's blocklist without deleting already-imported library files or requiring the item to still be in the download queue.
+
+Take `service` and `id` from `get_history` (live `*arr` rows include `history #<id>` in text output as well as `id` in `structuredContent`). The preview scans recent history newest-first (up to 5,000 rows) to verify the record, name the release, and disclose pack scope:
+
+- A `grabbed` event is targeted directly. When it carries a `downloadId`, the preview reads all history rows for that `downloadId` to check whether a `downloadFailed` event already exists and, on Sonarr, Whisparr and Lidarr, whether the download spans multiple grabbed rows (such as a season or multi-album pack, where marking one row failed applies to the whole pack). If that `downloadId` scan fails, is incomplete, or is unfiltered on a direct `grabbed` call, the preview still proceeds and warns on Sonarr, Whisparr and Lidarr that pack scope could not be verified.
+- An `imported` event (`downloadFolderImported`, `downloadImported`, `trackFileImported`, `episodeFileImported`, `movieFileImported`, `artistFolderImported`) resolves to its matching `grabbed` event via a complete `downloadId`-filtered history scan, matching the library item, episode or album id (when present), and timestamp order (ruling out grabs newer than the import). If the `imported` row has no `downloadId`, the filtered scan is incomplete or unfiltered, no matching `grabbed` event exists, or multiple distinct grabs match, the call is refused with a remedy instead of guessing.
+- Any other event (`downloadFailed`, `albumImportIncomplete`, deleted, renamed, ignored, retagged, unknown) is refused.
+
+The preview reads `/config/downloadclient` and warns when `autoRedownloadFailed` is on (noting `autoRedownloadFailedFromInteractiveSearch` when reported) or cannot be determined, because marking a grab failed triggers an automatic replacement search when Redownload Failed is enabled. The resolved `grabbed` id, observed pack scope, `alreadyFailed` state, and observed Redownload Failed flags are bound into the single-use confirmation token. Destructive tier (`permissions.destructive: true`).
+
+**Unverified live** (Radarr): `POST /api/v3/history/failed/{id}`, `/api/v3/config/downloadclient` read, and client-side removal behavior for still-seeding downloads; built from the OpenAPI spec and tested against mocks.
+
+**Unverified live** (Sonarr): `POST /api/v3/history/failed/{id}`, `/api/v3/config/downloadclient` read, and client-side removal behavior for still-seeding downloads; built from the OpenAPI spec and tested against mocks.
+
+**Unverified live** (Whisparr): `POST /api/v3/history/failed/{id}`, `/api/v3/config/downloadclient` read, and client-side removal behavior for still-seeding downloads; spec matches Sonarr's and tested against mocks.
+
+**Unverified live** (Lidarr): `POST /api/v1/history/failed/{id}`, `/api/v1/config/downloadclient` read, and client-side removal behavior for still-seeding downloads; built from the OpenAPI spec and tested against mocks.
+
 ## `remove_queue_item`
 
 On Radarr, Sonarr, Whisparr and Lidarr, `blocklist: true` works in one of two
@@ -3929,7 +3951,7 @@ and each value is read back after it is written.
 
 ## Prompts and resources
 
-Fifty-three tools do not tell you which one to reach for, and the questions
+Fifty-four tools do not tell you which one to reach for, and the questions
 people actually ask are rarely one call.
 
 **Five prompts**, which most clients surface as slash commands:

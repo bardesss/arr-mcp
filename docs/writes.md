@@ -48,6 +48,7 @@ write, and says which permission to enable.
 | `set_watched` | safe | `safe_write` |
 | `sync_database` | safe | `safe_write` |
 | `remove_blocklist_item` | safe | `safe_write` |
+| `mark_history_failed` | destructive | `destructive` |
 | `manage_indexer` | safe | `safe_write` |
 | `delete_indexer` | destructive | `destructive` |
 | `remove_queue_item` | destructive | `destructive` |
@@ -90,6 +91,15 @@ Bookdrop, which deletes the file from disk with no undo, and `blocklist` is
 ignored. Both refuse `remove_from_client: false`. The other cases it refuses,
 and when `blocklist: true` would blocklist nothing, are in
 [`remove_queue_item`](tools.md#remove_queue_item).
+
+`mark_history_failed` is destructive for the same blocklist reason as
+`remove_queue_item` with `blocklist: true`: marking a grabbed history event as
+failed durably adds the release to the blocklist and, when the service's
+Redownload Failed setting is on, starts an automatic search for a replacement
+release. It leaves already-imported files on disk untouched and needs no queue
+row. The preview checks `/config/downloadclient` and warns when Redownload
+Failed is on or cannot be determined, and binds the observed setting into the
+confirmation token so a change between preview and confirmation asks again.
 
 `fix_profile` is destructive because the profile decides what an instance
 grabs from then on, and the old minimum comes back only by editing it by hand;
@@ -510,6 +520,10 @@ exercise. Where the tool has its own section, the same path carries an
 | `remove_queue_item` | `radarr` | The grab-record read behind `blocklist: true` | Never run against a live Radarr; read from its source |
 | `remove_queue_item` | `sonarr` | The grab-record read behind `blocklist: true` | Never run against a live Sonarr; read from its source |
 | `remove_queue_item` | `whisparr` | The grab-record read behind `blocklist: true` | Never run against a live Whisparr; read from its source |
+| `mark_history_failed` | `radarr` | Marking a history event failed and reading `/api/v3/config/downloadclient` | Built from Radarr's OpenAPI spec and unit mocks; never run against a live Radarr |
+| `mark_history_failed` | `sonarr` | Marking a history event failed and reading `/api/v3/config/downloadclient` | Built from Sonarr's OpenAPI spec and unit mocks; never run against a live Sonarr |
+| `mark_history_failed` | `whisparr` | Marking a history event failed and reading `/api/v3/config/downloadclient` | Built from Whisparr's OpenAPI spec (matching Sonarr) and unit mocks; never run against a live Whisparr |
+| `mark_history_failed` | `lidarr` | Marking a history event failed and reading `/api/v1/config/downloadclient` | Built from Lidarr's OpenAPI spec and unit mocks; never run against a live Lidarr |
 | `remove_queue_item` | `shelfmark` | Cancelling a Prowlarr row | Mock-only; the live Shelfmark has not been asked to cancel one |
 | `remove_queue_item` | `grimmory` | Discarding a Bookdrop file | Mock-only; no discard response was ever captured |
 | `remove_queue_item` | `qbittorrent` | Removing a torrent, with or without its files | No qBittorrent on the maintainer's stack |

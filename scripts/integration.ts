@@ -140,6 +140,7 @@ const DYNAMIC_TOOLS: ToolName[] = [
     'pause_downloads',
     'set_watched',
     'remove_blocklist_item',
+    'mark_history_failed',
     // Needs a real Prowlarr indexer id from get_indexers. Dry run of a delete,
     // so the preview reads every app's sync level.
     'delete_indexer',
@@ -342,6 +343,7 @@ let subtitlesResult: ToolCallResult | undefined;
 let playbackResult: ToolCallResult | undefined;
 let releasesResult: ToolCallResult | undefined;
 let blocklistResult: ToolCallResult | undefined;
+let historyResult: ToolCallResult | undefined;
 let indexersResult: ToolCallResult | undefined;
 
 for (const { tool, args } of CASES) {
@@ -353,6 +355,7 @@ for (const { tool, args } of CASES) {
     if (tool === 'get_subtitles') subtitlesResult = result;
     if (tool === 'get_playback') playbackResult = result;
     if (tool === 'get_blocklist') blocklistResult = result;
+    if (tool === 'get_history') historyResult = result;
     if (tool === 'get_indexers') indexersResult = result;
 }
 
@@ -845,6 +848,30 @@ if (typeof blocklistRow?.service === 'string' && blocklistRow.id !== undefined) 
 } else {
     // Routine: a stack that has never had a failed grab has an empty blocklist.
     console.log('SKIP remove_blocklist_item — the blocklist is empty, so there is no real entry to preview against.');
+}
+
+const arrHistoryServices = new Set(['radarr', 'sonarr', 'whisparr', 'lidarr']);
+const grabbedHistoryRow = ((historyResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(
+    (row): row is { service: string; id: string; event: string } => {
+        const r = row as { service?: unknown; id?: unknown; event?: unknown };
+        return (
+            typeof r.service === 'string' &&
+            arrHistoryServices.has(r.service.split('/')[0] ?? '') &&
+            typeof r.id === 'string' &&
+            r.event === 'grabbed'
+        );
+    }
+);
+
+if (grabbedHistoryRow !== undefined) {
+    const [svc, inst] = grabbedHistoryRow.service.split('/');
+    await run(
+        'mark_history_failed',
+        { service: svc, ...(inst === undefined ? {} : { instance: inst }), id: grabbedHistoryRow.id, dry_run: true },
+        'DRY RUN ONLY, never applied from this script'
+    );
+} else {
+    console.log('SKIP mark_history_failed: get_history returned no grabbed *arr event to preview against.');
 }
 
 const indexerRow = ((indexersResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(

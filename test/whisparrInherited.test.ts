@@ -28,6 +28,7 @@ describe('Whisparr inherits Sonarr helpers only while the specs agree', () => {
         'LogResourcePagingResource',
         'HistoryResource',
         'HistoryResourcePagingResource',
+        'DownloadClientConfigResource',
         'CommandResource',
         // arrHistory reads `quality.quality.name`.
         'QualityModel',
@@ -54,13 +55,18 @@ describe('Whisparr inherits Sonarr helpers only while the specs agree', () => {
         expect(values(sonarr)?.length).toBeGreaterThan(0);
     });
 
-    it.each(['/api/v3/log', '/api/v3/history', '/api/v3/history/since', '/api/v3/history/series', '/api/v3/command'])(
+    it.each(['/api/v3/log', '/api/v3/history', '/api/v3/history/since', '/api/v3/history/series', '/api/v3/config/downloadclient', '/api/v3/command'])(
         '%s is a GET in both specs',
         path => {
             expect(sonarr.paths[path]?.['get'], `Sonarr lost ${path}`).toBeDefined();
             expect(whisparr.paths[path]?.['get'], `Whisparr has no GET ${path}: ${FIX}`).toBeDefined();
         }
     );
+
+    it('/api/v3/history/failed/{id} is a POST in both specs', () => {
+        expect(sonarr.paths['/api/v3/history/failed/{id}']?.['post'], 'Sonarr lost POST /api/v3/history/failed/{id}').toBeDefined();
+        expect(whisparr.paths['/api/v3/history/failed/{id}']?.['post'], `Whisparr has no POST /api/v3/history/failed/{id}: ${FIX}`).toBeDefined();
+    });
 
     /**
      * Matching response shapes is not enough: ASP.NET drops a query parameter
@@ -70,15 +76,25 @@ describe('Whisparr inherits Sonarr helpers only while the specs agree', () => {
      */
     it('sends Whisparr only query parameters its spec binds, with values of the bound type', async () => {
         const sent: URL[] = [];
+        const posted: string[] = [];
         const grab = { id: 2, eventType: 'grabbed', date: '2026-10-02T10:00:00Z', seriesId: 3, episodeId: 7, sourceTitle: 'New', downloadId: 'def' };
+        const imported = { id: 3, eventType: 'downloadFolderImported', date: '2026-10-02T11:00:00Z', seriesId: 3, episodeId: 7, sourceTitle: 'New', downloadId: 'def' };
         const failed = { id: 1, eventType: 'downloadFailed', date: '2026-10-01T10:00:00Z', seriesId: 3, episodeId: 7, sourceTitle: 'Old', downloadId: 'abc' };
-        const fake = (async (input: string | URL | Request) => {
+        const fake = (async (input: string | URL | Request, init?: RequestInit) => {
             const url = new URL(input instanceof Request ? input.url : String(input));
+            if ((init?.method ?? 'GET') === 'POST') {
+                posted.push(url.pathname);
+                return new Response('', { status: 200 });
+            }
             sent.push(url);
+            const downloadFilter = url.searchParams.get('downloadId');
+            const historyRecords =
+                downloadFilter === 'abc' ? [failed] : downloadFilter === 'def' ? [imported, grab] : [imported, grab, failed];
             const routes: Record<string, unknown> = {
                 '/api/v3/log': { records: [], totalRecords: 0 },
-                '/api/v3/history': { records: [url.searchParams.get('downloadId') === 'abc' ? failed : grab], totalRecords: 1 },
-                '/api/v3/history/series': [grab, failed],
+                '/api/v3/history': { records: historyRecords, totalRecords: historyRecords.length },
+                '/api/v3/history/series': [imported, grab, failed],
+                '/api/v3/config/downloadclient': { autoRedownloadFailed: true, autoRedownloadFailedFromInteractiveSearch: false },
                 '/api/v3/command': []
             };
             const body = routes[url.pathname];
@@ -99,6 +115,11 @@ describe('Whisparr inherits Sonarr helpers only while the specs agree', () => {
         await w.readHistory({ id: '3', want: 10 });
         await w.readHistory({ id: '3', eventType: 'failed', since: '2026-01-01T00:00:00Z' });
         expect((await w.traceDownload('abc'))?.replacement?.grabbedAt).toBe(grab.date);
+        const failLookup = await w.findHistoryForFail('3');
+        expect(failLookup).toMatchObject({ found: true, status: 'ready', grab: { id: '2' } });
+        expect(await w.readRedownloadFailedConfig()).toEqual({ autoRedownloadFailed: true, autoRedownloadFailedFromInteractiveSearch: false });
+        await w.markHistoryFailed('2');
+        expect(posted).toEqual(['/api/v3/history/failed/2']);
         await w.listCommands();
 
         type Param = { name: string; in: string; schema?: { type?: string } };

@@ -272,3 +272,38 @@ describe('get_releases text carries the grab ids at full detail', () => {
         expect(text).not.toContain('guid');
     });
 });
+
+describe('get_history text carries history row ids for live *arr rows', () => {
+    it('includes history #<id> on live *arr rows and omits it on webhook or non-*arr rows', () => {
+        const live = historyLine({
+            service: 'radarr/4k',
+            id: '101',
+            at: '2026-09-01T00:00:00Z',
+            event: 'grabbed',
+            title: fenced('Example.Movie.2024'),
+            mediaId: '42'
+        } as never);
+        expect(live).toContain('radarr/4k:42');
+        expect(live).toContain('history #101');
+
+        const webhook = historyLine({
+            service: 'radarr',
+            id: 'wh-1',
+            at: '2026-09-01T00:00:00Z',
+            event: 'grabbed',
+            title: fenced('Example.Movie.2024'),
+            mediaId: '42',
+            externalIds: { tmdb: 100 }
+        } as never);
+        expect(webhook).not.toContain('history #');
+
+        const client = historyLine({
+            service: 'sabnzbd',
+            id: 'nzo_1',
+            at: '2026-09-01T00:00:00Z',
+            event: 'failed',
+            title: fenced('Example.Movie.2024', 'sabnzbd')
+        } as never);
+        expect(client).not.toContain('history #');
+    });
+});

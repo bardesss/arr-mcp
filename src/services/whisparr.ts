@@ -24,7 +24,7 @@ import {
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
 import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
-import { readArrHistory } from './arrHistory.ts';
+import { findArrHistoryForFail, markArrHistoryFailed, readArrHistory, readArrRedownloadFailedConfig } from './arrHistory.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
 import { findArrReleases, grabArrRelease } from './arrRelease.ts';
 import { arrRecentLogs, arrStartLibraryScan, arrVersion } from './arrSystem.ts';
@@ -45,7 +45,10 @@ import {
     type DownloadTraceCapable,
     type HistoryCapable,
     type HistoryEntry,
+    type HistoryFailCapable,
+    type HistoryFailLookup,
     type HistoryQuery,
+    type RedownloadFailedConfig,
     type LogCapable,
     type RecentLogs,
     type DeleteMediaOptions,
@@ -169,6 +172,7 @@ export class WhisparrAdapter
         HealthCheckCapable,
         LogCapable,
         HistoryCapable,
+        HistoryFailCapable,
         DownloadTraceCapable,
         CommandStatusCapable,
         LibraryScanCapable,
@@ -228,6 +232,18 @@ export class WhisparrAdapter
 
     async readHistory(opts: HistoryQuery): Promise<Window<HistoryEntry>> {
         return readArrHistory(this.http, this.id, 'series', opts, 'seriesEndpoint');
+    }
+
+    async findHistoryForFail(id: string): Promise<HistoryFailLookup> {
+        return findArrHistoryForFail(this.http, this.id, 'series', id);
+    }
+
+    async readRedownloadFailedConfig(): Promise<RedownloadFailedConfig> {
+        return readArrRedownloadFailedConfig(this.http, this.id);
+    }
+
+    async markHistoryFailed(id: string): Promise<void> {
+        return markArrHistoryFailed(this.http, this.id, id);
     }
 
     async traceDownload(downloadId: string): Promise<DownloadTrace | undefined> {

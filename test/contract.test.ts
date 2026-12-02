@@ -467,6 +467,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                     'records.sourceTitle',
                     'records.downloadId',
                     'records.artistId',
+                    'records.albumId',
                     'records.quality.quality.name',
                     'records.data'
                 ]
@@ -1569,5 +1570,28 @@ describe('specDeclaresField', () => {
 
     it('reports false rather than throwing when a segment bottoms out on a scalar', () => {
         expect(specDeclaresField(spec, { properties: { version: { type: 'string' } } }, 'version.major')).toBe(false);
+    });
+});
+
+describe('mark_history_failed spec contracts', () => {
+    it.each([
+        ['radarr', '/api/v3'],
+        ['sonarr', '/api/v3'],
+        ['whisparr', '/api/v3'],
+        ['lidarr', '/api/v1']
+    ] as const)('%s declares POST %s/history/failed/{id}, GET %s/history downloadId filter, and GET %s/config/downloadclient Redownload Failed fields', (service, apiRoot) => {
+        const doc = read(`specs/${service}.json`) as {
+            paths?: Record<string, Record<string, { parameters?: { name?: string; in?: string }[] }>>;
+        };
+        expect(doc.paths?.[`${apiRoot}/history/failed/{id}`]?.['post'], `${service} lost POST ${apiRoot}/history/failed/{id}`).toBeDefined();
+        const historyParams = doc.paths?.[`${apiRoot}/history`]?.['get']?.parameters ?? [];
+        expect(
+            historyParams.some(p => p.in === 'query' && p.name === 'downloadId'),
+            `${service} lost GET ${apiRoot}/history query parameter downloadId`
+        ).toBe(true);
+        const cfgSchema = resolveResponseSchema(doc, `${apiRoot}/config/downloadclient`, 'get');
+        expect(cfgSchema, `${service} lost GET ${apiRoot}/config/downloadclient`).toBeDefined();
+        expect(specDeclaresField(doc, cfgSchema, 'autoRedownloadFailed')).toBe(true);
+        expect(specDeclaresField(doc, cfgSchema, 'autoRedownloadFailedFromInteractiveSearch')).toBe(true);
     });
 });

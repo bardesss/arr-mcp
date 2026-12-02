@@ -1,10 +1,13 @@
+import { ServiceError } from '../core/errors.ts';
 import { sanitizeGuid, fencer } from '../core/fence.ts';
 import type { ServiceHttp } from '../core/http.ts';
 import { instantOf, isoInstant, newestFirst } from '../core/instant.ts';
+import { logger } from '../core/logger.ts';
+import { scrubUrls } from '../core/pastedUrl.ts';
 import type { ArrKind } from '../core/resolver.ts';
 import { ARR_PAGE_SIZE, pageIsNewestFirst, pageSizeFor, readArrPages, readTotal, type ArrRead } from './arrPaging.ts';
 import { mediaIdOf, mediaIdsParam, type ArrHistoryScope } from './arrRecord.ts';
-import type { HistoryEntry, HistoryEventType, HistoryQuery, Window } from './types.ts';
+import type { HistoryEntry, HistoryEventType, HistoryFailLookup, HistoryQuery, RedownloadFailedConfig, Window } from './types.ts';
 
 /**
  * Radarr and Sonarr share one history vocabulary almost entirely: both spell
@@ -50,28 +53,34 @@ const EVENT: Record<string, HistoryEventType> = {
 
 type RawHistory = {
     id?: number;
-    eventType?: string;
-    date?: string;
-    sourceTitle?: string;
-    movieId?: number;
-    seriesId?: number;
+    eventType?: string | null;
+    date?: string | null;
+    sourceTitle?: string | null;
+    movieId?: number | null;
+    seriesId?: number | null;
     /** Lidarr only. */
-    artistId?: number;
-    episodeId?: number;
-    downloadId?: string;
-    quality?: { quality?: { name?: string } };
+    artistId?: number | null;
+    /** Lidarr only. */
+    albumId?: number | null;
+    episodeId?: number | null;
+    downloadId?: string | null;
+    quality?: { quality?: { name?: string | null } | null } | null;
     data?: {
         // Present on `grabbed` and `downloadFailed` only.
-        indexer?: string;
-        indexerId?: number;
-        guid?: string;
+        indexer?: string | null;
+        indexerId?: number | null;
+        guid?: string | null;
         // Present on `*Deleted` (observed value: "Upgrade"), not on failures.
-        reason?: string;
+        reason?: string | null;
         // The failure text on `downloadFailed`. It is in whatever locale the
         // download client runs in and may contain a URL: fence it, never parse it.
-        message?: string;
-    };
+        message?: string | null;
+    } | null;
 };
+
+const isRawHistory = (r: unknown): r is RawHistory => typeof r === 'object' && r !== null;
+
+const HISTORY_SORT = 'sortKey=date&sortDirection=descending';
 
 /**
  * The `eventType` query value for each type, so the service filters before it
@@ -180,11 +189,10 @@ async function readHistoryPages(
     // Explicit, not assumed: the early exit below only works if the service
     // is actually sorted newest first, and a live capture showing that order
     // by default is not the same as asking for it.
-    const sort = 'sortKey=date&sortDirection=descending';
     const query = [
         ...(opts.id === undefined || idHere ? [] : [`${scoped}=${encodeURIComponent(opts.id)}`]),
         ...(code === undefined ? [] : [code].flat().map(c => `eventType=${c}`)),
-        sort
+        HISTORY_SORT
     ].join('&');
 
     // A `since` read has to reach its boundary to count what is in range, so
@@ -205,17 +213,19 @@ async function readHistoryPages(
             if (filterHere) {
                 matched += page.filter(
                     r =>
+                        isRawHistory(r) &&
                         typeof r.id === 'number' &&
                         (!eventHere || (EVENT[r.eventType ?? ''] ?? 'unknown') === opts.eventType) &&
                         (id === undefined || String(mediaIdOf(r, kind) ?? id) === id)
                 ).length;
             }
             // Trust an early exit only when this page is actually newest-first.
-            if (!pageIsNewestFirst(page)) return false;
+            if (!pageIsNewestFirst(page.map(r => (typeof r?.date === 'string' ? { date: r.date } : {})))) return false;
             // Once a page's oldest record predates `since`, every later page
             // does too. A live Sonarr capture held 12,614 records. Compared as
             // instants: `.000Z` and `+00:00` spellings do not sort as strings.
-            if (since !== undefined) return instantOf(page[page.length - 1]?.date) < since;
+            const oldestDate = page[page.length - 1]?.date;
+            if (since !== undefined) return instantOf(oldestDate ?? undefined) < since;
             if (want === undefined) return false;
             return filterHere ? matched >= want : kept >= want;
         }
@@ -227,30 +237,36 @@ async function readHistoryPages(
 function toEntries(records: readonly RawHistory[], service: string, kind: ArrKind, since: number | undefined): HistoryEntry[] {
     const fence = fencer(service);
     return records
-        .filter((r): r is RawHistory & { id: number } => typeof r.id === 'number')
+        .filter((r): r is RawHistory & { id: number } => isRawHistory(r) && typeof r.id === 'number')
         .map(r => {
             const raw = r.eventType ?? '';
             const mediaId = mediaIdOf(r, kind);
-            const reason = r.data?.reason ?? r.data?.message;
+            const reason = r.data?.reason ?? r.data?.message ?? undefined;
+            const date = typeof r.date === 'string' ? r.date : undefined;
+            const dlId = downloadIdOf(r);
+            const qualityName = r.quality?.quality?.name;
+            const indexer = r.data?.indexer;
+            const guid = r.data?.guid;
+            const indexerId = r.data?.indexerId;
             return {
                 service,
                 id: String(r.id),
-                at: isoInstant(r.date) ?? r.date ?? '',
+                at: isoInstant(date) ?? date ?? '',
                 event: EVENT[raw] ?? 'unknown',
                 rawEvent: raw,
-                title: fence(r.sourceTitle ?? '', 'sourceTitle'),
+                title: fence(scrubUrls(r.sourceTitle ?? ''), 'sourceTitle'),
                 ...(mediaId === undefined ? {} : { mediaId: String(mediaId) }),
-                ...(r.downloadId === undefined || r.downloadId === '' ? {} : { downloadId: r.downloadId.toLowerCase() }),
-                ...(r.episodeId === undefined ? {} : { episodeId: String(r.episodeId) }),
-                ...(r.data?.indexer === undefined ? {} : { indexer: fence(r.data.indexer, 'indexer') }),
-                ...(r.quality?.quality?.name === undefined ? {} : { quality: r.quality.quality.name }),
-                ...(reason === undefined ? {} : { reason: fence(reason, 'reason') }),
+                ...(dlId === undefined ? {} : { downloadId: dlId.toLowerCase() }),
+                ...(typeof r.episodeId === 'number' ? { episodeId: String(r.episodeId) } : {}),
+                ...(typeof indexer === 'string' ? { indexer: fence(indexer, 'indexer') } : {}),
+                ...(typeof qualityName === 'string' ? { quality: qualityName } : {}),
+                ...(typeof reason === 'string' ? { reason: fence(reason, 'reason') } : {}),
                 // Not fenced: an opaque id pair a later release-grab tool needs
                 // verbatim, not prose reaching model context. Still an
                 // indexer-chosen string, so it is stripped of the same
                 // dangerous code points fenced text is.
-                ...(r.data?.guid === undefined ? {} : { guid: sanitizeGuid(r.data.guid) }),
-                ...(r.data?.indexerId === undefined ? {} : { indexerId: r.data.indexerId })
+                ...(typeof guid === 'string' ? { guid: sanitizeGuid(guid) } : {}),
+                ...(typeof indexerId === 'number' ? { indexerId } : {})
             };
         })
         // Filtered here rather than upstream: neither service takes a date
@@ -258,4 +274,399 @@ function toEntries(records: readonly RawHistory[], service: string, kind: ArrKin
         // early: the page holding the boundary still has older records on
         // it, and this is what drops them.
         .filter(e => since === undefined || instantOf(e.at) >= since);
+}
+
+/**
+ * Maximum pages scanned when locating a single history record by id (5,000 rows).
+ * None of Radarr, Sonarr, Whisparr or Lidarr exposes `GET /history/{id}`, so
+ * lookup pages newest-first and stops as soon as the id appears. Bounding the
+ * scan keeps a mistyped id from walking tens of thousands of records while
+ * reporting honestly when the cap was hit.
+ */
+export const MAX_HISTORY_LOOKUP_PAGES = 25;
+
+const INT32_MAX = 2_147_483_647;
+
+function arrHistoryId(service: string, value: string): number {
+    if (!/^[1-9]\d*$/.test(value)) {
+        throw new ServiceError('InvalidRequest', service, `"${value}" is not a ${service} history id`, {
+            remedy: `${service} history ids are positive integers. Take one from \`id\` on a get_history row.`
+        });
+    }
+    const id = Number(value);
+    if (!Number.isSafeInteger(id) || id > INT32_MAX) {
+        throw new ServiceError('InvalidRequest', service, `"${value}" is not a ${service} history id`, {
+            remedy: `${service} history ids are positive integers. Take one from \`id\` on a get_history row.`
+        });
+    }
+    return id;
+}
+
+const downloadIdOf = (r: RawHistory): string | undefined =>
+    typeof r.downloadId === 'string' && r.downloadId.trim() !== '' ? r.downloadId : undefined;
+
+const sameDownloadId = (r: RawHistory, targetLower: string): boolean => {
+    const raw = downloadIdOf(r);
+    return raw !== undefined && raw.toLowerCase() === targetLower;
+};
+
+type DownloadScanResult =
+    | { ok: true; records: RawHistory[] }
+    | { ok: false; reason: 'unfiltered' | 'incomplete'; searched: number; total?: number };
+
+/**
+ * Reads every history row matching `rawDownloadId` and verifies that the
+ * upstream service actually filtered by `downloadId` and returned a complete,
+ * consistent page set (array `records`, valid unique numeric ids within and
+ * across pages, consistent `totalRecords`, no page-cap truncation, no
+ * premature empty page, no missing total on a full page).
+ */
+async function readDownloadHistory(http: ServiceHttp, rawDownloadId: string): Promise<DownloadScanResult> {
+    const wantLower = rawDownloadId.toLowerCase();
+    const records: RawHistory[] = [];
+    const seenIds = new Set<number>();
+    let expectedTotal: number | undefined;
+
+    for (let page = 1; page <= MAX_HISTORY_LOOKUP_PAGES; page++) {
+        const body = await http.get<{ records?: unknown; totalRecords?: unknown }>(
+            `${http.apiRoot}/history?page=${page}&pageSize=${ARR_PAGE_SIZE}&downloadId=${encodeURIComponent(rawDownloadId)}&${HISTORY_SORT}`
+        );
+        const total = typeof body?.totalRecords === 'number' ? body.totalRecords : undefined;
+        if (total !== undefined) {
+            if (expectedTotal !== undefined && total !== expectedTotal) {
+                return { ok: false, reason: 'incomplete', searched: records.length, total };
+            }
+            expectedTotal = total;
+        }
+        if (!Array.isArray(body?.records)) {
+            return {
+                ok: false,
+                reason: 'incomplete',
+                searched: records.length,
+                ...(expectedTotal === undefined ? {} : { total: expectedTotal })
+            };
+        }
+        const rawGot = body.records as unknown[];
+        const got = rawGot.filter(isRawHistory);
+        if (got.some(r => !sameDownloadId(r, wantLower))) {
+            return { ok: false, reason: 'unfiltered', searched: records.length };
+        }
+        if (got.length !== rawGot.length) {
+            return {
+                ok: false,
+                reason: 'incomplete',
+                searched: records.length,
+                ...(expectedTotal === undefined ? {} : { total: expectedTotal })
+            };
+        }
+
+        for (const r of got) {
+            if (typeof r.id !== 'number' || seenIds.has(r.id)) {
+                return {
+                    ok: false,
+                    reason: 'incomplete',
+                    searched: records.length,
+                    ...(expectedTotal === undefined ? {} : { total: expectedTotal })
+                };
+            }
+            seenIds.add(r.id);
+        }
+        records.push(...got);
+
+        if (rawGot.length === 0) {
+            if (expectedTotal !== undefined && records.length < expectedTotal) {
+                return { ok: false, reason: 'incomplete', searched: records.length, total: expectedTotal };
+            }
+            return { ok: true, records };
+        }
+        if (expectedTotal === undefined) {
+            if (rawGot.length >= ARR_PAGE_SIZE) {
+                return { ok: false, reason: 'incomplete', searched: records.length };
+            }
+            return { ok: true, records };
+        }
+        if (records.length >= expectedTotal) {
+            if (records.length !== expectedTotal) {
+                return { ok: false, reason: 'incomplete', searched: records.length, total: expectedTotal };
+            }
+            return { ok: true, records };
+        }
+        if (page >= MAX_HISTORY_LOOKUP_PAGES) {
+            return { ok: false, reason: 'incomplete', searched: records.length, total: expectedTotal };
+        }
+    }
+
+    return { ok: true, records };
+}
+
+/**
+ * Resolves a history event id into the `grabbed` event that
+ * `mark_history_failed` posts to `/history/failed/{id}`, and collects every
+ * `grabbed` row sharing the same `downloadId` so the preview can disclose pack
+ * scope (e.g. multi-episode or multi-album grabs).
+ *
+ * When the caller passes an `imported` row (such as `downloadFolderImported`),
+ * this requires a complete `downloadId`-filtered scan and matches media id,
+ * episode/album id (when present), and timestamp order before resolving.
+ */
+export async function findArrHistoryForFail(
+    http: ServiceHttp,
+    service: string,
+    kind: ArrKind,
+    id: string
+): Promise<HistoryFailLookup> {
+    const numeric = arrHistoryId(service, id);
+    let pagesRead = 0;
+    const read = await readArrPages<RawHistory>(http, `${http.apiRoot}/history`, HISTORY_SORT, {
+        stopWhen: page => {
+            pagesRead += 1;
+            return page.some(r => isRawHistory(r) && r.id === numeric) || pagesRead >= MAX_HISTORY_LOOKUP_PAGES;
+        }
+    });
+    const raw = read.records.find(r => isRawHistory(r) && r.id === numeric);
+    if (raw === undefined) {
+        const uniqueSeen = new Set(
+            read.records.filter(isRawHistory).map(r => r.id).filter((n): n is number => typeof n === 'number')
+        ).size;
+        const incomplete =
+            (read.totalRecords !== undefined && uniqueSeen < read.totalRecords) ||
+            (read.totalRecords === undefined && read.records.length >= ARR_PAGE_SIZE);
+        if (incomplete) {
+            return { found: false, searched: uniqueSeen, ...(read.totalRecords === undefined ? {} : { total: read.totalRecords }) };
+        }
+        return { found: false };
+    }
+
+    const requested = toEntries([raw], service, kind, undefined)[0]!;
+    const rawDownloadId = downloadIdOf(raw);
+
+    if (raw.eventType === 'grabbed') {
+        if (rawDownloadId === undefined) {
+            return {
+                found: true,
+                status: 'ready',
+                requested,
+                grab: requested,
+                alreadyFailed: false,
+                affectedGrabIds: [requested.id],
+                packScopeUnknown: false
+            };
+        }
+        const wantLower = rawDownloadId.toLowerCase();
+        let scan: DownloadScanResult;
+        try {
+            scan = await readDownloadHistory(http, rawDownloadId);
+        } catch (err) {
+            logger.warn(
+                {
+                    service,
+                    kind: err instanceof ServiceError ? err.kind : 'Error',
+                    ...(err instanceof ServiceError && err.status !== undefined ? { status: err.status } : {})
+                },
+                'could not read downloadId history for direct grabbed event'
+            );
+            scan = { ok: false, reason: 'incomplete', searched: 0 };
+        }
+        const observedGrabIds = read.records
+            .filter(
+                (r): r is RawHistory & { id: number } =>
+                    isRawHistory(r) && r.eventType === 'grabbed' && typeof r.id === 'number' && sameDownloadId(r, wantLower)
+            )
+            .map(r => r.id);
+        const scanIds = new Set(
+            scan.ok
+                ? scan.records
+                      .filter((r): r is RawHistory & { id: number } => r.eventType === 'grabbed' && typeof r.id === 'number')
+                      .map(r => r.id)
+                : []
+        );
+        const scanMissingObserved = !scan.ok || observedGrabIds.some(id => !scanIds.has(id));
+        const alreadyFailed =
+            (scan.ok && scan.records.some(r => r.eventType === 'downloadFailed')) ||
+            read.records.some(r => isRawHistory(r) && r.eventType === 'downloadFailed' && sameDownloadId(r, wantLower));
+        // Radarr's MarkAsFailed(historyId) acts on a single movie, whereas
+        // Sonarr, Whisparr and Lidarr gather every grabbed row sharing the
+        // downloadId (episodes or albums in a pack).
+        const affectedGrabIds =
+            kind === 'movie'
+                ? [requested.id]
+                : [...new Set([requested.id, ...observedGrabIds.map(String), ...[...scanIds].map(String)])].sort(
+                      (a, b) => Number(a) - Number(b)
+                  );
+        return {
+            found: true,
+            status: 'ready',
+            requested,
+            grab: requested,
+            alreadyFailed,
+            affectedGrabIds,
+            packScopeUnknown: kind !== 'movie' && scanMissingObserved
+        };
+    }
+
+    if (requested.event !== 'imported') {
+        return { found: true, status: 'not_grabbed', requested };
+    }
+
+    if (rawDownloadId === undefined) {
+        return { found: true, status: 'no_download_id', requested };
+    }
+
+    const wantLower = rawDownloadId.toLowerCase();
+    const scan = await readDownloadHistory(http, rawDownloadId);
+    if (!scan.ok) {
+        if (scan.reason === 'unfiltered') {
+            throw new ServiceError(
+                'UpstreamError',
+                service,
+                `${service} did not filter history by downloadId, so the matching grabbed event for history #${requested.id} could not be resolved safely`,
+                { remedy: 'Find the `grabbed` row in get_history (with `event_type: "grabbed"`) and pass its `id` directly.' }
+            );
+        }
+        return {
+            found: true,
+            status: 'incomplete_download_scan',
+            requested,
+            searched: scan.searched,
+            ...(scan.total === undefined ? {} : { total: scan.total })
+        };
+    }
+
+    const scanIdSet = new Set(scan.records.map(r => r.id));
+    const observedForDownload = read.records.filter(
+        (r): r is RawHistory & { id: number } => isRawHistory(r) && typeof r.id === 'number' && sameDownloadId(r, wantLower)
+    );
+    if (observedForDownload.some(r => !scanIdSet.has(r.id))) {
+        return {
+            found: true,
+            status: 'incomplete_download_scan',
+            requested,
+            searched: scan.records.length
+        };
+    }
+
+    const alreadyFailed = scan.records.some(r => r.eventType === 'downloadFailed');
+
+    const grabs = scan.records.filter(
+        (r): r is RawHistory & { id: number } => r.eventType === 'grabbed' && typeof r.id === 'number'
+    );
+    if (grabs.length === 0) {
+        return { found: true, status: 'no_grab', requested };
+    }
+
+    const rawMediaId = mediaIdOf(raw, kind);
+    const sameMedia = rawMediaId === undefined ? grabs : grabs.filter(r => mediaIdOf(r, kind) === rawMediaId);
+    if (sameMedia.length === 0) {
+        return { found: true, status: 'media_mismatch', requested, candidates: toEntries(grabs, service, kind, undefined) };
+    }
+
+    let narrowed = sameMedia;
+    if (kind === 'series' && typeof raw.episodeId === 'number' && narrowed.some(r => typeof r.episodeId === 'number')) {
+        const byEpisode = narrowed.filter(r => r.episodeId === raw.episodeId);
+        if (byEpisode.length === 0) {
+            return { found: true, status: 'part_mismatch', requested, candidates: toEntries(narrowed, service, kind, undefined) };
+        }
+        narrowed = byEpisode;
+    } else if (kind === 'artist' && typeof raw.albumId === 'number' && narrowed.some(r => typeof r.albumId === 'number')) {
+        const byAlbum = narrowed.filter(r => r.albumId === raw.albumId);
+        if (byAlbum.length === 0) {
+            return { found: true, status: 'part_mismatch', requested, candidates: toEntries(narrowed, service, kind, undefined) };
+        }
+        narrowed = byAlbum;
+    }
+
+    const importInstant = typeof raw.date === 'string' ? Date.parse(raw.date) : Number.NaN;
+    if (Number.isFinite(importInstant)) {
+        const notAfterImport = narrowed.filter(r => {
+            const grabInstant = typeof r.date === 'string' ? Date.parse(r.date) : Number.NaN;
+            return !Number.isFinite(grabInstant) || grabInstant <= importInstant;
+        });
+        if (notAfterImport.length === 0) {
+            return { found: true, status: 'grab_after_import', requested, candidates: toEntries(narrowed, service, kind, undefined) };
+        }
+        narrowed = notAfterImport;
+    }
+
+    if (narrowed.length > 1) {
+        const titles = new Set(narrowed.map(r => r.sourceTitle ?? ''));
+        const mediaIds = new Set(narrowed.map(r => mediaIdOf(r, kind)));
+        const guids = new Set(narrowed.map(r => r.data?.guid ?? ''));
+        const indexerIds = new Set(narrowed.map(r => r.data?.indexerId ?? null));
+        const datesByPart = new Map<number | null, Set<string>>();
+        for (const r of narrowed) {
+            const part = kind === 'series' ? (r.episodeId ?? null) : kind === 'artist' ? (r.albumId ?? null) : null;
+            const date = typeof r.date === 'string' ? (isoInstant(r.date) ?? r.date) : '';
+            const set = datesByPart.get(part) ?? new Set<string>();
+            set.add(date);
+            datesByPart.set(part, set);
+        }
+        const repeatedPartAtDifferentTimes = [...datesByPart.values()].some(set => set.size > 1);
+        // Multiple rows for any part at different times, or rows with different
+        // release identity (title, mediaId, guid, indexerId), require an explicit grab id.
+        if (titles.size > 1 || mediaIds.size > 1 || guids.size > 1 || indexerIds.size > 1 || repeatedPartAtDifferentTimes) {
+            return { found: true, status: 'ambiguous', requested, candidates: toEntries(narrowed, service, kind, undefined) };
+        }
+    }
+
+    const chosen = toEntries(narrowed, service, kind, undefined).sort((a, b) => newestFirst(a, b) || Number(b.id) - Number(a.id))[0]!;
+    const affectedGrabIds =
+        kind === 'movie'
+            ? [chosen.id]
+            : [...new Set(grabs.map(r => String(r.id)))].sort((a, b) => Number(a) - Number(b));
+    return {
+        found: true,
+        status: 'ready',
+        requested,
+        grab: chosen,
+        alreadyFailed,
+        affectedGrabIds,
+        packScopeUnknown: false
+    };
+}
+
+type RawDownloadClientConfig = {
+    autoRedownloadFailed?: unknown;
+    autoRedownloadFailedFromInteractiveSearch?: unknown;
+};
+
+/**
+ * Reads an *arr's Redownload Failed settings from `/config/downloadclient`.
+ * Never throws: if the endpoint fails or omits boolean fields, returns `{}`
+ * so the preview warns that automatic redownload could not be determined.
+ */
+export async function readArrRedownloadFailedConfig(
+    http: ServiceHttp,
+    service: string
+): Promise<RedownloadFailedConfig> {
+    try {
+        const raw = await http.get<RawDownloadClientConfig>(`${http.apiRoot}/config/downloadclient`);
+        if (typeof raw !== 'object' || raw === null) return {};
+        return {
+            ...(typeof raw.autoRedownloadFailed === 'boolean' ? { autoRedownloadFailed: raw.autoRedownloadFailed } : {}),
+            ...(typeof raw.autoRedownloadFailedFromInteractiveSearch === 'boolean'
+                ? { autoRedownloadFailedFromInteractiveSearch: raw.autoRedownloadFailedFromInteractiveSearch }
+                : {})
+        };
+    } catch (err) {
+        logger.warn(
+            {
+                service,
+                kind: err instanceof ServiceError ? err.kind : 'Error',
+                ...(err instanceof ServiceError && err.status !== undefined ? { status: err.status } : {})
+            },
+            'could not read download client config for Redownload Failed setting'
+        );
+        return {};
+    }
+}
+
+/**
+ * Marks one `grabbed` history record as failed (`POST /history/failed/{id}`),
+ * adding its release to the blocklist without deleting imported files.
+ */
+export async function markArrHistoryFailed(http: ServiceHttp, service: string, id: string): Promise<void> {
+    const numeric = arrHistoryId(service, id);
+    // Sonarr, Whisparr and Lidarr return an empty 200 OK; Radarr returns 200
+    // with an empty or opaque body. Discard so an empty body never fails JSON parsing.
+    await http.post(`${http.apiRoot}/history/failed/${numeric}`, undefined, true);
 }

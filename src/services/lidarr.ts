@@ -10,7 +10,7 @@ import { readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFo
 import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from './arrBlocklist.ts';
 import { awaitArrCommand, postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
-import { readArrHistory } from './arrHistory.ts';
+import { findArrHistoryForFail, markArrHistoryFailed, readArrHistory, readArrRedownloadFailedConfig } from './arrHistory.ts';
 import { listArrImportCandidates, runArrManualImport } from './arrManualImport.ts';
 import { deleteArrMedia, lidarrCalendarPath, readArrQueue, readLidarrCalendar, removeArrQueueItem } from './arrQueue.ts';
 import { lidarrDate } from './arrRecord.ts';
@@ -45,7 +45,10 @@ import {
     type HealthCheckCapable,
     type HistoryCapable,
     type HistoryEntry,
+    type HistoryFailCapable,
+    type HistoryFailLookup,
     type HistoryQuery,
+    type RedownloadFailedConfig,
     type ImportCandidate,
     type ImportMapping,
     type LibraryCapable,
@@ -297,6 +300,7 @@ export class LidarrAdapter
         ProfileDiagnosticsCapable,
         ProfileFixCapable,
         HistoryCapable,
+        HistoryFailCapable,
         BlocklistCapable,
         LibraryScanCapable,
         LibraryMaintenanceCapable,
@@ -662,6 +666,18 @@ export class LidarrAdapter
      */
     async readHistory(opts: HistoryQuery): Promise<Window<HistoryEntry>> {
         return readArrHistory(this.http, this.id, 'artist', opts);
+    }
+
+    async findHistoryForFail(id: string): Promise<HistoryFailLookup> {
+        return findArrHistoryForFail(this.http, this.id, 'artist', id);
+    }
+
+    async readRedownloadFailedConfig(): Promise<RedownloadFailedConfig> {
+        return readArrRedownloadFailedConfig(this.http, this.id);
+    }
+
+    async markHistoryFailed(id: string): Promise<void> {
+        return markArrHistoryFailed(this.http, this.id, id);
     }
 
     /** `mediaId` on each row is the artist id, which `get_media_details` takes. */

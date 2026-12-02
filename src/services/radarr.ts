@@ -20,7 +20,7 @@ import {
     tagLabels
 } from './arrAdd.ts';
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
-import { readArrHistory } from './arrHistory.ts';
+import { findArrHistoryForFail, markArrHistoryFailed, readArrHistory, readArrRedownloadFailedConfig } from './arrHistory.ts';
 import { compareVersions, parseVersion } from './versions.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
 import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
@@ -48,7 +48,10 @@ import {
     type RecentLogs,
     type HistoryCapable,
     type HistoryEntry,
+    type HistoryFailCapable,
+    type HistoryFailLookup,
     type HistoryQuery,
+    type RedownloadFailedConfig,
     type LibraryCapable,
     type MediaDetailCapable,
     type MediaDetails,
@@ -154,6 +157,7 @@ export class RadarrAdapter
         CommandStatusCapable,
         ManualImportCapable,
         HistoryCapable,
+        HistoryFailCapable,
         DownloadTraceCapable,
         WantedCapable,
         ReleaseSearchCapable,
@@ -183,6 +187,18 @@ export class RadarrAdapter
 
     async readHistory(opts: HistoryQuery): Promise<Window<HistoryEntry>> {
         return readArrHistory(this.http, this.id, 'movie', opts, opts.id === undefined || (await this.#bindsMovieIds()) ? 'ids' : 'local');
+    }
+
+    async findHistoryForFail(id: string): Promise<HistoryFailLookup> {
+        return findArrHistoryForFail(this.http, this.id, 'movie', id);
+    }
+
+    async readRedownloadFailedConfig(): Promise<RedownloadFailedConfig> {
+        return readArrRedownloadFailedConfig(this.http, this.id);
+    }
+
+    async markHistoryFailed(id: string): Promise<void> {
+        return markArrHistoryFailed(this.http, this.id, id);
     }
 
     /** Whether `/history` binds `movieIds`, which Radarr does from 5.2 on; read once. Unknown counts as yes. */

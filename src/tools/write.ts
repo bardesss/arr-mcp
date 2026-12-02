@@ -323,15 +323,16 @@ function scrubbedDeep(value: unknown): unknown {
 }
 
 /**
- * A reply with every URL the caller reads cut down (#6), for a rejected token,
- * a no-op and a confirmed write that ran. A rejected token's fresh preview can
- * repeat what the plan quoted. A write that ran can report an upstream error
- * beside what it did, under whatever name its tool gives it, so every string in
- * `result` is scrubbed. The target is cut down the same way in every reply,
- * first previews included, so a receipt still names what its preview named; a
- * tool whose target is a credential-bearing URL names it by a digest instead,
- * as add_torrent, add_nzb and grab_release do, so two of them stay apart.
- * Next steps are not passed through here, being calls to make.
+ * A reply with every URL the caller reads cut down (#6), applied across dry
+ * runs, previews, rejected tokens, no-ops and confirmed writes that ran. A
+ * preview or rejected token can repeat an attacker-controlled title or pasted
+ * value, and a write that ran can report an upstream error beside what it did,
+ * under whatever name its tool gives it, so every string in `result` is
+ * scrubbed. The target is cut down the same way in every reply so a receipt
+ * still names what its preview named; a tool whose target is a
+ * credential-bearing URL names it by a digest instead, as add_torrent, add_nzb
+ * and grab_release do, so two of them stay apart. Next steps are not passed
+ * through here, being calls to make.
  */
 const scrubbedReply = ({ content, structuredContent: result }: ToolReply): ToolReply => ({
     content: content.map(part => ({ ...part, text: scrubUrls(part.text) })),
@@ -965,14 +966,16 @@ export function registerWriteTool<
                 const id = quiet ? undefined : audit.begin(record);
                 if (id !== undefined) audit.settle(id, 'dry_run', verdict.allowed ? undefined : verdict.reason);
                 const advice = await advise();
-                return respond(
+                return scrubbedReply(respond(
                     preview({ ...(id === undefined ? {} : { audit_id: id }), ...advice.fields }),
                     `Dry run: nothing was changed. ${plan.summary}` +
-                        (advice.block === '' ? ' ' : `\n\n${advice.block}\n\n`) +
+                        (advice.block === '' ? '' : `\n\n${advice.block}`) +
+                        (plan.effects.length === 0 ? '' : `\n\n${plan.effects.map(e => `- ${e}`).join('\n')}`) +
+                        (advice.block === '' && plan.effects.length === 0 ? ' ' : '\n\n') +
                         (verdict.allowed
                             ? 'Omit `dry_run` to preview it for real and receive a confirmation token.'
                             : `Note that this write would currently be refused: ${verdict.reason}. ${verdict.remedy}`)
-                );
+                ));
             }
 
             const intent: WriteIntent = {
@@ -1044,13 +1047,13 @@ export function registerWriteTool<
                 // handshake it can never complete.
                 const token = confirm.issue(intent);
                 const advice = await advise();
-                return respond(
+                return scrubbedReply(respond(
                     preview({ audit_id: id, confirm_token: token, ...advice.fields }),
                     `Not applied yet. ${plan.summary}\n\n` +
                         (advice.block === '' ? '' : `${advice.block}\n\n`) +
                         `${plan.effects.map(e => `- ${e}`).join('\n')}\n\n` +
                         `To apply this, call ${spec.name} again with the same arguments plus \`confirm\` set to \`${token}\`.`
-                );
+                ));
             }
 
             // --- 5. Apply ---------------------------------------------------------

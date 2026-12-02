@@ -399,6 +399,7 @@ describe('the advertised tool surface', () => {
         'grab_release',
         'import_download',
         'manage_indexer',
+        'mark_history_failed',
         'pause_downloads',
         'reannounce_torrent',
         'recheck_torrents',
@@ -422,7 +423,7 @@ describe('the advertised tool surface', () => {
     ];
 
     /**
-     * Of those, the fourteen whose effect cannot be undone by calling again.
+     * Of those, the fifteen whose effect cannot be undone by calling again.
      * `set_torrent_location` and `set_torrent_category` are here for `move_files`,
      * and `add_torrent`, `recheck_torrents` and `set_torrent_category` for `allow_removal`.
      * `fix_profile` is here because the old minimum is put back only by hand.
@@ -445,6 +446,7 @@ describe('the advertised tool surface', () => {
         'delete_request',
         'fix_metadata',
         'fix_profile',
+        'mark_history_failed',
         'recheck_torrents',
         'remove_queue_item',
         'set_torrent_category',
@@ -549,10 +551,10 @@ describe('the advertised tool surface', () => {
      * before its first call. 113,867 bytes before the nine qBittorrent and
      * SABnzbd chores (130,045 before the write output schema and the shared
      * parameter text were cut), plus Emby, Deluge, Maintainerr, SuggestArr,
-     * tag filtering and discover exclusions from upstream 2.4-2.7; raising it
-     * is a decision, as above.
+     * tag filtering and discover exclusions from upstream 2.4-2.7, and
+     * `mark_history_failed` (#13); raising it is a decision, as above.
      */
-    const SURFACE_BYTES_CAP = 135_000;
+    const SURFACE_BYTES_CAP = 137_000;
 
     it(`keeps the whole tool list under ${SURFACE_BYTES_CAP} bytes`, async () => {
         expect(Buffer.byteLength(JSON.stringify(await listTools()))).toBeLessThanOrEqual(SURFACE_BYTES_CAP);
@@ -1514,9 +1516,10 @@ describe('prompts and resources, beside the tools rather than instead of them', 
         );
         const { result } = (await rpcPayload(res)) as { result: { tools: unknown[] } };
         expect(result.tools).toHaveLength(TOOL_NAMES.length);
-        // 44 since 2.0.0 dropped the deprecated aliases. This fork adds nine for routine qBittorrent and SABnzbd chores, each a
-        // separate permission and confirm token that no existing tool could carry without making its schema unreadable.
-        expect(TOOL_NAMES.length).toBeLessThanOrEqual(53);
+        // 44 since 2.0.0 dropped the deprecated aliases. This fork adds nine for routine qBittorrent and SABnzbd chores and
+        // `mark_history_failed` (#13), each a separate permission and confirm token that no existing tool could carry without
+        // overloading an unrelated ID namespace or making its schema unreadable.
+        expect(TOOL_NAMES.length).toBeLessThanOrEqual(54);
     });
 });
 

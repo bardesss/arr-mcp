@@ -49,8 +49,8 @@ check rather than guessing across the hole.
 | 🛡️ **Indexer text is data, never instruction** | Release names from public indexers are attacker-controllable and flow straight into model context. arr-mcp fences every one of them. |
 | ✋ **Writes are opt-in, previewed, recorded** | Off until you turn them on, per service. Every write shows you exactly what it would do and waits for confirmation, and lands in an audit trail either way. |
 | 🖥️ **A config page that diagnoses** | Add services from a browser, see what is broken *and what to do about it*, read the logs and the write audit. No YAML required. |
-| 📚 **Fifty-three tools, one vocabulary** | Every list pages the same way and answers readably whether or not your client reads `structuredContent`, every error names the config key that would fix it, every write takes ids rather than titles. |
-| 🪶 **It is careful with your context** | Twenty-three services behind one server, and a four-service stack still lists 39 tools for about 22,300 tokens. Tools your stack cannot use, kinds it does not hold and sentences about services you do not run are never sent. |
+| 📚 **Fifty-four tools, one vocabulary** | Every list pages the same way and answers readably whether or not your client reads `structuredContent`, every error names the config key that would fix it, every write takes ids rather than titles. |
+| 🪶 **It is careful with your context** | Twenty-three services behind one server, and a four-service stack still lists 40 tools for about 22,800 tokens. Tools your stack cannot use, kinds it does not hold and sentences about services you do not run are never sent. |
 
 ## Quick start: about two minutes
 
@@ -150,7 +150,7 @@ ARM NAS runs the same build as everything else.
 
 ## What you can ask it
 
-Fifty-three tools, but you never name them. You ask, and the model picks:
+Fifty-four tools, but you never name them. You ask, and the model picks:
 
 > *"What's downloading right now, and is anything stuck?"*
 > *"What aired this week that I haven't watched?"*
@@ -204,7 +204,7 @@ poor trade if it arrived as a wall of text. Every tool's name, description and
 schemas sit in your client's context from the moment it connects, so that bill
 is measured and capped rather than left to grow:
 
-- **Fifty-three tools, and a fifty-fourth fails the build.** Accuracy drops
+- **Fifty-four tools, and a fifty-fifth fails the build.** Accuracy drops
   measurably past roughly forty of them, so new capability extends a tool
   wherever it fits.
 - **A description stays under 1,000 characters**, and 33,000 for all of them
@@ -213,7 +213,7 @@ is measured and capped rather than left to grow:
 - **Your stack decides what is sent.** A write tool for a service you do not
   run is never listed, nor a kind nothing in your library holds, nor a sentence
   about Lidarr on a stack with no Lidarr. Radarr, Sonarr, SABnzbd and Jellyfin
-  come to 39 tools and roughly 22,300 tokens, against 33,500 with everything
+  come to 40 tools and roughly 22,800 tokens, against 34,000 with everything
   listed.
 - **The answers are shaped the same way.** The default `detail` is the cheap
   one, every list is paged and says when it was cut, and the poster cards ride
@@ -226,7 +226,7 @@ stack and everything that is trimmed.
 
 | | |
 | --- | --- |
-| **[Tools](docs/tools.md)** | All fifty-three, what each answers, and the fields whose meaning is not obvious |
+| **[Tools](docs/tools.md)** | All fifty-four, what each answers, and the fields whose meaning is not obvious |
 | **[Writes](docs/writes.md)** | Turning them on, the two tiers, and the preview-and-confirm handshake |
 | **[Configuration](docs/configuration.md)** | `config.yaml`, the ten services that take a list, the media server's `default_user`, running two media servers side by side |
 | **[Config UI](docs/config-ui.md)** | The six pages, and what each does that is not obvious |

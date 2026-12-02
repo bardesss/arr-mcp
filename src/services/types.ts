@@ -958,6 +958,55 @@ export interface HistoryCapable {
 export const hasHistory = (a: ServiceAdapter): a is ServiceAdapter & HistoryCapable =>
     typeof (a as Partial<HistoryCapable>).readHistory === 'function';
 
+/**
+ * An *arr's Redownload Failed settings from `/config/downloadclient`.
+ * Absent fields mean the setting could not be read or was not a boolean.
+ */
+export type RedownloadFailedConfig = {
+    autoRedownloadFailed?: boolean;
+    autoRedownloadFailedFromInteractiveSearch?: boolean;
+};
+
+/**
+ * Resolution of one history event id for `mark_history_failed`.
+ *
+ * The tool targets a `grabbed` history record so the preview can verify the
+ * grab exists, name the release, and disclose pack scope across all grabbed
+ * rows sharing the same `downloadId`. Passing an `imported` event resolves the
+ * matching `grabbed` record via `downloadId`; every other case reports why it
+ * cannot proceed safely.
+ */
+export type HistoryFailLookup =
+    | { found: false; searched?: number; total?: number }
+    | {
+          found: true;
+          status: 'ready';
+          requested: HistoryEntry;
+          grab: HistoryEntry;
+          alreadyFailed: boolean;
+          /** Every `grabbed` history id sharing this downloadId (sorted numerically). */
+          affectedGrabIds: string[];
+          /** True on a direct `grabbed` call when the downloadId scan could not confirm pack scope. */
+          packScopeUnknown: boolean;
+      }
+    | { found: true; status: 'not_grabbed'; requested: HistoryEntry }
+    | { found: true; status: 'no_download_id'; requested: HistoryEntry }
+    | { found: true; status: 'no_grab'; requested: HistoryEntry }
+    | { found: true; status: 'incomplete_download_scan'; requested: HistoryEntry; searched: number; total?: number }
+    | { found: true; status: 'media_mismatch'; requested: HistoryEntry; candidates: HistoryEntry[] }
+    | { found: true; status: 'part_mismatch'; requested: HistoryEntry; candidates: HistoryEntry[] }
+    | { found: true; status: 'grab_after_import'; requested: HistoryEntry; candidates: HistoryEntry[] }
+    | { found: true; status: 'ambiguous'; requested: HistoryEntry; candidates: HistoryEntry[] };
+
+export interface HistoryFailCapable {
+    findHistoryForFail(id: string): Promise<HistoryFailLookup>;
+    readRedownloadFailedConfig(): Promise<RedownloadFailedConfig>;
+    markHistoryFailed(id: string): Promise<void>;
+}
+
+export const hasHistoryFail = (a: ServiceAdapter): a is ServiceAdapter & HistoryFailCapable =>
+    typeof (a as Partial<HistoryFailCapable>).markHistoryFailed === 'function';
+
 export type WantedScope = 'missing' | 'upgradable';
 
 /**

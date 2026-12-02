@@ -70,18 +70,26 @@ const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
     return rest;
 };
 
+/** Services whose live history row ids can be passed to `mark_history_failed`. */
+const ARR_HISTORY_SERVICES = new Set(['radarr', 'sonarr', 'whisparr', 'lidarr']);
+
 /**
  * One history row as a line, led by its timestamp for the reason the calendar
  * is: this is a chronology, and the time is what a reader orders it by.
  *
- * `mediaId` rather than the row's own `id`: the row id addresses the history
- * record, which no tool takes, while `mediaId` is what `get_media_details` and
- * `trigger_search` want.
+ * Includes `mediaId` (for `get_media_details` and `trigger_search`) and, on
+ * live *arr rows, the history row's own `id` (`history #<id>`) so text-only
+ * clients can pass it to `mark_history_failed` without confusing it with
+ * `mediaId`.
  */
-export function historyLine(entry: HistoryEntry): string {
+export function historyLine(entry: HistoryEntry, opts: { includeHistoryId?: boolean } = {}): string {
     const facts: string[] = [entry.event === 'unknown' && entry.rawEvent !== undefined ? entry.rawEvent : entry.event];
     if (entry.mediaId !== undefined) facts.push(`${entry.service}:${entry.mediaId}`);
     else facts.push(entry.service);
+    const showHistoryId = opts.includeHistoryId ?? entry.externalIds === undefined;
+    if (showHistoryId && entry.id !== '' && ARR_HISTORY_SERVICES.has(entry.service.split('/')[0] ?? '')) {
+        facts.push(`history #${entry.id}`);
+    }
     if (entry.quality !== undefined && entry.quality !== '') facts.push(entry.quality);
     if (entry.indexer !== undefined && entry.indexer !== '') facts.push(entry.indexer);
 
@@ -310,7 +318,10 @@ export function registerGetHistory(server: McpServer, adapters: readonly Service
                     `${stored.returned} of ${stored.total} stored event${stored.total === 1 ? '' : 's'}` +
                     (stored.degraded.length > 0 ? '; the event log could not be read.' : '.') +
                     (stored.note === undefined ? '' : ` ${stored.note}`);
-                return { content: [{ type: 'text', text: listText(said, stored.items, historyLine) }], structuredContent: stored };
+                return {
+                    content: [{ type: 'text', text: listText(said, stored.items, item => historyLine(item, { includeHistoryId: false })) }],
+                    structuredContent: stored
+                };
             }
 
             const result = await buildGetHistory(adapters, opts);

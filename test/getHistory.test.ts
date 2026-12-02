@@ -450,3 +450,29 @@ describe('historyLine for Cleanuparr rows', () => {
         expect(historyLine({ service: 'cleanuparr', id: 'e', at: 'x', event: 'strike', title: 't', strikeCount: 1 })).toMatch(/1 strike$/);
     });
 });
+
+describe('registerGetHistory webhook text omits history #<id>', () => {
+    it('omits history #<id> for source: "webhooks" at minimal detail and when externalIds is absent', async () => {
+        let handler: ((args: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[] }>) | undefined;
+        const server = {
+            registerTool(_name: string, _config: unknown, fn: typeof handler) {
+                handler = fn;
+            }
+        };
+        const items = [
+            { service: 'radarr', id: '121', at: '2026-11-10T10:00:00Z', event: 'grabbed' as const, title: 'Film A', mediaId: '42', externalIds: { tmdb: 100 } },
+            { service: 'lidarr', id: '122', at: '2026-11-10T09:00:00Z', event: 'failed' as const, title: 'Album B', mediaId: '9' }
+        ];
+        const store = {
+            read: () => ({ items, total: items.length }),
+            counts: () => ({ radarr: 1, lidarr: 1 })
+        };
+        registerGetHistory(server as never, [], { store: store as never, enabled: true });
+
+        const minimal = await handler!({ source: 'webhooks', detail: 'minimal', limit: 50, offset: 0 });
+        expect(minimal.content[0]?.text).not.toContain('history #');
+
+        const full = await handler!({ source: 'webhooks', detail: 'full', limit: 50, offset: 0 });
+        expect(full.content[0]?.text).not.toContain('history #');
+    });
+});
