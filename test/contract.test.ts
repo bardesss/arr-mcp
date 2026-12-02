@@ -162,8 +162,10 @@ const CONTRACTS: Record<string, ServiceContract> = {
                     'monitored',
                     'hasFile',
                     'tmdbId',
+                    'qualityProfileId',
                     'ratings',
                     'genres',
+                    'movieFile.id',
                     'movieFile.size',
                     'movieFile.quality.quality.name'
                 ]
@@ -189,7 +191,26 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v3/qualityprofile',
                 method: 'get',
                 fixture: 'test/fixtures/radarr/qualityprofile.json',
-                fields: ['id', 'name', 'minFormatScore', 'formatItems', 'formatItems.name', 'formatItems.score']
+                fields: [
+                    'id',
+                    'name',
+                    'upgradeAllowed',
+                    'cutoff',
+                    'minFormatScore',
+                    'cutoffFormatScore',
+                    'minUpgradeFormatScore',
+                    'items',
+                    'items.allowed',
+                    'items.items',
+                    'items.quality.id',
+                    'items.quality.name',
+                    'items.quality.source',
+                    'items.quality.resolution',
+                    'items.quality.modifier',
+                    'formatItems',
+                    'formatItems.name',
+                    'formatItems.score'
+                ]
             },
             {
                 path: '/api/v3/blocklist',
@@ -258,6 +279,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                     'title',
                     'monitored',
                     'tvdbId',
+                    'qualityProfileId',
                     'ratings',
                     'statistics',
                     'statistics.episodeFileCount',
@@ -296,7 +318,29 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v3/episodefile',
                 method: 'get',
                 fixture: 'test/fixtures/sonarr/episodefile.json',
-                fields: ['id', 'seasonNumber', 'size']
+                fields: ['id', 'seasonNumber', 'size', 'quality.quality.name', 'customFormats', 'customFormats.name', 'customFormatScore']
+            },
+            {
+                path: '/api/v3/qualityprofile',
+                method: 'get',
+                fixture: 'test/fixtures/sonarr/qualityprofile.json',
+                fields: [
+                    'id',
+                    'name',
+                    'upgradeAllowed',
+                    'cutoff',
+                    'minFormatScore',
+                    'cutoffFormatScore',
+                    'minUpgradeFormatScore',
+                    'items',
+                    'items.allowed',
+                    'items.items',
+                    'items.quality.id',
+                    'items.quality.name',
+                    'items.quality.source',
+                    'items.quality.resolution',
+                    'formatItems'
+                ]
             },
             { fixture: 'test/fixtures/sonarr/series-lookup.json', fields: ['title', 'tvdbId'] },
             {
@@ -343,6 +387,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                     'title',
                     'monitored',
                     'tvdbId',
+                    'qualityProfileId',
                     'ratings',
                     'statistics',
                     'statistics.episodeFileCount',
@@ -362,7 +407,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v3/episodefile',
                 method: 'get',
                 fixture: 'test/fixtures/whisparr/episodefile.json',
-                fields: ['id', 'seasonNumber', 'size']
+                fields: ['id', 'seasonNumber', 'size', 'quality.quality.name', 'customFormats', 'customFormatScore']
             },
             {
                 // Flat fields only. Unlike Sonarr's, a Whisparr queue record
@@ -429,7 +474,20 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v1/qualityprofile',
                 method: 'get',
                 fixture: 'test/fixtures/lidarr/qualityprofile.json',
-                fields: ['id', 'name']
+                fields: [
+                    'id',
+                    'name',
+                    'upgradeAllowed',
+                    'cutoff',
+                    'minFormatScore',
+                    'cutoffFormatScore',
+                    'items',
+                    'items.allowed',
+                    'items.items',
+                    'items.quality.id',
+                    'items.quality.name',
+                    'formatItems'
+                ]
             },
             {
                 // `readArrQueue` with `kind: 'artist'`. `artistId` is what
@@ -469,6 +527,9 @@ const CONTRACTS: Record<string, ServiceContract> = {
                     'records.artistId',
                     'records.albumId',
                     'records.quality.quality.name',
+                    'records.customFormats',
+                    'records.customFormats.name',
+                    'records.customFormatScore',
                     'records.data'
                 ]
             },
@@ -1499,6 +1560,68 @@ describe('grimmory request bodies', () => {
         const declared = (doc.paths['/api/v1/audit-logs']?.get?.parameters ?? []).find(p => p.name === 'action')?.schema?.enum ?? [];
         expect(declared).toEqual(expect.arrayContaining(Object.keys(GRIMMORY_HISTORY_ACTIONS)));
     });
+});
+
+describe('uncaptured custom-format response fields in vendored specs', () => {
+    const cases: Array<[string, string, string[]]> = [
+        [
+            'specs/radarr.json',
+            '/api/v3/moviefile/{id}',
+            ['id', 'size', 'quality.quality.name', 'mediaInfo.audioLanguages', 'customFormats.id', 'customFormats.name', 'customFormatScore']
+        ],
+        [
+            'specs/radarr.json',
+            '/api/v3/history',
+            [
+                'records.customFormats.id',
+                'records.customFormats.name',
+                'records.customFormatScore',
+                'records.quality.quality.id',
+                'records.quality.quality.name',
+                'records.quality.quality.source',
+                'records.quality.quality.resolution',
+                'records.quality.quality.modifier'
+            ]
+        ],
+        [
+            'specs/sonarr.json',
+            '/api/v3/episodefile',
+            ['id', 'size', 'quality.quality.name', 'mediaInfo.audioLanguages', 'customFormats.id', 'customFormats.name', 'customFormatScore']
+        ],
+        [
+            'specs/sonarr.json',
+            '/api/v3/history',
+            [
+                'records.customFormats.id',
+                'records.customFormats.name',
+                'records.customFormatScore',
+                'records.quality.quality.id',
+                'records.quality.quality.name',
+                'records.quality.quality.source',
+                'records.quality.quality.resolution'
+            ]
+        ],
+        [
+            'specs/whisparr.json',
+            '/api/v3/episodefile',
+            ['id', 'size', 'quality.quality.name', 'mediaInfo.audioLanguages', 'customFormats.id', 'customFormats.name', 'customFormatScore']
+        ],
+        [
+            'specs/whisparr.json',
+            '/api/v3/history',
+            ['records.customFormats.id', 'records.customFormats.name', 'records.customFormatScore']
+        ]
+    ];
+
+    for (const [specFile, path, fields] of cases) {
+        it(`${specFile} GET ${path} declares the custom-format and quality fields we read`, () => {
+            const doc = read(specFile);
+            const schema = resolveResponseSchema(doc, path, 'get');
+            expect(schema, `no get ${path} in ${specFile}`).toBeDefined();
+            const missing = fields.filter(f => !specDeclaresField(doc, schema, f));
+            expect(missing, 'upstream renamed or removed a field we read').toEqual([]);
+        });
+    }
 });
 
 describe('fixtureHasField', () => {

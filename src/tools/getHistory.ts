@@ -65,8 +65,9 @@ const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
             ...(h.mediaId === undefined ? {} : { mediaId: h.mediaId })
         };
     }
-    if (detail === 'full') return h;
-    const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, ...rest } = h;
+    const { qualityInfo: _qualityInfo, ...publicEntry } = h;
+    if (detail === 'full') return publicEntry;
+    const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, ...rest } = publicEntry;
     return rest;
 };
 
@@ -91,6 +92,12 @@ export function historyLine(entry: HistoryEntry, opts: { includeHistoryId?: bool
         facts.push(`history #${entry.id}`);
     }
     if (entry.quality !== undefined && entry.quality !== '') facts.push(entry.quality);
+    if (entry.customFormatScore !== undefined && (entry.customFormatScore !== 0 || (entry.customFormats !== undefined && entry.customFormats.length > 0))) {
+        const cfNames = entry.customFormats !== undefined && entry.customFormats.length > 0 ? ` (${entry.customFormats.join(', ')})` : '';
+        facts.push(`CF score ${entry.customFormatScore}${cfNames}`);
+    } else if (entry.customFormats !== undefined && entry.customFormats.length > 0) {
+        facts.push(`CF: ${entry.customFormats.join(', ')}`);
+    }
     if (entry.indexer !== undefined && entry.indexer !== '') facts.push(entry.indexer);
 
     if (entry.strikeCount !== undefined) facts.push(`${entry.strikeCount} strike${entry.strikeCount === 1 ? '' : 's'}`);

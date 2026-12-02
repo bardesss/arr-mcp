@@ -349,8 +349,8 @@ describe('trigger_scan on lidarr', () => {
         const effects = structuredContent.effects.map(plain).join(' ');
         expect(effects).toMatch(/rescans every root folder/);
         expect(effects).not.toMatch(/not touched/);
-        // The details read also names the artist's tags (#727); a read, never a command.
-        expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['GET /api/v1/artist/3', 'GET /api/v1/tag']);
+        // The details read also names the artist's quality profile and tags (#727); reads, never commands.
+        expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['GET /api/v1/artist/3', 'GET /api/v1/qualityprofile', 'GET /api/v1/tag']);
     });
 
     it('previews one artist\'s rename by name, sending no command', async () => {
@@ -360,7 +360,7 @@ describe('trigger_scan on lidarr', () => {
         const { structuredContent } = await call({ service: 'lidarr', action: 'rename', id: '3', dry_run: true });
 
         expect(plain(structuredContent.summary)).toBe('Rename the files of Some Artist in lidarr.');
-        expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['GET /api/v1/artist/3', 'GET /api/v1/tag']);
+        expect(sent.map(s => `${s.method} ${s.path}`)).toEqual(['GET /api/v1/artist/3', 'GET /api/v1/qualityprofile', 'GET /api/v1/tag']);
     });
 
     it('previews an import by artist and album through import_download, and skips what Lidarr rejects', async () => {

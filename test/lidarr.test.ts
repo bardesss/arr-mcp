@@ -432,7 +432,7 @@ describe('LidarrAdapter', () => {
             });
 
             expect(rows.albums).toBeUndefined();
-            expect(seen).toEqual(['/api/v1/artist/4', '/api/v1/tag']);
+            expect(seen).toEqual(['/api/v1/artist/4', '/api/v1/qualityprofile', '/api/v1/tag']);
         });
     });
 });

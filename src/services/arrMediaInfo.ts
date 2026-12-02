@@ -1,10 +1,29 @@
-import { stripDangerous } from '../core/fence.ts';
+import { fenceText, stripDangerous } from '../core/fence.ts';
 import type { ServiceHttp } from '../core/http.ts';
 import { logger } from '../core/logger.ts';
+import type { components as LidarrSchemas } from './generated/lidarr.ts';
+import type { components as RadarrSchemas } from './generated/radarr.ts';
+import type { components as SonarrSchemas } from './generated/sonarr.ts';
+import type { components as WhisparrSchemas } from './generated/whisparr.ts';
 
 /** What the *arr services write into `mediaInfo`: a slash-joined list of ISO
  *  names taken off the file itself, e.g. `jpn/eng`. */
 export type RawMediaInfo = { audioLanguages?: string | null };
+
+/** A custom format summary as Radarr, Sonarr, Whisparr and Lidarr return it on files and history rows. */
+export type RawCustomFormatRef = { id?: number; name?: string | null };
+
+// Compile-time check that every generated CustomFormatResource fits RawCustomFormatRef without casts.
+type _CheckCustomFormat = [
+    RadarrSchemas['schemas']['CustomFormatResource'],
+    SonarrSchemas['schemas']['CustomFormatResource'],
+    WhisparrSchemas['schemas']['CustomFormatResource'],
+    LidarrSchemas['schemas']['CustomFormatResource']
+] extends RawCustomFormatRef[]
+    ? true
+    : never;
+const _checkCustomFormat: _CheckCustomFormat = true;
+void _checkCustomFormat;
 
 /** Long enough for a file carrying every dub anyone ships; short enough that
  *  one hostile container's language tag cannot cost the whole budget. */
@@ -38,32 +57,95 @@ export function readAudioLanguages(info: RawMediaInfo | undefined): string | und
     return joined === '' ? undefined : joined;
 }
 
-type RawFile = { id?: number; mediaInfo?: RawMediaInfo };
+/**
+ * Maps upstream `customFormats` arrays to fenced names. Returns `undefined`
+ * when the service omitted or nulled the field, and `[]` when it explicitly
+ * reported an empty array, so "matched none" stays distinct from "not reported".
+ */
+export function readCustomFormats(
+    formats: readonly RawCustomFormatRef[] | null | undefined,
+    service: string
+): string[] | undefined {
+    if (!Array.isArray(formats)) return undefined;
+    const list: readonly (RawCustomFormatRef | null | undefined)[] = formats;
+    return list
+        .filter((cf): cf is RawCustomFormatRef & { name: string } => typeof cf?.name === 'string' && cf.name !== '')
+        .map(cf => fenceText(cf.name, { service, field: 'customFormat' }));
+}
+
+/** Finite numeric score (including 0), or `undefined` when absent. */
+export function readCustomFormatScore(score: number | null | undefined): number | undefined {
+    return typeof score === 'number' && Number.isFinite(score) ? score : undefined;
+}
+
+type EpisodeFileDetails = {
+    audioLanguages?: string;
+    quality?: string;
+    customFormats?: string[];
+    customFormatScore?: number;
+};
+
+type RawFile = {
+    id?: number;
+    mediaInfo?: RawMediaInfo | null;
+    quality?: { quality?: { name?: string | null } | null } | null;
+    customFormats?: RawCustomFormatRef[] | null;
+    customFormatScore?: number | null;
+};
+
+type _CheckEpisodeFile = [
+    SonarrSchemas['schemas']['EpisodeFileResource'],
+    WhisparrSchemas['schemas']['EpisodeFileResource']
+] extends RawFile[]
+    ? true
+    : never;
+const _checkEpisodeFile: _CheckEpisodeFile = true;
+void _checkEpisodeFile;
 
 /**
- * `episodeFileId` → the file's audio languages, for one series.
+ * `episodeFileId` -> file metadata (audio languages, quality, matched custom
+ * formats and custom format score) for one series.
  *
- * A second read, because `/api/v3/episode` carries no `mediaInfo` and the
- * episode rows are where the answer is wanted. It degrades rather than throws:
- * losing one field must not turn a good episode list into "no such series".
+ * One read of `/episodefile?seriesId=`: `/episode` carries none of these fields.
+ * Degrades rather than throws so losing file details never turns a good episode
+ * list into "no such series".
  */
-export async function audioLanguagesByFileId(
+export async function episodeFileDetailsById(
     http: ServiceHttp,
     service: string,
     seriesId: string
-): Promise<Map<number, string>> {
-    const found = new Map<number, string>();
+): Promise<Map<number, EpisodeFileDetails>> {
+    const found = new Map<number, EpisodeFileDetails>();
 
     try {
         const files = await http.get<RawFile[]>(`${http.apiRoot}/episodefile?seriesId=${encodeURIComponent(seriesId)}`);
         if (!Array.isArray(files)) return found;
 
         for (const file of files) {
-            const languages = readAudioLanguages(file.mediaInfo);
-            if (typeof file.id === 'number' && languages !== undefined) found.set(file.id, languages);
+            if (typeof file.id !== 'number') continue;
+            const audioLanguages = readAudioLanguages(file.mediaInfo ?? undefined);
+            const quality = typeof file.quality?.quality?.name === 'string' && file.quality.quality.name !== ''
+                ? file.quality.quality.name
+                : undefined;
+            const customFormats = readCustomFormats(file.customFormats, service);
+            const customFormatScore = readCustomFormatScore(file.customFormatScore);
+            if (
+                audioLanguages === undefined &&
+                quality === undefined &&
+                customFormats === undefined &&
+                customFormatScore === undefined
+            ) {
+                continue;
+            }
+            found.set(file.id, {
+                ...(audioLanguages === undefined ? {} : { audioLanguages }),
+                ...(quality === undefined ? {} : { quality }),
+                ...(customFormats === undefined ? {} : { customFormats }),
+                ...(customFormatScore === undefined ? {} : { customFormatScore })
+            });
         }
     } catch (err) {
-        logger.warn({ service, err }, 'episode file read failed; answering without audio languages');
+        logger.warn({ service, err }, 'episode file read failed; answering without file details');
     }
 
     return found;

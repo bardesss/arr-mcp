@@ -38,7 +38,7 @@ import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from 
 import { readSeedCriteria } from './arrSeedCriteria.ts';
 import { findArrReleases, grabArrRelease } from './arrRelease.ts';
 import { readArrWanted } from './arrWanted.ts';
-import { audioLanguagesByFileId } from './arrMediaInfo.ts';
+import { episodeFileDetailsById, readCustomFormats, readCustomFormatScore, type RawCustomFormatRef } from './arrMediaInfo.ts';
 import { flattenSeriesRating, type RawRating } from './arrRatings.ts';
 import { arrRecentLogs, arrStartLibraryScan } from './arrSystem.ts';
 import { namingMarkerChecks } from './arrRename.ts';
@@ -159,7 +159,14 @@ type RawEpisode = {
     episodeFileId?: number;
 };
 
-type RawEpisodeFile = { id?: number; seasonNumber?: number; size?: number };
+type RawEpisodeFile = {
+    id?: number;
+    seasonNumber?: number;
+    size?: number;
+    quality?: { quality?: { name?: string | null } | null } | null;
+    customFormats?: RawCustomFormatRef[] | null;
+    customFormatScore?: number | null;
+};
 
 /**
  * The task that rescans the series library, confirmed against a live Sonarr
@@ -419,11 +426,21 @@ export class SonarrAdapter
 
         return files
             .filter((f): f is RawEpisodeFile & { id: number } => typeof f.id === 'number')
-            .map(f => ({
-                id: f.id,
-                season: f.seasonNumber ?? 0,
-                ...(f.size === undefined ? {} : { sizeBytes: f.size })
-            }));
+            .map(f => {
+                const quality = typeof f.quality?.quality?.name === 'string' && f.quality.quality.name !== ''
+                    ? f.quality.quality.name
+                    : undefined;
+                const customFormats = readCustomFormats(f.customFormats, this.id);
+                const customFormatScore = readCustomFormatScore(f.customFormatScore);
+                return {
+                    id: f.id,
+                    season: f.seasonNumber ?? 0,
+                    ...(f.size === undefined ? {} : { sizeBytes: f.size }),
+                    ...(quality === undefined ? {} : { quality }),
+                    ...(customFormats === undefined ? {} : { customFormats }),
+                    ...(customFormatScore === undefined ? {} : { customFormatScore })
+                };
+            });
     }
 
     /** Bulk, in one call. An empty list issues nothing: a delete with no ids is
@@ -466,11 +483,13 @@ export class SonarrAdapter
     }
 
     async getMediaDetails(id: string, opts: { includeEpisodes: boolean; episodeLimit: number }): Promise<MediaDetails> {
-        const [s, tagNames] = await Promise.all([
+        const [s, profileNames, tagNames] = await Promise.all([
             this.http.get<RawSeries>(`/api/v3/series/${this.numericId('series', id)}`),
+            readProfileNames(this.http, this.id, this.libraryCache),
             readTagNames(this.http, this.id, this.libraryCache)
         ]);
         const ratings = flattenSeriesRating(s.ratings);
+        const qualityProfile = s.qualityProfileId === undefined ? undefined : profileNames.get(s.qualityProfileId);
 
         const base: MediaDetails = {
             service: this.id,
@@ -484,6 +503,8 @@ export class SonarrAdapter
             ...(s.monitored === undefined ? {} : { monitored: s.monitored }),
             ...(s.status === undefined ? {} : { status: s.status }),
             ...(s.statistics?.sizeOnDisk === undefined ? {} : { sizeBytes: s.statistics.sizeOnDisk }),
+            ...(s.qualityProfileId === undefined ? {} : { qualityProfileId: s.qualityProfileId }),
+            ...(qualityProfile === undefined ? {} : { qualityProfile }),
             ...(s.path === undefined ? {} : { path: fenceText(s.path, { service: this.id, field: 'path' }) }),
             ...(tagNames === undefined ? {} : { tags: tagLabels(s.tags, tagNames) }),
             ids: {
@@ -508,9 +529,9 @@ export class SonarrAdapter
 
         // A long-running series is hundreds of episodes; the same truncation
         // contract applies here as to any other list.
-        const [episodes, audio] = await Promise.all([
+        const [episodes, fileDetails] = await Promise.all([
             this.http.get<RawEpisode[]>(`/api/v3/episode?seriesId=${encodeURIComponent(id)}`),
-            audioLanguagesByFileId(this.http, this.id, id)
+            episodeFileDetailsById(this.http, this.id, id)
         ]);
         const shaped = applyLimit(
             episodes.filter((e): e is RawEpisode & { id: number } => typeof e.id === 'number'),
@@ -520,7 +541,7 @@ export class SonarrAdapter
         return {
             ...base,
             episodes: shaped.items.map(e => {
-                const languages = e.episodeFileId === undefined ? undefined : audio.get(e.episodeFileId);
+                const file = e.episodeFileId === undefined ? undefined : fileDetails.get(e.episodeFileId);
                 return {
                     id: e.id,
                     season: e.seasonNumber ?? 0,
@@ -530,7 +551,10 @@ export class SonarrAdapter
                     hasFile: e.hasFile ?? false,
                     monitored: e.monitored ?? false,
                     ...(e.episodeFileId === undefined ? {} : { episodeFileId: e.episodeFileId }),
-                    ...(languages === undefined ? {} : { audioLanguages: languages })
+                    ...(file?.audioLanguages === undefined ? {} : { audioLanguages: file.audioLanguages }),
+                    ...(file?.quality === undefined ? {} : { quality: file.quality }),
+                    ...(file?.customFormats === undefined ? {} : { customFormats: file.customFormats }),
+                    ...(file?.customFormatScore === undefined ? {} : { customFormatScore: file.customFormatScore })
                 };
             }),
             episodeCount: shaped.total,

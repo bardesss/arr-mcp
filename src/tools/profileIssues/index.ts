@@ -2,6 +2,9 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { SERVICES_KEY } from '../../config/schema.ts';
 import type { ServiceInstance } from '../../config/instances.ts';
+import { shownValue } from '../../core/pastedUrl.ts';
+import { fenceText, unfence } from '../../core/fence.ts';
+import { instantOf } from '../../core/instant.ts';
 import { logger } from '../../core/logger.ts';
 import { nextStepLine, stepsField, type NextStep } from '../../core/nextStep.ts';
 import { ARR_NAMES } from '../../core/resolver.ts';
@@ -19,7 +22,20 @@ import {
     type DetailLevel
 } from '../../core/shape.ts';
 import type { ProfilarrArrEntry, ProfilarrArrStatus, ProfilarrDrift } from '../../services/profilarr.ts';
-import { hasProfileDiagnostics, type ProfileDiagnosticsCapable, type ServiceAdapter } from '../../services/types.ts';
+import {
+    hasHistory,
+    hasLibrary,
+    hasProfileDiagnostics,
+    type ProfileDiagnosticsCapable,
+    type ServiceAdapter
+} from '../../services/types.ts';
+import {
+    downgradeRiskFindings,
+    historyDowngradeFindings,
+    pairUpgradeDowngrades,
+    type DowngradeEvidence,
+    type MediaProfileInfo
+} from './downgrades.ts';
 import {
     dialectFindings,
     floorFindings,
@@ -32,16 +48,22 @@ import {
 
 type ArrServiceType = 'radarr' | 'sonarr' | 'whisparr' | 'lidarr';
 
+/** Newest imports and deletions read per Radarr/Sonarr instance for downgrade detection. */
+const HISTORY_SCAN_LIMIT = 100;
+
 type ProfileIssue = {
     service: ArrServiceType;
     instance?: string;
-    /** Absent for `profilarr_drift`, which is instance-scoped rather than
-     *  about any one quality profile. */
+    /** Absent for `profilarr_drift`, and for a history downgrade whose item's profile could not be resolved. */
     profile?: string;
+    /** Numeric profile id when known; accepted verbatim by `fix_profile` and `get_instance_options`. */
+    profileId?: number;
     kind: FindingKind;
     confidence: Confidence;
     detail: string;
     remedy?: string;
+    /** Present on `cf_score_downgrade` findings: previous and replacement releases, qualities, sources and CF scores. */
+    downgrade?: DowngradeEvidence;
 };
 
 type GetProfileIssuesResult = {
@@ -73,16 +95,16 @@ export const NO_MATCHING_INSTANCE_NOTE =
     'The `service`/`instance` filter matched no configured instance, so this empty result is the filter excluding ' +
     'everything, not a clean bill of health.';
 
-/** `remedy` is dropped at `minimal`; it is guidance, not the finding itself. */
+/** `remedy` and `downgrade` are dropped at `minimal`; the concise `detail` line keeps the summary. */
 const project = (issue: ProfileIssue, detail: DetailLevel): ProfileIssue => {
     if (detail !== 'minimal') return issue;
-    const { remedy: _r, ...rest } = issue;
+    const { remedy: _r, downgrade: _d, ...rest } = issue;
     return rest;
 };
 
 function profileIssueLine(issue: ProfileIssue): string {
     const where = [issue.service, issue.instance].filter((s): s is string => s !== undefined).join('/');
-    const profile = issue.profile === undefined ? '' : ` \`${issue.profile}\``;
+    const profile = issue.profile === undefined ? '' : ` ${issue.profile}`;
     return `${where}${profile}: ${issue.kind} (${issue.confidence}): ${issue.detail}`;
 }
 
@@ -223,9 +245,10 @@ export async function buildGetProfileIssues(
     const notes: string[] = [];
 
     if (targeted.length === 0) notes.push(NO_MATCHING_INSTANCE_NOTE);
-    const wanted = opts.profile?.toLowerCase();
-    // Every profile name an instance that answered holds, for the note when none is `profile`.
-    const seenNames = new Set<string>();
+    // Unfence so a model can copy `items[].profile` or a miss-note entry directly into `profile`.
+    const wanted = opts.profile === undefined ? undefined : unfence(opts.profile).trim().toLowerCase();
+    // Keyed by lowercased raw name so identical profile names across instances appear once in the miss note.
+    const seenNames = new Map<string, string>();
     let profileFound = false;
 
     await Promise.all(
@@ -242,17 +265,32 @@ export async function buildGetProfileIssues(
             // Built per instance, never shared: Radarr and Sonarr do not agree
             // on language ids.
             const languages: LanguageNames = new Map(data.languages.map(l => [l.id, l.name]));
-            // A name typed with other casing must not read as a clean profile.
-            const profiles = wanted === undefined ? data.profiles : data.profiles.filter(p => p.name.toLowerCase() === wanted);
-            for (const p of data.profiles) seenNames.add(p.name);
+            // A name typed with other casing must not read as a clean profile; numeric ids also match.
+            const profiles =
+                wanted === undefined
+                    ? data.profiles
+                    : data.profiles.filter(
+                          p => p.name.toLowerCase() === wanted || (p.id !== undefined && String(p.id) === wanted)
+                      );
+            for (const p of data.profiles) {
+                if (p.name === '') continue;
+                const key = p.name.toLowerCase();
+                if (!seenNames.has(key)) {
+                    seenNames.set(key, fenceText(p.name, { service: adapter.id, field: 'qualityProfile' }));
+                }
+            }
             if (profiles.length > 0) profileFound = true;
 
+            const service = adapter.type as ArrServiceType;
             for (const profile of profiles) {
+                const fencedProfile =
+                    profile.name === '' ? undefined : fenceText(profile.name, { service: adapter.id, field: 'qualityProfile' });
                 const findings = [
                     ...floorFindings(profile),
                     ...subsetFindings(profile, data.formats),
                     ...languagePreferenceFindings(profile, data.formats),
-                    ...dialectFindings(profile, data.formats, languages)
+                    ...dialectFindings(profile, data.formats, languages),
+                    ...downgradeRiskFindings(profile, data.formats, service, adapter.id)
                 ];
                 for (const { change, ...f } of findings) {
                     if (change !== undefined && (f.kind === 'unreachable_floor' || f.kind === 'knife_edge_floor')) {
@@ -260,18 +298,115 @@ export async function buildGetProfileIssues(
                     }
                     items.push({
                         ...f,
-                        remedy: `${profileOwner(adapter.type as ArrServiceType)}, ${f.remedy}`,
-                        service: adapter.type as ArrServiceType,
+                        remedy: `${profileOwner(service)}, ${f.remedy}`,
+                        service,
                         ...(adapter.instance === undefined ? {} : { instance: adapter.instance }),
-                        profile: profile.name
+                        ...(fencedProfile === undefined ? {} : { profile: fencedProfile }),
+                        ...(profile.id === undefined ? {} : { profileId: profile.id })
                     });
+                }
+            }
+
+            if ((service === 'radarr' || service === 'sonarr') && hasHistory(adapter) && (wanted === undefined || profiles.length > 0)) {
+                try {
+                    // Fetch imports and deletions separately so grabs/failures cannot evict upgrade pairs
+                    // from the recent window, then align their overlap when either window is full.
+                    const [importedRead, deletedRead] = await Promise.all([
+                        adapter.readHistory({ eventType: 'imported', want: HISTORY_SCAN_LIMIT }),
+                        adapter.readHistory({ eventType: 'deleted', want: HISTORY_SCAN_LIMIT })
+                    ]);
+                    const importedItems = Array.isArray(importedRead) ? importedRead : importedRead.items;
+                    const deletedItems = Array.isArray(deletedRead) ? deletedRead : deletedRead.items;
+                    const importedTruncated = Array.isArray(importedRead)
+                        ? importedItems.length >= HISTORY_SCAN_LIMIT
+                        : importedRead.atMost === true || importedItems.length < importedRead.total;
+                    const deletedTruncated = Array.isArray(deletedRead)
+                        ? deletedItems.length >= HISTORY_SCAN_LIMIT
+                        : deletedRead.atMost === true || deletedItems.length < deletedRead.total;
+                    const importedFloor =
+                        importedTruncated && importedItems.length > 0
+                            ? Math.min(...importedItems.map(e => instantOf(e.at)))
+                            : undefined;
+                    const deletedFloor =
+                        deletedTruncated && deletedItems.length > 0
+                            ? Math.min(...deletedItems.map(e => instantOf(e.at)))
+                            : undefined;
+                    const windowFloor =
+                        importedFloor !== undefined && deletedFloor !== undefined
+                            ? Math.max(importedFloor, deletedFloor)
+                            : (importedFloor ?? deletedFloor);
+                    const seenEvents = new Set<string>();
+                    const entries = [...importedItems, ...deletedItems].filter(e => {
+                        if (windowFloor !== undefined && instantOf(e.at) < windowFloor) return false;
+                        const key = `${e.event}:${e.id}`;
+                        if (seenEvents.has(key)) return false;
+                        seenEvents.add(key);
+                        return true;
+                    });
+                    const pairs = pairUpgradeDowngrades(entries, service);
+                    if (pairs.length > 0) {
+                        const profileByMediaId = new Map<string, MediaProfileInfo>();
+                        if (hasLibrary(adapter)) {
+                            try {
+                                const library = await adapter.listLibrary();
+                                for (const row of library) {
+                                    const id = row.acquisition?.id;
+                                    if (id === undefined) continue;
+                                    profileByMediaId.set(id, {
+                                        ...(row.acquisition?.qualityProfileId === undefined
+                                            ? {}
+                                            : { profileId: row.acquisition.qualityProfileId }),
+                                        ...(row.acquisition?.qualityProfile === undefined
+                                            ? {}
+                                            : { profileName: row.acquisition.qualityProfile })
+                                    });
+                                }
+                            } catch (err) {
+                                logger.warn({ service: adapter.id, err }, 'library read failed during downgrade check; continuing without item profiles');
+                            }
+                        }
+                        const downgrades = historyDowngradeFindings(
+                            pairs,
+                            data.profiles,
+                            profileByMediaId,
+                            service,
+                            adapter.id
+                        );
+                        for (const dg of downgrades) {
+                            if (
+                                wanted !== undefined &&
+                                dg.rawProfile?.toLowerCase() !== wanted &&
+                                (dg.profileId === undefined || String(dg.profileId) !== wanted)
+                            ) {
+                                continue;
+                            }
+                            items.push({
+                                service,
+                                ...(adapter.instance === undefined ? {} : { instance: adapter.instance }),
+                                ...(dg.profile === undefined ? {} : { profile: dg.profile }),
+                                ...(dg.profileId === undefined ? {} : { profileId: dg.profileId }),
+                                kind: dg.kind,
+                                confidence: dg.confidence,
+                                detail: dg.detail,
+                                remedy: `${profileOwner(service)}, ${dg.remedy}`,
+                                downgrade: dg.downgrade
+                            });
+                        }
+                    }
+                } catch (err) {
+                    logger.warn({ service: adapter.id, err }, 'history read failed during downgrade check; degrading');
+                    degraded.push(`${adapter.id}:history`);
                 }
             }
         })
     );
 
     if (opts.profile !== undefined && seenNames.size > 0 && !profileFound) {
-        notes.push(`No instance checked has a quality profile named "${opts.profile}", so this empty result says nothing about it. The profiles are: ${[...seenNames].sort().join(', ')}.`);
+        const listed = [...seenNames.entries()]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([, fenced]) => fenced)
+            .join(', ');
+        notes.push(`No instance checked has a quality profile named "${shownValue(opts.profile.trim())}", so this empty result says nothing about it. The profiles are: ${listed}.`);
     }
 
     if (profilarr === undefined) {
@@ -331,12 +466,19 @@ async function fixSteps(fixable: readonly Fixable[], adapters: readonly ServiceA
 const summarizeProfileIssues = (result: GetProfileIssuesResult, arrInstanceCount: number): string => {
     if (arrInstanceCount === 0) return result.note ?? '';
     const withNote = (text: string): string => (result.note === undefined ? text : `${text} ${result.note}`);
-    // Profilarr can degrade alongside the arr adapters; only an all-arr outage
-    // means no profile diagnostics at all, so it is counted on its own here.
-    const arrDegraded = result.degraded.filter(id => id !== 'profilarr');
+    // Profilarr and scoped sub-reads (like `sonarr:history`) can degrade alongside
+    // the arr adapters; only an all-arr outage means no profile diagnostics at all.
+    const arrDegraded = result.degraded.filter(id => id !== 'profilarr' && !id.includes(':'));
     if (arrDegraded.length > 0 && arrDegraded.length === arrInstanceCount)
         return withNote(`${arrDegraded.join(', ')} could not be reached; no profile diagnostics available.`);
-    const counts = `${result.returned} of ${result.total} issue(s) found${result.degraded.length > 0 ? `. ${result.degraded.join(', ')} could not be reached` : ''}.`;
+    const unreachable = result.degraded.filter(id => !id.endsWith(':history'));
+    const historyDegraded = result.degraded
+        .filter(id => id.endsWith(':history'))
+        .map(id => id.slice(0, -':history'.length));
+    const tails: string[] = [];
+    if (unreachable.length > 0) tails.push(`${unreachable.join(', ')} could not be reached`);
+    if (historyDegraded.length > 0) tails.push(`recent history could not be read for ${historyDegraded.join(', ')}`);
+    const counts = `${result.returned} of ${result.total} issue(s) found${tails.length > 0 ? `. ${tails.join('; ')}` : ''}.`;
     return withNote(counts);
 };
 
@@ -370,16 +512,14 @@ export function registerGetProfileIssues(
             title: 'Profile issues',
             annotations: READ_ONLY,
             description:
-                'Faults in {{and: radarr=Radarr; sonarr=Sonarr; whisparr=Whisparr; lidarr=Lidarr}} quality profiles: a ' +
-                'minimum custom format score nothing can reach, a score set exactly on the edge, a narrower ' +
-                'language format scored while a wider one sits at zero, a scored language the minimum does not ' +
-                'enforce, a dialect sibling left uncovered[[profilarr: , and Profilarr-reported drift between its saved ' +
-                'profiles and what an instance actually holds]]. Each profile is checked on its own, so a finding ' +
-                'on some profiles says nothing about which others score the same format. Drift findings are ' +
-                'instance-scoped, not tied to any one profile, and are unaffected by the `profile` filter. ' +
-                'Read-only: every `remedy` is a change to make in [[profilarr: Profilarr when it syncs that profile, or in ]]' +
-                'the arr itself[[profilarr:  when it does not]]; a floor fix_profile can fix comes back as a step in `next_steps`. Use it when a profile grabs the wrong release or ' +
-                'never upgrades; why one title is missing is diagnose_media.',
+                'Faults in {{and: radarr=Radarr; sonarr=Sonarr; whisparr=Whisparr; lidarr=Lidarr}} quality profiles: ' +
+                'unreachable or knife-edge minimum scores, narrow language formats scored over wider ones, unscored ' +
+                'dialect siblings, quality grouping or negative scores that let lower sources outrank higher ones' +
+                '[[radarr|sonarr: , recent {{and: radarr=Radarr; sonarr=Sonarr}} upgrades that downgraded quality purely on custom format score]]' +
+                '[[profilarr: , and Profilarr-reported drift]]. ' +
+                'Read-only: `remedy` names what to change in [[profilarr: Profilarr when synced, or ]]the arr; ' +
+                'fixable floors also return a fix_profile step in `next_steps`. Use when a profile grabs wrong ' +
+                'releases, downgrades on score, or never upgrades; missing titles are diagnose_media. Field reference: arr://docs/get_profile_issues.',
             outputSchema: GetProfileIssuesOutput,
             inputSchema: GetProfileIssuesInput
         },

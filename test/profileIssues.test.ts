@@ -253,7 +253,9 @@ describe('remedy', () => {
             })
         } as const;
         const result = await buildGetProfileIssues([lidarr as never], { detail: 'full', limit: 10 }, []);
-        expect(result.items).toMatchObject([{ service: 'lidarr', profile: 'Lossless', kind: 'unreachable_floor' }]);
+        expect(result.items).toMatchObject([
+            { service: 'lidarr', profile: '<<untrusted:lidarr.qualityProfile>>Lossless<</>>', kind: 'unreachable_floor' }
+        ]);
         expect(result.items[0]?.remedy).toMatch(/^In Lidarr, /);
     });
 });
@@ -362,12 +364,16 @@ describe('the profile filter', () => {
 
     it('matches a profile name whatever its casing', async () => {
         const result = await buildGetProfileIssues([arr], { detail: 'full', limit: 10, profile: 'hd-1080P' }, []);
-        expect(result.items).toMatchObject([{ profile: 'HD-1080p', kind: 'unreachable_floor' }]);
+        expect(result.items).toMatchObject([
+            { profile: '<<untrusted:sonarr.qualityProfile>>HD-1080p<</>>', kind: 'unreachable_floor' }
+        ]);
     });
 
     it('says so when no instance has the profile, and names the ones there are', async () => {
         const result = await buildGetProfileIssues([arr], { detail: 'full', limit: 10, profile: 'Ultra' }, []);
         expect(result.items).toEqual([]);
-        expect(result.note).toMatch(/no.*quality profile named "Ultra".*Any, HD-1080p/i);
+        expect(result.note).toMatch(
+            /no.*quality profile named "Ultra".*<<untrusted:sonarr\.qualityProfile>>Any<<\/>>, <<untrusted:sonarr\.qualityProfile>>HD-1080p<<\/>>/i
+        );
     });
 });

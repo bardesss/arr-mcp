@@ -6,6 +6,8 @@ export type FindingKind =
     | 'subset_format_scored'
     | 'language_preferred_not_required'
     | 'dialect_sibling_missing'
+    | 'cf_downgrade_risk'
+    | 'cf_score_downgrade'
     | 'profilarr_drift';
 
 /** The one edit `fix_profile` can make for a finding, as data rather than the prose in `remedy`. */

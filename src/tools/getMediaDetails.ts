@@ -119,6 +119,9 @@ type MatchCandidate = Pick<FilmOrSeries, 'kind' | 'title' | 'year' | 'ids'> & {
 };
 
 export type ResolvedMediaDetails = FilmOrSeries & {
+    audioLanguages?: string;
+    customFormats?: string[];
+    customFormatScore?: number;
     episodes?: EpisodeSummary[];
     episodeCount?: number;
     episodesTruncated?: boolean;
@@ -262,13 +265,8 @@ export async function buildResolvedMediaDetails(
             : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) }
     );
 
-    if (opts === undefined || opts.detail !== 'full' || best.kind !== 'series') return best;
+    if (opts === undefined || opts.detail !== 'full') return best;
 
-    // The merged record has no episodes of its own; no service contributes
-    // them to the join, because ten thousand episode rows in a library
-    // snapshot would cost every caller who never asked. So they are fetched
-    // here, from the Sonarr that manages this series, using the id
-    // `acquisition.id` now carries.
     const service = best.acquisition?.service;
     const id = best.acquisition?.id;
     if (service === undefined || id === undefined) return best;
@@ -276,6 +274,29 @@ export async function buildResolvedMediaDetails(
     const adapter = opts.adapters.find(a => a.id === service);
     if (adapter === undefined || !hasMediaDetails(adapter)) return best;
 
+    if (best.kind === 'movie') {
+        if (!best.acquisition?.hasFile) return best;
+        try {
+            const raw = await adapter.getMediaDetails(id, { includeEpisodes: false, episodeLimit: opts.limit });
+            return {
+                ...best,
+                ...(raw.audioLanguages === undefined ? {} : { audioLanguages: raw.audioLanguages }),
+                ...(raw.customFormats === undefined ? {} : { customFormats: raw.customFormats }),
+                ...(raw.customFormatScore === undefined ? {} : { customFormatScore: raw.customFormatScore })
+            };
+        } catch (err) {
+            logger.warn({ service, err }, 'movie file details read failed; answering without file details');
+            return best;
+        }
+    }
+
+    if (best.kind !== 'series') return best;
+
+    // The merged record has no episodes of its own; no service contributes
+    // them to the join, because ten thousand episode rows in a library
+    // snapshot would cost every caller who never asked. So they are fetched
+    // here, from the Sonarr that manages this series, using the id
+    // `acquisition.id` now carries.
     try {
         const raw = await adapter.getMediaDetails(id, { includeEpisodes: true, episodeLimit: opts.limit });
         return {
@@ -337,6 +358,23 @@ export async function resolveMediaDetails(
     return withCleanup(adapters, await withSeerrRatings(adapters, resolved));
 }
 
+function profileFact(name: string | undefined, id: number | undefined): string | undefined {
+    if (name !== undefined && id !== undefined) return `profile: ${name} (${id})`;
+    if (name !== undefined) return `profile: ${name}`;
+    if (id !== undefined) return `profile: #${id}`;
+    return undefined;
+}
+
+function customFormatFact(score: number | undefined, formats: readonly string[] | undefined): string | undefined {
+    if (score !== undefined && (score !== 0 || (formats !== undefined && formats.length > 0))) {
+        return `CF score ${score}`;
+    }
+    if (formats !== undefined && formats.length > 0) {
+        return `CF: ${formats.join(', ')}`;
+    }
+    return undefined;
+}
+
 /**
  * The record as one line, for a client that shows only the text block (#234):
  * the `service:id` the write tools take, and the file and monitoring state a
@@ -346,7 +384,16 @@ function recordLine(result: MediaDetails | ResolvedMediaDetails): string {
     const blocklisted = 'seerrBlocklisted' in result && result.seerrBlocklisted === true ? ['blocklisted in Seerr'] : [];
     if ('presence' in result) {
         const a = result.acquisition;
-        const extra = a === undefined ? [] : [a.monitored ? 'monitored' : 'unmonitored', ...(result.kind === 'movie' && a.quality !== undefined ? [a.quality] : [])];
+        const profile = a === undefined ? undefined : profileFact(a.qualityProfile, a.qualityProfileId);
+        const cf = customFormatFact(result.customFormatScore, result.customFormats);
+        const extra = a === undefined
+            ? []
+            : [
+                  a.monitored ? 'monitored' : 'unmonitored',
+                  ...(profile === undefined ? [] : [profile]),
+                  ...(result.kind === 'movie' && a.quality !== undefined ? [a.quality] : []),
+                  ...(cf === undefined ? [] : [cf])
+              ];
         return [libraryLine(result), ...extra, ...blocklisted].join(', ');
     }
     const facts: string[] = [result.kind, `${result.service}:${result.id}`];
@@ -357,7 +404,11 @@ function recordLine(result: MediaDetails | ResolvedMediaDetails): string {
     if (result.hasFile === false) facts.push('no file');
     // A book's `monitored` is always false: Grimmory monitors nothing.
     if (result.monitored !== undefined && result.kind !== 'book') facts.push(result.monitored ? 'monitored' : 'unmonitored');
+    const profile = profileFact(result.qualityProfile, result.qualityProfileId);
+    if (profile !== undefined) facts.push(profile);
     if (result.quality !== undefined) facts.push(result.quality);
+    const cf = customFormatFact(result.customFormatScore, result.customFormats);
+    if (cf !== undefined) facts.push(cf);
     if (result.tags !== undefined && result.tags.length > 0) facts.push(`tags: ${result.tags.join(' ')}`);
     return `${titled(result.title, result.year)}: ${[...facts, ...blocklisted].join(', ')}`;
 }

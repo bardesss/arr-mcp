@@ -5,8 +5,13 @@ import { instantOf, isoInstant, newestFirst } from '../core/instant.ts';
 import { logger } from '../core/logger.ts';
 import { scrubUrls } from '../core/pastedUrl.ts';
 import type { ArrKind } from '../core/resolver.ts';
+import { readCustomFormats, readCustomFormatScore, type RawCustomFormatRef } from './arrMediaInfo.ts';
 import { ARR_PAGE_SIZE, pageIsNewestFirst, pageSizeFor, readArrPages, readTotal, type ArrRead } from './arrPaging.ts';
 import { mediaIdOf, mediaIdsParam, type ArrHistoryScope } from './arrRecord.ts';
+import type { components as LidarrSchemas } from './generated/lidarr.ts';
+import type { components as RadarrSchemas } from './generated/radarr.ts';
+import type { components as SonarrSchemas } from './generated/sonarr.ts';
+import type { components as WhisparrSchemas } from './generated/whisparr.ts';
 import type { HistoryEntry, HistoryEventType, HistoryFailLookup, HistoryQuery, RedownloadFailedConfig, Window } from './types.ts';
 
 /**
@@ -51,6 +56,14 @@ const EVENT: Record<string, HistoryEventType> = {
     downloadIgnored: 'ignored'
 };
 
+type RawHistoryQuality = {
+    id?: number;
+    name?: string | null;
+    source?: string | null;
+    resolution?: number | null;
+    modifier?: string | null;
+};
+
 type RawHistory = {
     id?: number;
     eventType?: string | null;
@@ -64,19 +77,22 @@ type RawHistory = {
     albumId?: number | null;
     episodeId?: number | null;
     downloadId?: string | null;
-    quality?: { quality?: { name?: string | null } | null } | null;
-    data?: {
-        // Present on `grabbed` and `downloadFailed` only.
-        indexer?: string | null;
-        indexerId?: number | null;
-        guid?: string | null;
-        // Present on `*Deleted` (observed value: "Upgrade"), not on failures.
-        reason?: string | null;
-        // The failure text on `downloadFailed`. It is in whatever locale the
-        // download client runs in and may contain a URL: fence it, never parse it.
-        message?: string | null;
-    } | null;
+    quality?: { quality?: RawHistoryQuality | null } | null;
+    customFormats?: RawCustomFormatRef[] | null;
+    customFormatScore?: number | null;
+    data?: Record<string, string | number | null | undefined> | null;
 };
+
+type _CheckHistoryResource = [
+    RadarrSchemas['schemas']['HistoryResource'],
+    SonarrSchemas['schemas']['HistoryResource'],
+    WhisparrSchemas['schemas']['HistoryResource'],
+    LidarrSchemas['schemas']['HistoryResource']
+] extends RawHistory[]
+    ? true
+    : never;
+const _checkHistoryResource: _CheckHistoryResource = true;
+void _checkHistoryResource;
 
 const isRawHistory = (r: unknown): r is RawHistory => typeof r === 'object' && r !== null;
 
@@ -234,6 +250,35 @@ async function readHistoryPages(
     return { entries, read, windowed: want !== undefined, filteredHere: filterHere };
 }
 
+function readQualityInfo(q: RawHistoryQuality | null | undefined): HistoryEntry['qualityInfo'] {
+    if (q === null || q === undefined) return undefined;
+    const id = typeof q.id === 'number' ? q.id : undefined;
+    const name = typeof q.name === 'string' && q.name !== '' ? q.name : undefined;
+    const source = typeof q.source === 'string' && q.source !== '' ? q.source : undefined;
+    const resolution = typeof q.resolution === 'number' ? q.resolution : undefined;
+    const modifier = typeof q.modifier === 'string' && q.modifier !== '' ? q.modifier : undefined;
+    if (id === undefined && name === undefined && source === undefined && resolution === undefined && modifier === undefined) {
+        return undefined;
+    }
+    return {
+        ...(id === undefined ? {} : { id }),
+        ...(name === undefined ? {} : { name }),
+        ...(source === undefined ? {} : { source }),
+        ...(resolution === undefined ? {} : { resolution }),
+        ...(modifier === undefined ? {} : { modifier })
+    };
+}
+
+function dataString(data: RawHistory['data'], key: string): string | undefined {
+    const val = data?.[key];
+    return typeof val === 'string' ? val : undefined;
+}
+
+function dataNumber(data: RawHistory['data'], key: string): number | undefined {
+    const val = data?.[key];
+    return typeof val === 'number' ? val : undefined;
+}
+
 function toEntries(records: readonly RawHistory[], service: string, kind: ArrKind, since: number | undefined): HistoryEntry[] {
     const fence = fencer(service);
     return records
@@ -241,13 +286,16 @@ function toEntries(records: readonly RawHistory[], service: string, kind: ArrKin
         .map(r => {
             const raw = r.eventType ?? '';
             const mediaId = mediaIdOf(r, kind);
-            const reason = r.data?.reason ?? r.data?.message ?? undefined;
+            const reason = dataString(r.data, 'reason') ?? dataString(r.data, 'message');
             const date = typeof r.date === 'string' ? r.date : undefined;
             const dlId = downloadIdOf(r);
-            const qualityName = r.quality?.quality?.name;
-            const indexer = r.data?.indexer;
-            const guid = r.data?.guid;
-            const indexerId = r.data?.indexerId;
+            const indexer = dataString(r.data, 'indexer');
+            const guid = dataString(r.data, 'guid');
+            const indexerId = dataNumber(r.data, 'indexerId');
+            const qualityInfo = readQualityInfo(r.quality?.quality);
+            const qualityName = qualityInfo?.name;
+            const customFormats = readCustomFormats(r.customFormats, service);
+            const customFormatScore = readCustomFormatScore(r.customFormatScore);
             return {
                 service,
                 id: String(r.id),
@@ -258,15 +306,18 @@ function toEntries(records: readonly RawHistory[], service: string, kind: ArrKin
                 ...(mediaId === undefined ? {} : { mediaId: String(mediaId) }),
                 ...(dlId === undefined ? {} : { downloadId: dlId.toLowerCase() }),
                 ...(typeof r.episodeId === 'number' ? { episodeId: String(r.episodeId) } : {}),
-                ...(typeof indexer === 'string' ? { indexer: fence(indexer, 'indexer') } : {}),
-                ...(typeof qualityName === 'string' ? { quality: qualityName } : {}),
-                ...(typeof reason === 'string' ? { reason: fence(reason, 'reason') } : {}),
+                ...(indexer === undefined ? {} : { indexer: fence(indexer, 'indexer') }),
+                ...(qualityName === undefined ? {} : { quality: qualityName }),
+                ...(customFormats === undefined ? {} : { customFormats }),
+                ...(customFormatScore === undefined ? {} : { customFormatScore }),
+                ...(qualityInfo === undefined ? {} : { qualityInfo }),
+                ...(reason === undefined ? {} : { reason: fence(reason, 'reason') }),
                 // Not fenced: an opaque id pair a later release-grab tool needs
                 // verbatim, not prose reaching model context. Still an
                 // indexer-chosen string, so it is stripped of the same
                 // dangerous code points fenced text is.
-                ...(typeof guid === 'string' ? { guid: sanitizeGuid(guid) } : {}),
-                ...(typeof indexerId === 'number' ? { indexerId } : {})
+                ...(guid === undefined ? {} : { guid: sanitizeGuid(guid) }),
+                ...(indexerId === undefined ? {} : { indexerId })
             };
         })
         // Filtered here rather than upstream: neither service takes a date

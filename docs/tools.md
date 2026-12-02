@@ -800,8 +800,8 @@ the list drops any other type first, then notices, then warnings, then errors.
 
 ### Profiles, root folders and tags: `get_instance_options`
 
-`get_instance_options` takes optional `service` and `instance` (an id as `get_stack_health`'s `services`
-lists it); an `instance` that does not exist is refused with the ones that do.
+`get_instance_options` takes optional `service`, `instance` (an id as `get_stack_health`'s `services`
+lists it), `detail`, `profile` (name or id) and `include_conditions`; an `instance` that does not exist is refused with the ones that do.
 
 It lists, per Radarr, Sonarr, Whisparr or Lidarr instance, the
 `qualityProfiles`, `rootFolders` and `tags` it actually has. Lidarr's metadata
@@ -810,6 +810,14 @@ must be chosen. These are the values `add_media` and `update_media` refuse to
 guess at: with more than one profile they insist you name which. An
 instance whose profile list cannot be read is named in `degraded` and left out
 of `items`.
+
+At `detail: "full"`, or when `profile` filters to one quality profile, each
+quality profile also reports `upgradeAllowed`, `cutoff`, `cutoffName`,
+`minFormatScore`, `cutoffFormatScore`, `minUpgradeFormatScore`, enabled
+`qualities` ordered highest priority first (with grouped qualities nested under
+`qualities`), and `customFormatScores` for every format with a non-zero score.
+Pass `include_conditions: true` alongside `detail: "full"` or `profile` to
+include each scored custom format's `conditions`.
 
 Each root folder also carries `unmappedFolders` when the instance reports any:
 the folder names under that root it associates with no item. It is the only
@@ -1420,7 +1428,19 @@ they are fetched from the Sonarr that manages the series, using
 read that fails leaves the merged record intact and omits them.
 
 `get_media_details` carries `seasons` at every detail level, on both of its
-forms, and `monitored` means the same thing on both.
+forms, and `monitored` means the same thing on both. Both forms also expose the
+assigned quality profile (`acquisition.qualityProfileId` and
+`acquisition.qualityProfile` on the merged record, `qualityProfileId` and
+`qualityProfile` on the raw *arr view, and `profile:` in the text line).
+
+On Radarr, a movie with a file also carries `customFormats` (fenced) and
+`customFormatScore` on the raw `service` plus `id` view, and on the merged
+title view at `detail: "full"`. When Radarr omits either field on the embedded
+`movieFile`, arr-mcp falls back to `/api/v3/moviefile/{id}` (not yet verified
+live; see [writes.md](writes.md#not-yet-run-against-a-live-service)) and
+degrades silently if that read fails. On Sonarr and Whisparr, each episode row
+at `detail: "full"` also carries the episode file's `quality`, `customFormats`
+(fenced) and `customFormatScore` when reported.
 
 ### `lastPlayed`, and what its absence means
 
@@ -1495,8 +1515,10 @@ stream, so a file with six English tracks reaches them as
 and first-seen order kept, so the primary track stays first and `ger/eng` still
 means what it looks like. It does not give the number of streams.
 
-On Sonarr and Whisparr it needs a second read of episode files; if that read
-fails, only this field is lost. Unlike the free text beside it, the value is not
+On Sonarr and Whisparr it needs a second read of episode files, which also
+populates each episode row's `quality`, `customFormats` and `customFormatScore`;
+if that read fails, those file-level fields are omitted while the episode list
+itself stays intact. Unlike the free text beside it, `audioLanguages` is not
 fenced, so it can be matched against.
 
 ### What a cleanup service is about to do to it
@@ -1885,13 +1907,15 @@ fail".
 Radarr's and Sonarr's events are normalised to one vocabulary: `grabbed`,
 `imported`, `failed`, `deleted`, `renamed`, `ignored`.
 Upstream's own spelling survives as `rawEvent`, and an event this server does
-not yet recognise becomes `unknown` rather than being dropped.
+not yet recognise becomes `unknown` rather than being dropped. At `detail: "standard"` and `"full"`, *arr rows also carry matched `customFormats` (fenced) and `customFormatScore` when reported.
 
 `event_type` filters on one normalised type: any of the above, or the ones
 the services below add (`subtitle`, `strike`, `protected` and the rest), and
 `since` drops anything older.
 
 **Unverified live** (Whisparr): its history rows, inherited from Sonarr's spec, not captured.
+**Unverified live** (Radarr): `customFormats` and `customFormatScore` on history rows, written from the OpenAPI spec and unit tests.
+**Unverified live** (Sonarr): `customFormats` and `customFormatScore` on history rows, written from the OpenAPI spec and unit tests.
 
 On a Radarr that ignores the `eventType` parameter (Radarr 4), the filter is applied here and `total` is an upper bound once the read stops early.
 
@@ -2873,7 +2897,7 @@ the remedy names both places. Profilarr syncs no Lidarr, so a Lidarr remedy
 names Lidarr alone. Lidarr's custom formats have no language condition, so only
 the floor findings can fire on it.
 
-Six finding kinds, each carrying a `confidence`:
+Eight finding kinds, each carrying a `confidence`:
 
 | `kind` | `confidence` | What it catches |
 | --- | --- | --- |
@@ -2882,10 +2906,23 @@ Six finding kinds, each carrying a `confidence`:
 | `subset_format_scored` | certain | A scored format matches a strict subset of the languages an unscored one does: the wider format would have scored and does not. |
 | `language_preferred_not_required` | likely | A language format is scored, but the other formats reach the minimum without it (or there is no minimum), so a release in any language still passes. |
 | `dialect_sibling_missing` | likely | A required format covers one half of a dialect pair (Dutch/Flemish, Portuguese/Brazilian, Spanish/Latino) but not the other, rejecting that half outright. |
+| `cf_downgrade_risk` | certain or likely | Quality grouping or negative/differential custom format scores allow a lower quality or source (such as WEB-DL over Bluray, or Bluray encode over Remux) to outrank a higher one purely on custom format score (evaluated under current Radarr/Sonarr same-tier `cutoffFormatScore` rules). |
+| `cf_score_downgrade` | likely | Scans the newest 100 imports and 100 deletions per Radarr or Sonarr instance (aligned to the truncation overlap boundary when either stream is truncated), pairing each import with its nearest preceding `Upgrade` deletion within 5 minutes (or within 5 seconds of forward same-transaction timestamp skew when unclaimed, stopping at intervening imports or non-upgrade deletions) where custom format score rose while inherent quality or source dropped within the same enabled quality tier under the current profile (or reporting an unattributed observation when the profile is unavailable). Carries `downgrade` with both releases, qualities, sources and custom format scores. |
 | `profilarr_drift` | certain | Profilarr's saved profiles have drifted from what this Radarr/Sonarr instance currently holds. |
 
-`certain` is arithmetic: the three findings above it follow from the scores
-alone. `likely` is a narrow heuristic, a judgement rather than a proof.
+Profile-scoped findings carry a fenced `profile` display name and, when resolved against the instance's current profile list, a numeric `profileId`. Both the fenced `profile` name and `profileId` round-trip into `fix_profile` and `get_profile_issues` (`profile`).
+
+**Unverified live** (Radarr): `cf_downgrade_risk` and `cf_score_downgrade` history downgrade scan, written from the OpenAPI spec and unit tests.
+**Unverified live** (Sonarr): `cf_downgrade_risk` and `cf_score_downgrade` history downgrade scan, written from the OpenAPI spec and unit tests.
+**Unverified live** (Whisparr): static `cf_downgrade_risk` analysis, written from the OpenAPI spec and unit tests.
+
+`certain` follows directly from scores and structured rules (`unreachable_floor`,
+`knife_edge_floor`, `subset_format_scored`, `profilarr_drift`, and pure
+quality-spec `cf_downgrade_risk` cases). `likely` is heuristic evidence rather
+than a proof: `cf_score_downgrade` is always `likely` because Radarr and Sonarr
+recalculate history custom format scores against the current profile when read
+(rather than storing the score at upgrade time) and do not expose whether a
+PROPER/REPACK revision drove the swap.
 
 `profilarr_drift` is instance-scoped rather than tied to any one profile, so
 it is unaffected by the `profile` filter and carries no `profile` field.

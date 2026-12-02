@@ -473,11 +473,13 @@ export class LidarrAdapter
         opts: { includeEpisodes: boolean; episodeLimit: number }
     ): Promise<MediaDetails> {
         const artistId = this.numericId('artist', id);
-        const [artist, tagNames] = await Promise.all([
+        const [artist, profileNames, tagNames] = await Promise.all([
             this.http.get<RawArtist>(`/api/v1/artist/${artistId}`),
+            readProfileNames(this.http, this.id, this.libraryCache),
             readTagNames(this.http, this.id, this.libraryCache)
         ]);
         const title = fenceText(artist.artistName ?? '', { service: this.id, field: 'title' });
+        const qualityProfile = artist.qualityProfileId === undefined ? undefined : profileNames.get(artist.qualityProfileId);
 
         const albums = opts.includeEpisodes ? (await this.#albumsOf(artistId)).filter(a => (a.id ?? 0) > 0) : [];
 
@@ -490,6 +492,8 @@ export class LidarrAdapter
             monitored: artist.monitored ?? false,
             hasFile: (artist.statistics?.trackFileCount ?? 0) > 0,
             ...(artist.statistics?.sizeOnDisk === undefined ? {} : { sizeBytes: artist.statistics.sizeOnDisk }),
+            ...(artist.qualityProfileId === undefined ? {} : { qualityProfileId: artist.qualityProfileId }),
+            ...(qualityProfile === undefined ? {} : { qualityProfile }),
             ...(artist.path === undefined ? {} : { path: fenceText(artist.path, { service: this.id, field: 'path' }) }),
             ...(tagNames === undefined ? {} : { tags: tagLabels(artist.tags, tagNames) }),
             ids: artistIds(artist),

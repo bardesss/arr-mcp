@@ -3,6 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import type { ServiceInstance } from '../config/instances.ts';
 import { ServiceError } from '../core/errors.ts';
+import { unfence } from '../core/fence.ts';
+import { shownValue } from '../core/pastedUrl.ts';
 import { logger } from '../core/logger.ts';
 import type { ProfilarrAdapter } from '../services/profilarr.ts';
 import { hasProfileDiagnostics, hasProfileFix, type ProfileDiagnosticsCapable, type ProfileFixCapable, type ServiceAdapter } from '../services/types.ts';
@@ -135,11 +137,17 @@ export function registerFixProfile(
 
         async plan({ profile, finding }, adapter): Promise<WritePlan> {
             const data = await adapter.readProfileDiagnostics();
+            const rawUnfenced = unfence(profile);
+            const trimmed = rawUnfenced.trim();
+            // Prefer exact raw and exact unfenced name matches before trimmed or numeric-id fallback,
+            // so whitespace-padded profile names never collide with trimmed siblings.
             const found =
                 data.profiles.find(p => p.name === profile) ??
-                (/^\d+$/.test(profile) ? data.profiles.find(p => p.id === Number(profile)) : undefined);
+                (rawUnfenced !== profile ? data.profiles.find(p => p.name === rawUnfenced) : undefined) ??
+                data.profiles.find(p => p.name === trimmed) ??
+                (/^\d+$/.test(trimmed) ? data.profiles.find(p => p.id === Number(trimmed)) : undefined);
             if (found === undefined) {
-                throw new ServiceError('NotFound', adapter.id, `${adapter.id} has no quality profile "${profile}"`, {
+                throw new ServiceError('NotFound', adapter.id, `${adapter.id} has no quality profile "${shownValue(profile)}"`, {
                     remedy: `Its profiles are: ${data.profiles.map(p => p.name).join(', ') || 'none'}.`
                 });
             }

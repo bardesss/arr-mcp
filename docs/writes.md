@@ -542,6 +542,13 @@ exercise. Where the tool has its own section, the same path carries an
 | `import_download` | `grimmory` | Approving one Bookdrop file (`id`) | Built from Grimmory's OpenAPI spec and mocks; the first real approval is its test |
 | `get_history` | `grimmory` | The `BOOK_UPLOADED` audit row | No upload has been captured, so the shape follows Grimmory's API description |
 | `get_history` | `shelfmark` | The `failed` and `stopped` rows | The live Shelfmark has had no failed or cancelled download; tested on captured bodies with those answers constructed |
+| `get_history` | `radarr` | `customFormats` and `customFormatScore` on history rows | No live Radarr history capture with custom format scores; written from `specs/radarr.json` and unit tests |
+| `get_history` | `sonarr` | `customFormats` and `customFormatScore` on history rows | No live Sonarr history capture with custom format scores; written from `specs/sonarr.json` and unit tests |
+| `get_media_details` | `radarr` | `/api/v3/moviefile/{id}` fallback read for `customFormats` and `customFormatScore` | Captured Radarr movie fixtures omit custom format fields on embedded `movieFile`, and no live `/moviefile/{id}` capture exists; written from `specs/radarr.json` |
+| `get_instance_options` | `whisparr` | Full quality profile details and custom format conditions via `readProfileDiagnostics` | No Whisparr quality profile or custom format capture; shares code with Radarr and Sonarr |
+| `get_profile_issues` | `radarr` | Static `cf_downgrade_risk` and recent history `cf_score_downgrade` scan | Written from `specs/radarr.json` and unit tests; not yet run against a live Radarr with score-driven downgrades |
+| `get_profile_issues` | `sonarr` | Static `cf_downgrade_risk` and recent history `cf_score_downgrade` scan | Written from `specs/sonarr.json` and unit tests; not yet run against a live Sonarr with score-driven downgrades |
+| `get_profile_issues` | `whisparr` | Static `cf_downgrade_risk` analysis | Written from `specs/whisparr.json` and unit tests; no live Whisparr capture |
 
 ## The audit trail
 

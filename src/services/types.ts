@@ -252,19 +252,48 @@ export interface IndexerWriteCapable {
 export const hasIndexerWrites = (a: ServiceAdapter): a is ServiceAdapter & IndexerWriteCapable =>
     typeof (a as Partial<IndexerWriteCapable>).setIndexerEnabled === 'function';
 
+export type ArrQualityRef = {
+    id?: number;
+    name: string;
+    source?: string;
+    resolution?: number;
+    modifier?: string;
+};
+
+/** One entry in a quality profile's ordered `items` list (a single quality or a named group).
+ *  The *arr API orders items lowest priority first, highest priority last. */
+export type ArrQualityProfileItem = {
+    id?: number;
+    name?: string;
+    allowed: boolean;
+    quality?: ArrQualityRef;
+    items: ArrQualityProfileItem[];
+};
+
 type ArrFormatItem = { name: string; score: number };
-type ArrQualityProfile = { id?: number; name: string; minFormatScore: number; formatItems: ArrFormatItem[] };
+export type ArrQualityProfile = {
+    id?: number;
+    name: string;
+    upgradeAllowed?: boolean;
+    cutoff?: number;
+    minFormatScore: number;
+    cutoffFormatScore?: number;
+    minUpgradeFormatScore?: number;
+    items?: ArrQualityProfileItem[];
+    formatItems: ArrFormatItem[];
+};
 type ArrFormatSpecification = {
+    name?: string;
     implementation: string;
     negate: boolean;
     required: boolean;
     fields: Array<{ name: string; value: unknown }>;
 };
-type ArrCustomFormat = { name: string; specifications: ArrFormatSpecification[] };
+export type ArrCustomFormat = { name: string; specifications: ArrFormatSpecification[] };
 /** One instance's own language table. Ids are not shared across instances:
  *  a live Radarr and Sonarr disagree on them, so this must be read fresh
  *  from each adapter, never cached across services. */
-type ArrLanguage = { id: number; name: string };
+export type ArrLanguage = { id: number; name: string };
 
 /** Everything `get_profile_issues` reads from one Radarr, Sonarr or Whisparr:
  *  its quality profiles, its custom formats, and its own language table. */
@@ -906,6 +935,12 @@ export type HistoryEntry = {
     episodeId?: string;
     indexer?: string; // fenced
     quality?: string;
+    /** Matched custom format names, fenced; present when the *arr reported them. */
+    customFormats?: string[];
+    /** Custom format score for this event; present when the *arr reported a numeric score (including 0). */
+    customFormatScore?: number;
+    /** Internal: structured quality metadata from *arr history for downgrade detection. Never returned by get_history. */
+    qualityInfo?: { id?: number; name?: string; source?: string; resolution?: number; modifier?: string };
     reason?: string; // fenced
     /** `grabbed` only. Not fenced: an opaque id, not prose, and future
      *  release-grab tooling needs it verbatim. */
@@ -1409,6 +1444,11 @@ export type EpisodeSummary = {
      *  `jpn/eng`. Absent when there is no file, or when the service has no
      *  media info for one. */
     audioLanguages?: string;
+    quality?: string;
+    /** Matched custom format names on the episode file, fenced. */
+    customFormats?: string[];
+    /** Custom format score of the episode file. */
+    customFormatScore?: number;
 };
 
 /**
@@ -1437,6 +1477,14 @@ export type MediaDetails = {
     audioLanguages?: string;
     sizeBytes?: number;
     quality?: string;
+    /** Assigned quality profile id on *arr items. */
+    qualityProfileId?: number;
+    /** Assigned quality profile name on *arr items, fenced. */
+    qualityProfile?: string;
+    /** Movies only: matched custom format names on the movie file, fenced. */
+    customFormats?: string[];
+    /** Movies only: custom format score of the movie file. */
+    customFormatScore?: number;
     path?: string;
     /** An *arr's tag labels for the item, fenced; empty when it has none, absent when the tag list could not be read. */
     tags?: string[];
@@ -2059,7 +2107,14 @@ export const hasArtistMonitor = (a: ServiceAdapter): a is ServiceAdapter & Artis
 
 /** One file on disk. `sizeBytes` is omitted when Sonarr did not report one:
  *  a preview saying "0 bytes" would read as "nothing to lose". */
-export type EpisodeFile = { id: number; season: number; sizeBytes?: number };
+export type EpisodeFile = {
+    id: number;
+    season: number;
+    sizeBytes?: number;
+    quality?: string;
+    customFormats?: string[];
+    customFormatScore?: number;
+};
 
 export interface EpisodeFileCapable {
     listEpisodeFiles(seriesId: string): Promise<EpisodeFile[]>;

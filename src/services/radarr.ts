@@ -31,7 +31,9 @@ import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from 
 import { readSeedCriteria } from './arrSeedCriteria.ts';
 import { findArrReleases, grabArrRelease } from './arrRelease.ts';
 import { readArrWanted } from './arrWanted.ts';
-import { readAudioLanguages, type RawMediaInfo } from './arrMediaInfo.ts';
+import { readAudioLanguages, readCustomFormats, readCustomFormatScore, type RawCustomFormatRef, type RawMediaInfo } from './arrMediaInfo.ts';
+import type { components as RadarrSchemas } from './generated/radarr.ts';
+import { logger } from '../core/logger.ts';
 import { flattenRatings, toMergedRatings, type RawRating } from './arrRatings.ts';
 import { arrRecentLogs, arrStartLibraryScan } from './arrSystem.ts';
 import {
@@ -96,6 +98,19 @@ import {
     type Window
 } from './types.ts';
 
+type RawMovieFile = {
+    id?: number;
+    size?: number;
+    quality?: { quality?: { name?: string | null } | null } | null;
+    mediaInfo?: RawMediaInfo | null;
+    customFormats?: RawCustomFormatRef[] | null;
+    customFormatScore?: number | null;
+};
+
+type _CheckRadarrMovieFile = RadarrSchemas['schemas']['MovieFileResource'] extends RawMovieFile ? true : never;
+const _checkRadarrMovieFile: _CheckRadarrMovieFile = true;
+void _checkRadarrMovieFile;
+
 type RawMovie = {
     id?: number;
     title?: string;
@@ -118,7 +133,7 @@ type RawMovie = {
     images?: RawImage[] | null;
     added?: string | null;
     tags?: number[] | null;
-    movieFile?: { size?: number; quality?: { quality?: { name?: string } }; mediaInfo?: RawMediaInfo };
+    movieFile?: RawMovieFile | null;
 };
 
 /**
@@ -336,13 +351,60 @@ export class RadarrAdapter
     }
 
     async getMediaDetails(id: string): Promise<MediaDetails> {
-        const [m, tagNames] = await Promise.all([
+        const [m, profileNames, tagNames] = await Promise.all([
             this.http.get<RawMovie>(`/api/v3/movie/${this.numericId('movie', id)}`),
+            readProfileNames(this.http, this.id, this.libraryCache),
             readTagNames(this.http, this.id, this.libraryCache)
         ]);
         const ratings = flattenRatings(m.ratings);
-        // No second read, unlike Sonarr's: Radarr embeds the file in the movie.
-        const audioLanguages = readAudioLanguages(m.movieFile?.mediaInfo);
+        const embeddedFile = m.movieFile ?? undefined;
+        let file = embeddedFile;
+        // Radarr embeds `movieFile` in `/api/v3/movie/{id}`, but live captures of
+        // `/api/v3/movie` omit `customFormats` and `customFormatScore` on the embedded
+        // file. When either field is missing or null and the file has a positive id,
+        // read `/api/v3/moviefile/{id}` and merge without letting nulls clobber embedded
+        // fields; degrade silently on failure so details never fail over file scores.
+        const embeddedFormats = readCustomFormats(embeddedFile?.customFormats, this.id);
+        const embeddedScore = readCustomFormatScore(embeddedFile?.customFormatScore);
+        if (
+            embeddedFile !== undefined &&
+            typeof embeddedFile.id === 'number' &&
+            embeddedFile.id > 0 &&
+            (embeddedFormats === undefined || embeddedScore === undefined)
+        ) {
+            try {
+                const fetched = await this.http.get<RawMovieFile>(`/api/v3/moviefile/${embeddedFile.id}`);
+                const fetchedQualityName = fetched.quality?.quality?.name;
+                const hasFetchedQuality = typeof fetchedQualityName === 'string' && fetchedQualityName !== '';
+                const hasFetchedAudio = readAudioLanguages(fetched.mediaInfo ?? undefined) !== undefined;
+                const hasFetchedFormats = readCustomFormats(fetched.customFormats, this.id) !== undefined;
+                const hasFetchedScore = readCustomFormatScore(fetched.customFormatScore) !== undefined;
+                file = {
+                    ...embeddedFile,
+                    ...(typeof fetched.size === 'number' ? { size: fetched.size } : {}),
+                    ...(hasFetchedQuality && fetched.quality !== undefined && fetched.quality !== null
+                        ? { quality: fetched.quality }
+                        : {}),
+                    ...(hasFetchedAudio && fetched.mediaInfo !== undefined && fetched.mediaInfo !== null
+                        ? { mediaInfo: fetched.mediaInfo }
+                        : {}),
+                    ...(hasFetchedFormats && fetched.customFormats !== undefined && fetched.customFormats !== null
+                        ? { customFormats: fetched.customFormats }
+                        : {}),
+                    ...(hasFetchedScore && fetched.customFormatScore !== undefined && fetched.customFormatScore !== null
+                        ? { customFormatScore: fetched.customFormatScore }
+                        : {})
+                };
+            } catch (err) {
+                logger.warn({ service: this.id, movieFileId: embeddedFile.id, err }, 'movie file read failed; answering without custom format details');
+            }
+        }
+        const audioLanguages = readAudioLanguages(file?.mediaInfo ?? undefined);
+        const customFormats = readCustomFormats(file?.customFormats, this.id);
+        const customFormatScore = readCustomFormatScore(file?.customFormatScore);
+        const rawQuality = file?.quality?.quality?.name;
+        const qualityName = typeof rawQuality === 'string' && rawQuality !== '' ? rawQuality : undefined;
+        const qualityProfile = m.qualityProfileId === undefined ? undefined : profileNames.get(m.qualityProfileId);
 
         return {
             service: this.id,
@@ -357,10 +419,12 @@ export class RadarrAdapter
             ...(m.status === undefined ? {} : { status: m.status }),
             ...(m.hasFile === undefined ? {} : { hasFile: m.hasFile }),
             ...(audioLanguages === undefined ? {} : { audioLanguages }),
-            ...(m.movieFile?.size === undefined ? {} : { sizeBytes: m.movieFile.size }),
-            ...(m.movieFile?.quality?.quality?.name === undefined
-                ? {}
-                : { quality: m.movieFile.quality.quality.name }),
+            ...(file?.size === undefined ? {} : { sizeBytes: file.size }),
+            ...(qualityName === undefined ? {} : { quality: qualityName }),
+            ...(m.qualityProfileId === undefined ? {} : { qualityProfileId: m.qualityProfileId }),
+            ...(qualityProfile === undefined ? {} : { qualityProfile }),
+            ...(customFormats === undefined ? {} : { customFormats }),
+            ...(customFormatScore === undefined ? {} : { customFormatScore }),
             ...(m.path === undefined ? {} : { path: fenceText(m.path, { service: this.id, field: 'path' }) }),
             ...(tagNames === undefined ? {} : { tags: tagLabels(m.tags, tagNames) }),
             ids: {
@@ -478,7 +542,7 @@ export class RadarrAdapter
                 )),
                 ...(m.path === undefined ? {} : { path: fenceText(m.path, { service: this.id, field: 'path' }) }),
                 ...(m.added === undefined || m.added === null ? {} : { addedAt: m.added }),
-                ...(m.movieFile?.quality?.quality?.name === undefined
+                ...(typeof m.movieFile?.quality?.quality?.name !== 'string'
                     ? {}
                     : { quality: m.movieFile.quality.quality.name }),
                 ...(m.movieFile?.size === undefined ? {} : { sizeBytes: m.movieFile.size })
