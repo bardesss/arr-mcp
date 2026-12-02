@@ -50,7 +50,7 @@ export type RawPlexItem = {
     parentIndex?: number;
     index?: number;
     year?: number;
-    /** `YYYY-MM-DD`. A history row for a deleted film keeps this and not `year`. */
+    /** `YYYY-MM-DD`. A history row for a deleted film can keep this and not `year`, or neither. */
     originallyAvailableAt?: string;
     summary?: string;
     duration?: number;

@@ -48,6 +48,9 @@ export function recordIds({ tmdb, tvdb, imdb }: { tmdb?: number | undefined; tvd
     return Object.keys(ids).length === 0 ? undefined : ids;
 }
 
+/** A play as `record` left it: the key it is stored under, and the record after any merge. */
+type StoredPlay = { key: string; record: PlayRecord };
+
 /** A play a webhook reported, with the id of the user it is kept under. */
 export type WebhookPlay = { userId: string; record: PlayRecord };
 
@@ -93,7 +96,7 @@ export type PlaySummary = {
  * A row with no item id is a Plex history row for a deleted item, which keeps
  * only its titles. Keyed on those, so two of them do not overwrite each other.
  */
-export const playKey = (e: PlaybackEntry): string =>
+const playKey = (e: PlaybackEntry): string =>
     e.itemId !== '' ? e.itemId : `title:${e.seriesTitle ?? ''}|${e.title}|${e.season ?? ''}|${e.episode ?? ''}`;
 
 /**
@@ -102,9 +105,16 @@ export const playKey = (e: PlaybackEntry): string =>
  * matches on title and a year either side, so a remake with the same title
  * stays apart; with no year it does not match at all. An episode matches on
  * series title, title, season and episode.
+ *
+ * A Plex history row for a deleted episode can lose its title and keep its
+ * numbering, so a sighting with no title matches on series title, season and
+ * episode alone, and only with both numbers: without them it could be any
+ * episode of the series. That case is a SELECT of its own, so the usual lookup
+ * keeps its seek on `plays_title`.
  */
 const TWIN_SQL = `
-SELECT item_key, record FROM plays
+SELECT item_key, record FROM (
+SELECT item_key, record, last_played FROM plays
 WHERE server = @server AND user_id = @user AND item_key <> @key
   AND CASE WHEN @wantTitleKey = 1
         -- A row folded from a deletion keeps its old item id as key, but its
@@ -119,6 +129,18 @@ WHERE server = @server AND user_id = @user AND item_key <> @key
          AND json_extract(record, '$.entry.season') IS @season
          AND json_extract(record, '$.entry.episode') IS @episode)
   )
+UNION ALL
+SELECT item_key, record, last_played FROM plays
+WHERE @kind = 'episode' AND @title = '' AND @season IS NOT NULL AND @episode IS NOT NULL
+  AND server = @server AND user_id = @user AND item_key <> @key
+  AND CASE WHEN @wantTitleKey = 1
+        THEN item_key LIKE 'title:%' OR json_extract(record, '$.entry.itemId') = ''
+        ELSE item_key NOT LIKE 'title:%'
+      END
+  AND kind = 'episode' AND series_title = @seriesTitle
+  AND json_extract(record, '$.entry.season') IS @season
+  AND json_extract(record, '$.entry.episode') IS @episode
+)
 ORDER BY last_played IS NULL, last_played DESC
 LIMIT 1`;
 
@@ -143,7 +165,7 @@ function merge(stored: PlayRecord, seen: PlayRecord): PlayRecord {
     }
     const { removedFromLibrary: _gone, ...entry } = seen.entry;
     return {
-        entry: dated(entry),
+        entry: dated(entry.title === '' && stored.entry.title !== '' ? { ...entry, title: stored.entry.title } : entry),
         kind: seen.kind,
         ...((seen.year ?? stored.year) === undefined ? {} : { year: seen.year ?? stored.year }),
         ...((seen.ids ?? stored.ids) === undefined ? {} : { ids: seen.ids ?? stored.ids })
@@ -168,7 +190,7 @@ export class PlayHistory {
         );
         // Undated rows last: `NULLS LAST` reads the same in every SQLite this ships with.
         this.#read = db.prepare(
-            'SELECT record FROM plays WHERE server = ? AND user_id = ? ORDER BY last_played IS NULL, last_played DESC'
+            'SELECT item_key, record FROM plays WHERE server = ? AND user_id = ? ORDER BY last_played IS NULL, last_played DESC'
         );
         this.#twin = db.prepare(TWIN_SQL);
         this.#delete = db.prepare('DELETE FROM plays WHERE server = ? AND user_id = ? AND item_key = ?');
@@ -194,7 +216,8 @@ export class PlayHistory {
      * user first, in the same transaction, for a full history read that
      * stands in for everything stored.
      */
-    record(server: string, user: Pick<ServiceUser, 'id'>, plays: readonly PlayRecord[], opts: { replace?: boolean } = {}): void {
+    record(server: string, user: Pick<ServiceUser, 'id'>, plays: readonly PlayRecord[], opts: { replace?: boolean } = {}): StoredPlay[] {
+        const stored: StoredPlay[] = [];
         this.#db.transaction(() => {
             if (opts.replace === true) this.#db.prepare('DELETE FROM plays WHERE server = ? AND user_id = ?').run(server, user.id);
             for (const seen of plays) {
@@ -226,8 +249,10 @@ export class PlayHistory {
                     next.entry.lastPlayed ?? null,
                     JSON.stringify(next)
                 );
+                stored.push({ key, record: next });
             }
         })();
+        return stored;
     }
 
     #findTwin(server: string, userId: string, key: string, seen: PlayRecord): { item_key: string; record: string } | undefined {
@@ -257,8 +282,10 @@ export class PlayHistory {
     }
 
     /** Newest first, undated last. */
-    read(server: string, userId: string): PlayRecord[] {
-        return (this.#read.all(server, userId) as { record: string }[]).map(row => JSON.parse(row.record) as PlayRecord);
+    read(server: string, userId: string, opts: { except?: ReadonlySet<string> } = {}): PlayRecord[] {
+        return (this.#read.all(server, userId) as { item_key: string; record: string }[])
+            .filter(row => opts.except?.has(row.item_key) !== true)
+            .map(row => JSON.parse(row.record) as PlayRecord);
     }
 
     /** When the hourly sync last finished for a server, so the UI can say it runs. */
@@ -349,8 +376,9 @@ export function playsFrom(
         if (entry.seriesTitle !== undefined) return { entry, kind: 'episode', ...matchOf(series.get(titleKey(entry.seriesTitle))) };
         // A deleted film has no library row; the history row's own release
         // year is then all it can be matched on. A deleted row with neither a
-        // series nor a release year does not say it was a film: Plex sets the
-        // year on films only, so this is likely an episode that lost its series.
+        // series nor a release year cannot be matched as either. On a Plex
+        // 1.43.5 server every such row was a film that kept only its title and
+        // type, but with no year nothing could match it as one.
         const match = matchOf(films.get(entry.itemId));
         const year = match.year ?? releaseYear;
         if (entry.itemId === '' && year === undefined) return { entry, kind: 'unknown' };

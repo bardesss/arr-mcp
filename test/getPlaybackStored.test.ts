@@ -64,6 +64,17 @@ describe('get_playback history with a play store', () => {
         expect(result.items).toHaveLength(1);
     });
 
+    it('returns one row for a deleted episode whose history row lost its title, not the stored one beside it', async () => {
+        const plays = PlayHistory.ephemeral();
+        const episode = (itemId: string, title: string, lastPlayed: string) => play(itemId, title, lastPlayed, { seriesTitle: 'A Show', season: 1, episode: 1 });
+        plays.record('jellyfin', user, [{ entry: episode('7', 'Pilot', '2026-01-01T00:00:00.000Z'), kind: 'episode' }]);
+        const result = await history(serverReturning([episode('', '', '2026-02-01T00:00:00.000Z')]), plays);
+        expect(result.items).toHaveLength(1);
+        expect(result.total).toBe(1);
+        // The title the server no longer has is the one the store kept.
+        expect(result.items[0]).toMatchObject({ itemId: '', title: 'Pilot', lastPlayed: '2026-02-01T00:00:00.000Z' });
+    });
+
     it('returns what the server said when the store fails', async () => {
         const plays = PlayHistory.ephemeral();
         plays.close();

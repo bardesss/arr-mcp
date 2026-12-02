@@ -7,7 +7,7 @@ import { DetailSchema, LimitSchema, OffsetSchema, PagedOutputSchema, READ_ONLY, 
 import { NO_MEDIA_SERVER_NOTE, type MediaServerAdapter, type PlaybackEntry, type ServiceUser } from '../services/types.ts';
 import { bothIds, byMediaServers, pickMediaServer, serviceInput, withBoth, type MediaServers } from './mediaServers.ts';
 import { episodeCode } from '../core/labels.ts';
-import { playKey, playsFrom, type PlayHistory } from '../core/playHistory.ts';
+import { playsFrom, type PlayHistory } from '../core/playHistory.ts';
 
 type GetPlaybackResult = {
     items: PlaybackEntry[];
@@ -119,14 +119,19 @@ export async function buildGetPlayback(
  */
 function withStoredPlays(server: string, user: ServiceUser, live: PlaybackEntry[], plays: PlayHistory): PlaybackEntry[] {
     try {
-        plays.record(server, user, playsFrom(server, user, live, []));
-        const returned = new Set(live.map(playKey));
-        const stored = plays
-            .read(server, user.id)
-            .filter(r => !returned.has(playKey(r.entry)))
-            .map(r => ({ ...r.entry, user: user.name }));
+        // With no library, `playsFrom` gives one record per history row, in order.
+        const kept = plays.record(server, user, playsFrom(server, user, live, []));
+        // A deleted episode's row can come without its title; the store kept
+        // the one it had while the episode existed.
+        const answered = live.map((e, i) => {
+            const title = kept[i]?.record.entry.title;
+            return e.title === '' && title !== undefined && title !== '' ? { ...e, title } : e;
+        });
+        // Left out by the key each server row was just stored under, which for
+        // a deleted item can be the row it had while it existed.
+        const stored = plays.read(server, user.id, { except: new Set(kept.map(k => k.key)) }).map(r => ({ ...r.entry, user: user.name }));
         // ISO-8601 UTC strings sort lexically; an entry with no date goes last.
-        return [...live, ...stored].sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? ''));
+        return [...answered, ...stored].sort((a, b) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? ''));
     } catch (err) {
         logger.warn({ service: server, err }, 'play history store failed; history is what the server returned');
         return live;

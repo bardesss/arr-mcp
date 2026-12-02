@@ -26,6 +26,13 @@ const record = (entry: PlaybackEntry, extra: Partial<PlayRecord> = {}): PlayReco
 });
 
 describe('PlayHistory', () => {
+    it('says where each play was stored, and leaves rows out of a read by that key', () => {
+        const store = PlayHistory.ephemeral();
+        const kept = store.record('jellyfin', user, [record(film('a', 'Alpha', '2026-01-01T00:00:00.000Z')), record(film('b', 'Beta'))]);
+        expect(kept.map(k => k.key)).toEqual(['a', 'b']);
+        expect(store.read('jellyfin', 'u1', { except: new Set(['a']) }).map(r => r.entry.itemId)).toEqual(['b']);
+    });
+
     it('keeps a play after the server stops returning it', () => {
         const store = PlayHistory.ephemeral();
         store.record('jellyfin', user, [record(film('a', 'Alpha', '2026-01-01T00:00:00.000Z'))]);
@@ -197,6 +204,13 @@ describe('PlayHistory across a deletion', () => {
         expect(keys(store)).toHaveLength(2);
     });
 
+    it('keeps a deleted film with another title apart, even with the same year', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(plexFilm('42', 'Dune', '2026-01-01T00:00:00.000Z'), { year: 2021 })]);
+        store.record('plex', user, [record(plexFilm('', 'Arrival', '2026-02-01T00:00:00.000Z'), { year: 2021 })]);
+        expect(keys(store)).toHaveLength(2);
+    });
+
     it('does not join a film with no year to anything, since that is a guess', () => {
         const store = PlayHistory.ephemeral();
         store.record('plex', user, [record(plexFilm('42', 'Dune', '2026-01-01T00:00:00.000Z'), { year: 2021 })]);
@@ -210,6 +224,57 @@ describe('PlayHistory across a deletion', () => {
         store.record('plex', user, [record(episode('', '2026-02-01T00:00:00.000Z'))]);
         store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), episode: 2 })]);
         expect(keys(store)).toHaveLength(2);
+    });
+
+    it('folds a deleted episode whose row lost its title on series, season and episode, keeping the title it had', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+        const [kept] = store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), title: '' })]);
+        expect(kept?.key).toBe('7');
+        const rows = store.read('plex', 'u1');
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.entry).toMatchObject({ title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-02-01T00:00:00.000Z' });
+    });
+
+    it('folds the episode back into one row when it is added again under a new id', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+        store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), title: '' })]);
+        store.record('plex', user, [record(episode('15', '2026-03-01T00:00:00.000Z'))]);
+        expect(keys(store)).toEqual(['15']);
+    });
+
+    it('folds a title row into a sighting with an item id and no title the same way', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(episode('', '2026-01-01T00:00:00.000Z'))]);
+        store.record('plex', user, [record({ ...episode('9', '2026-02-01T00:00:00.000Z'), title: '' })]);
+        expect(keys(store)).toEqual(['9']);
+    });
+
+    it("does not fold a title-less episode into another series' episode with the same numbers", () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+        store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), title: '', seriesTitle: 'Another Show' })]);
+        expect(keys(store)).toHaveLength(2);
+    });
+
+    it('still wants the title when the deleted row has one', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+        store.record('plex', user, [record({ ...episode('', '2026-02-01T00:00:00.000Z'), title: 'Another' })]);
+        expect(keys(store)).toHaveLength(2);
+    });
+
+    it('does not fold a title-less episode without both numbers, which could be another episode of the series', () => {
+        const { episode: _e, ...seasonOnly } = episode('7', '2026-01-01T00:00:00.000Z');
+        const { season: _s, ...unnumbered } = seasonOnly;
+        const { season: _t, ...episodeOnly } = episode('7', '2026-01-01T00:00:00.000Z');
+        for (const stored of [seasonOnly, episodeOnly, unnumbered]) {
+            const store = PlayHistory.ephemeral();
+            store.record('plex', user, [record(stored)]);
+            store.record('plex', user, [record({ ...stored, itemId: '', title: '', lastPlayed: '2026-02-01T00:00:00.000Z' })]);
+            expect(keys(store)).toHaveLength(2);
+        }
     });
 
     it('replaces what a server and user hold when asked, and leaves other users alone', () => {

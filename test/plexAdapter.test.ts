@@ -460,8 +460,9 @@ describe('PlexAdapter', () => {
         });
 
         it('keeps a deleted film its release year, which its history row still carries', async () => {
-            // A deleted item's history row has no ratingKey, guid or year,
-            // only title, type and originallyAvailableAt (seen on a live server).
+            // A deleted item's history row has no ratingKey, guid or year. A
+            // film's can keep its title, type and originallyAvailableAt, an
+            // episode's its series and numbering too (seen on a live server).
             const history = {
                 MediaContainer: {
                     Metadata: [
