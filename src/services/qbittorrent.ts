@@ -11,7 +11,7 @@ import { magnetHash } from '../core/magnet.ts';
 import { scrubUrls } from '../core/pastedUrl.ts';
 import { trackerHost } from '../core/torrentGuards.ts';
 import type { TorrentFacts } from '../core/cleanuparrRules.ts';
-import { ServiceHttp } from '../core/http.ts';
+import { ReplayDeclinedError, ServiceHttp } from '../core/http.ts';
 import {
     diagnoseConnection,
     type ClientSeedLimits,
@@ -582,18 +582,26 @@ export class QbittorrentAdapter
      * new verb first, the old one only if that 404s, because this adapter has
      * no version gate and guessing wrong would silently do nothing. `hashes`
      * is never `all`: that would start torrents no pause stopped.
-     * `beforeLegacy`, when given, is asked between the two: a refused new verb
-     * changed nothing, so the caller can still stand down there. Answers
-     * whether a verb was sent that qBittorrent accepted.
+     * `stillWanted`, when given, is asked before replaying either verb after
+     * auth recovery (403 + login) and between the refused new verb and the
+     * older one: neither started anything, so the caller can still stand down
+     * there (#33, #36). Answers whether a verb was sent that qBittorrent
+     * accepted.
      */
-    async #verb(paused: boolean, hashes: string, beforeLegacy?: () => boolean): Promise<boolean> {
+    async #verb(paused: boolean, hashes: string, stillWanted?: () => boolean): Promise<boolean> {
         const [modern, legacy] = paused ? ['stop', 'pause'] : ['start', 'resume'];
+        const opts = stillWanted === undefined ? undefined : { beforeReplay: stillWanted };
         try {
-            await this.#http.postForm(`${API}/torrents/${modern}`, { hashes }, true);
+            try {
+                await this.#http.postForm(`${API}/torrents/${modern}`, { hashes }, true, opts);
+            } catch (err) {
+                if (!(err instanceof ServiceError) || err.kind !== 'NotFound') throw err;
+                if (stillWanted?.() === false) return false;
+                await this.#http.postForm(`${API}/torrents/${legacy}`, { hashes }, true, opts);
+            }
         } catch (err) {
-            if (!(err instanceof ServiceError) || err.kind !== 'NotFound') throw err;
-            if (beforeLegacy?.() === false) return false;
-            await this.#http.postForm(`${API}/torrents/${legacy}`, { hashes }, true);
+            if (err instanceof ReplayDeclinedError) return false;
+            throw err;
         }
         return true;
     }
@@ -805,6 +813,10 @@ export class QbittorrentAdapter
 
     async startTorrents(ids: readonly string[], stillWanted?: () => boolean): Promise<boolean> {
         return this.#verb(false, ids.map(id => this.#hash(id)).join('|'), stillWanted);
+    }
+
+    async stopTorrents(ids: readonly string[]): Promise<void> {
+        await this.#verb(true, ids.map(id => this.#hash(id)).join('|'));
     }
 
     async torrentCategories(): Promise<Map<string, TorrentCategory>> {

@@ -17,7 +17,9 @@ export function resolveBookLibrary(service: ServiceId, libraries: readonly BookL
     if (matches.length === 1) return matches[0] as BookLibrary;
 
     if (matches.length > 1) {
-        throw new ServiceError('NotFound', service, `"${wanted}" matches ${matches.length} libraries in ${service}`, {
+        // Every library it names exists, so this is an unclear request rather
+        // than something missing, as for chooseOne (#29, #38).
+        throw new ServiceError('InvalidRequest', service, `"${wanted}" matches ${matches.length} libraries in ${service}`, {
             remedy: `They are ${libraryList(matches)}. Pass the numeric id of the one you mean as \`library\`.`
         });
     }

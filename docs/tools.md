@@ -3799,14 +3799,19 @@ seconds and starts each stopped torrent it saw checking that comes back complete
 The watch does not hold up other writes to that qBittorrent. When any other
 confirmation to it is accepted meanwhile, such as a pause or another recheck,
 or a call to it comes back as a no-op without one (not a `dry_run`), such as a
-pause of a torrent already stopped, the complete torrents are left stopped and listed as `left_stopped` rather than
-started over it. When the start cannot be sent, because the client stays busy,
-the request was cancelled or qBittorrent refuses it, they are left stopped and
-listed as `resume_failed`, with the reason in `resume_error`. The reply goes by
+pause of a torrent already stopped, the complete torrents are left stopped and
+listed as `left_stopped` rather than started over it. If a pause no-op arrives
+while the start request itself is already in flight, only the torrents that
+pause targeted are stopped again and read back (`left_stopped`, or
+`stop_failed` with `stop_error` if stopping them again fails). When the
+start cannot be sent, because the client stays busy, the request was cancelled
+or qBittorrent refuses it, they are left stopped and listed as `resume_failed`,
+with the reason in `resume_error`. The reply goes by
 the read taken in the lane just before the start or, when none was taken there
 (overtaken, busy, cancelled first, or that read failed), by one more taken
 after. One that something else has started by then is listed as
-`already_running`, and `state_unread` says when that last read failed. One
+`already_running`, and `state_unread` says when that last read failed or still
+showed a non-stopped state right after stopping. One
 still checking or still moving to its save path when the watch ends, showing an
 error, or never seen checking because it is queued behind another, is reported
 as such and left alone, as is one found checking again, at missing files or no

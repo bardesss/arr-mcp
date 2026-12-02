@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { BaseServiceConfig } from '../src/config/schema.ts';
 import { apiKeyHeader, embyToken, qbittorrentSession, queryParamKey, transmissionRpc } from '../src/core/auth.ts';
-import { ServiceHttp } from '../src/core/http.ts';
+import { ReplayDeclinedError, ServiceHttp } from '../src/core/http.ts';
 import type { KeyedServiceConfig } from '../src/config/schema.ts';
 import {
     lookupArrForAdd,
@@ -1325,5 +1325,137 @@ describe('ServiceHttp deadline', () => {
         expect(await client.get('/b', { timeoutMs: 2000, retry: false })).toEqual({ ok: true });
         expect(denied).toBe(1);
         expect(logins).toBe(1);
+    });
+
+    it('stands down before replaying postForm when beforeReplay returns false, without tripping the breaker', async () => {
+        let logins = 0;
+        let writes = 0;
+        let cancelled = false;
+        let failCount = 4;
+        const f = (url: string, init: RequestInit) => {
+            if (url.endsWith('/fail')) {
+                failCount -= 1;
+                return Promise.resolve(new Response('boom', { status: 500 }));
+            }
+            if (url.endsWith('/api/v2/auth/login')) {
+                logins += 1;
+                return Promise.resolve(okLogin());
+            }
+            const cookie = new Headers(init.headers).get('Cookie');
+            if (url.endsWith('/api/v2/torrents/start')) {
+                writes += 1;
+                if (cookie === null) {
+                    const body = new ReadableStream({
+                        cancel() {
+                            cancelled = true;
+                        }
+                    });
+                    return Promise.resolve(new Response(body, { status: 403 }));
+                }
+                return Promise.resolve(new Response('', { status: 200 }));
+            }
+            return Promise.resolve(cookie === null ? new Response('', { status: 403 }) : json({ ok: true }));
+        };
+        const auth = qbittorrentSession({
+            id: 'qbittorrent',
+            url: config.url,
+            username: 'admin',
+            password: 'pw',
+            timeoutMs: 2000,
+            fetchImpl: f as unknown as typeof fetch
+        });
+        const client = new ServiceHttp('qbittorrent', config, auth, f as unknown as typeof fetch);
+        // Bring the breaker one failure away from opening.
+        for (let i = 0; i < 4; i += 1) {
+            await expect(client.post('/fail', {})).rejects.toMatchObject({ kind: 'UpstreamError' });
+        }
+        expect(failCount).toBe(0);
+
+        await expect(
+            client.postForm('/api/v2/torrents/start', { hashes: 'a'.repeat(40) }, true, { beforeReplay: () => false })
+        ).rejects.toBeInstanceOf(ReplayDeclinedError);
+        expect(logins).toBe(1);
+        expect(writes).toBe(1);
+        expect(cancelled).toBe(true);
+        // A subsequent failure does not open the breaker, proving the consecutive counter reset to 0.
+        await expect(client.post('/fail', {})).rejects.toMatchObject({ kind: 'UpstreamError' });
+        // The refreshed cookie was kept and the breaker stayed closed.
+        expect(await client.get('/ok', { retry: false })).toEqual({ ok: true });
+        expect(logins).toBe(1);
+    });
+
+    it('closes a half-open circuit breaker trial when beforeReplay stands down after auth recovery', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            let logins = 0;
+            let writes = 0;
+            const f = (url: string, init: RequestInit) => {
+                if (url.endsWith('/fail')) return Promise.resolve(new Response('boom', { status: 500 }));
+                if (url.endsWith('/api/v2/auth/login')) {
+                    logins += 1;
+                    return Promise.resolve(okLogin());
+                }
+                const cookie = new Headers(init.headers).get('Cookie');
+                if (url.endsWith('/api/v2/torrents/start')) {
+                    writes += 1;
+                    return Promise.resolve(new Response('', { status: cookie === null ? 403 : 200 }));
+                }
+                return Promise.resolve(cookie === null ? new Response('', { status: 403 }) : json({ ok: true }));
+            };
+            const auth = qbittorrentSession({
+                id: 'qbittorrent',
+                url: config.url,
+                username: 'admin',
+                password: 'pw',
+                timeoutMs: 2000,
+                fetchImpl: f as unknown as typeof fetch
+            });
+            const client = new ServiceHttp('qbittorrent', config, auth, f as unknown as typeof fetch);
+            for (let i = 0; i < 5; i += 1) {
+                await expect(client.post('/fail', {})).rejects.toMatchObject({ kind: 'UpstreamError' });
+            }
+            await expect(client.get('/ok', { retry: false })).rejects.toMatchObject({ kind: 'Unreachable' });
+
+            // Advance past the 60s cooldown so postForm runs as the single half-open trial.
+            vi.advanceTimersByTime(60_001);
+            await expect(
+                client.postForm('/api/v2/torrents/start', { hashes: 'a'.repeat(40) }, true, { beforeReplay: () => false })
+            ).rejects.toBeInstanceOf(ReplayDeclinedError);
+            expect(logins).toBe(1);
+            expect(writes).toBe(1);
+
+            // Circuit closed and trialInFlight cleared, so the next request succeeds normally.
+            expect(await client.get('/ok', { retry: false })).toEqual({ ok: true });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('replays postForm normally after 403 recovery when beforeReplay returns true', async () => {
+        let logins = 0;
+        let writes = 0;
+        const f = (url: string, init: RequestInit) => {
+            if (url.endsWith('/api/v2/auth/login')) {
+                logins += 1;
+                return Promise.resolve(okLogin());
+            }
+            writes += 1;
+            const cookie = new Headers(init.headers).get('Cookie');
+            return Promise.resolve(new Response('', { status: cookie === null ? 403 : 200 }));
+        };
+        const auth = qbittorrentSession({
+            id: 'qbittorrent',
+            url: config.url,
+            username: 'admin',
+            password: 'pw',
+            timeoutMs: 2000,
+            fetchImpl: f as unknown as typeof fetch
+        });
+        const client = new ServiceHttp('qbittorrent', config, auth, f as unknown as typeof fetch);
+        await expect(
+            client.postForm('/api/v2/torrents/start', { hashes: 'a'.repeat(40) }, true, { beforeReplay: () => true })
+        ).resolves.toBeUndefined();
+        expect(logins).toBe(1);
+        expect(writes).toBe(2);
     });
 });

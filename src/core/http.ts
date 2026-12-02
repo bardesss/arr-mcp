@@ -7,6 +7,18 @@ import { logger } from './logger.ts';
 const CIRCUIT_THRESHOLD = 5;
 const CIRCUIT_COOLDOWN_MS = 60_000;
 
+/**
+ * Thrown when a caller's `beforeReplay` hook stands down after auth recovery
+ * instead of resending the request (#36). The service answered and recovery
+ * succeeded, so `ServiceHttp` counts it as a success rather than a failure.
+ */
+export class ReplayDeclinedError extends Error {
+    constructor() {
+        super('request replay declined after auth recovery');
+        this.name = 'ReplayDeclinedError';
+    }
+}
+
 /** JSON everywhere but qBittorrent, whose WebUI takes form fields. A file upload is multipart. */
 type RequestBody = { readonly json: unknown } | { readonly form: Record<string, string> } | { readonly multipart: FormData };
 
@@ -239,9 +251,29 @@ export class ServiceHttp {
         return this.#request<string>('POST', path, { json: body }, false, 'text', opts?.timeoutMs);
     }
 
-    /** qBittorrent's writes are form-encoded POSTs. Never auto-retried. */
-    async postForm<T>(path: string, fields: Record<string, string>, discardBody = false): Promise<T> {
-        return this.#request<T>('POST', path, { form: fields }, false, discardBody ? 'none' : 'json');
+    /**
+     * qBittorrent's writes are form-encoded POSTs. Never auto-retried.
+     *
+     * `opts.beforeReplay`, when given, is asked after auth recovery succeeds
+     * and before the request is replayed; returning false throws
+     * `ReplayDeclinedError` without sending the replay.
+     */
+    async postForm<T>(
+        path: string,
+        fields: Record<string, string>,
+        discardBody = false,
+        opts?: { beforeReplay?: () => boolean }
+    ): Promise<T> {
+        return this.#request<T>(
+            'POST',
+            path,
+            { form: fields },
+            false,
+            discardBody ? 'none' : 'json',
+            undefined,
+            undefined,
+            opts?.beforeReplay
+        );
     }
 
     /** A form POST whose verdict is in a text body, as qBittorrent's `Fails.`. Never auto-retried. */
@@ -316,18 +348,19 @@ export class ServiceHttp {
         retryOnTimeout: boolean,
         read: ReadAs = 'json',
         timeoutMs?: number,
-        extraHeaders?: Record<string, string>
+        extraHeaders?: Record<string, string>,
+        beforeReplay?: () => boolean
     ): Promise<T> {
         const admission = this.#admit();
         const deadline = () => AbortSignal.timeout(timeoutMs ?? this.#timeoutMs);
         try {
-            const result = await this.#attempt<T>(method, path, body, true, read, deadline(), extraHeaders);
+            const result = await this.#attempt<T>(method, path, body, true, read, deadline(), extraHeaders, beforeReplay);
             this.#recordSuccess();
             return result;
         } catch (err) {
             if (retryOnTimeout && err instanceof ServiceError && err.kind === 'Timeout') {
                 try {
-                    const result = await this.#attempt<T>(method, path, body, true, read, deadline(), extraHeaders);
+                    const result = await this.#attempt<T>(method, path, body, true, read, deadline(), extraHeaders, beforeReplay);
                     this.#recordSuccess();
                     return result;
                 } catch (retryErr) {
@@ -354,9 +387,12 @@ export class ServiceHttp {
      * The same holds for every other 4xx but 408 and 429: a 400 on a refused
      * write or a 401 on a wrong key is the service answering, and a breaker
      * opened by them would hide the adapter's own, more useful message.
+     *
+     * A `ReplayDeclinedError` counts as a success too: the service answered
+     * and auth recovery succeeded, and the caller chose not to resend.
      */
     #record(err: unknown, admission: 'closed' | 'trial'): void {
-        if (err instanceof ServiceError && answered(err)) this.#recordSuccess();
+        if (err instanceof ReplayDeclinedError || (err instanceof ServiceError && answered(err))) this.#recordSuccess();
         else this.#recordFailure(admission);
     }
 
@@ -375,7 +411,8 @@ export class ServiceHttp {
         allowRecovery = true,
         read: ReadAs = 'json',
         signal: AbortSignal,
-        extraHeaders?: Record<string, string>
+        extraHeaders?: Record<string, string>,
+        beforeReplay?: () => boolean
     ): Promise<T> {
         // Prefixed, not resolved: every adapter path is absolute, and `new URL`
         // given an absolute path throws the base's own path away, which is how
@@ -458,6 +495,7 @@ export class ServiceHttp {
             // of Transmission 409s or qBittorrent 403s otherwise degraded
             // connection reuse for everything behind the same origin.
             await discard(response);
+            if (beforeReplay?.() === false) throw new ReplayDeclinedError();
             return this.#attempt<T>(method, path, body, false, read, signal, extraHeaders);
         }
 

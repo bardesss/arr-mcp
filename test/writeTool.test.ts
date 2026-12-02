@@ -1580,6 +1580,33 @@ describe('write tool harness: the instance is free once the write is sent (#12)'
         await Promise.all([first, second]);
         expect(log).toEqual(['apply 5', 'apply 9']);
     });
+
+    it('returns a retryable error instead of accepting a stale no-op when writes keep landing past the re-plan cap', async () => {
+        const gates = [gate(), gate(), gate(), gate()];
+        let planCount = 0;
+        const h = buildHarness({
+            plan: async ({ id }) => {
+                if (id === 'noop') {
+                    const idx = planCount++;
+                    await gates[idx]!.opened;
+                    return { ...PLAN, target: id, noop: true };
+                }
+                return { ...PLAN, target: id };
+            }
+        });
+        const tokens: string[] = [];
+        for (const id of ['1', '2', '3', '4']) {
+            tokens.push((await h.call('delete_media', { id })).structuredContent.confirm_token!);
+        }
+        const noopCall = h.call('delete_media', { id: 'noop' });
+        for (let i = 0; i < 4; i += 1) {
+            await vi.waitFor(() => expect(planCount).toBe(i + 1));
+            await h.call('delete_media', { id: String(i + 1), confirm: tokens[i] });
+            gates[i]!.open();
+        }
+        await expect(noopCall).rejects.toThrow(/still changing while this request was being planned\. Call delete_media again/);
+        expect(planCount).toBe(4);
+    });
 });
 
 describe('rawTarget', () => {

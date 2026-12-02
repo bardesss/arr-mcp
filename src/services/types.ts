@@ -2255,11 +2255,14 @@ export interface TorrentManageCapable {
     torrentFileNames(id: string): Promise<string[]>;
     recheckTorrents(ids: readonly string[]): Promise<void>;
     /**
-     * `stillWanted` is asked once more before a qBittorrent older than 5 is
-     * sent the older verb, since its refusal of the new one started nothing.
-     * Answers false when that stood the start down.
+     * `stillWanted` is asked once more before replaying after auth recovery
+     * (403 and a fresh login) and before a qBittorrent older than 5 is sent
+     * the older verb, since neither started anything. Answers false when that
+     * stood the start down.
      */
     startTorrents(ids: readonly string[], stillWanted?: () => boolean): Promise<boolean>;
+    /** Stops torrents directly without tagging them, for undoing a start overtaken in flight. */
+    stopTorrents(ids: readonly string[]): Promise<void>;
     torrentCategories(): Promise<Map<string, TorrentCategory>>;
     torrentClientDefaults(): Promise<TorrentClientDefaults>;
     defaultSavePath(): Promise<string>;

@@ -13,7 +13,7 @@ import { INSTANCE_PARAM_DESCRIPTION, resolveInstance } from './resolveInstance.t
 import { NO_OWN_SHARE_RULE, categoryIncompletePath, categorySavePath, removalAtLimit, storageDirectory } from './torrentCategoryRules.ts';
 import { protectionOf } from './torrentDelete.ts';
 import { categoryWatchers } from './watchedCategory.ts';
-import { registerWriteTool, type AfterWrite, type WriteContext, type WritePlan } from './write.ts';
+import { registerWriteTool, type AcceptedNoop, type AfterWrite, type WriteContext, type WritePlan } from './write.ts';
 
 /**
  * The routine qBittorrent chores, so nobody needs a shell on the host for them.
@@ -92,7 +92,19 @@ type TorrentToolOptions = { sleep?: (ms: number) => Promise<void> };
 
 const defaultSleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
-type RecheckOutcome = { rechecking: string[]; resumed?: string[]; left_stopped?: string[]; incomplete?: string[]; errored?: string[]; still_checking?: string[]; still_moving?: string[]; unconfirmed?: string[]; gone?: string[]; resume_failed?: string[]; resume_error?: string; already_running?: string[]; state_unread?: string };
+type RecheckOutcome = { rechecking: string[]; resumed?: string[]; left_stopped?: string[]; incomplete?: string[]; errored?: string[]; still_checking?: string[]; still_moving?: string[]; unconfirmed?: string[]; gone?: string[]; resume_failed?: string[]; resume_error?: string; stop_failed?: string[]; stop_error?: string; already_running?: string[]; state_unread?: string };
+
+/** Which hashes in `candidates` a list of accepted no-ops asked to pause. */
+function pausedByNoops(candidates: readonly string[], noops: readonly AcceptedNoop[]): string[] {
+    let all = false;
+    const ids = new Set<string>();
+    for (const n of noops) {
+        if (n.tool !== 'pause_downloads' || n.args.action !== 'pause') continue;
+        if (typeof n.args.id === 'string') ids.add(n.args.id.trim().toLowerCase());
+        else all = true;
+    }
+    return all ? [...candidates] : candidates.filter(id => ids.has(id));
+}
 
 /**
  * Watches a recheck that has been sent, and starts what came back whole and
@@ -105,11 +117,15 @@ type RecheckOutcome = { rechecking: string[]; resumed?: string[]; left_stopped?:
  * reads, and the start at the end goes through `write`, back in the lane. It
  * stands down when another confirmation to the client was accepted before the
  * start got the lane, even one that found nothing to do, or when a call to it
- * without `confirm` came back as a no-op (#33): a pause sent then
- * leaves a checked torrent as stopped as the recheck did, and starting it would
- * undo the later request. The last read before the start is what is reported:
- * a torrent removed by then is gone, one at an error errored, one moving still
- * moving, one running already running.
+ * without `confirm` came back as a no-op (#33), including before a 403 login
+ * replay or the legacy verb on qBittorrent older than 5 (#36). If a no-op
+ * pause without `confirm` still lands while the start request itself is in
+ * flight (or fails with an ambiguous transport error), only the hashes that
+ * pause targeted are stopped again inside the lane and read back afterwards;
+ * any that fail to stop are reported under `stop_failed` with `stop_error`.
+ * The last read before the start is what is reported: a torrent removed by
+ * then is gone, one at an error errored, one moving still moving, one running
+ * already running.
  */
 async function watchRecheck(client: Client, ids: readonly string[], sleep: (ms: number) => Promise<void>, write: AfterWrite['write']): Promise<RecheckOutcome> {
     const seenChecking = new Set<string>();
@@ -149,86 +165,210 @@ async function watchRecheck(client: Client, ids: readonly string[], sleep: (ms: 
     // What the last read found of a torrent it will not start; one checking again or at missing files stays unconfirmed.
     const dropped = { gone: [] as string[], errored: [] as string[], moving: [] as string[], running: [] as string[] };
     // Read again at the last moment: a batch can outlast what the watch saw of its first torrent.
-    const readAgain = async (): Promise<void> => {
-        const fresh = await client.torrentCheckStates(toStart);
-        const candidates = toStart;
-        toStart = fresh.filter(s => s.complete && s.stopped && !s.checking).map(s => s.id);
-        for (const id of candidates.filter(id => !toStart.includes(id))) {
+    const refresh = async (candidates: readonly string[]): Promise<string[]> => {
+        const fresh = await client.torrentCheckStates(candidates);
+        const kept = fresh.filter(s => s.complete && s.stopped && !s.checking).map(s => s.id);
+        for (const id of candidates.filter(id => !kept.includes(id))) {
             const now = fresh.find(s => s.id === id);
             if (now === undefined) dropped.gone.push(id);
             else if (now.state === 'error') dropped.errored.push(id);
             else if (now.state === 'moving') dropped.moving.push(id);
             else if (STARTED_STATES.has(now.state)) dropped.running.push(id);
         }
+        return kept;
     };
+    let resumed: string[] = [];
+    let stopped: string[] = [];
+    let resumeFailed: string[] = [];
+    let stopFailed: string[] = [];
+    let startFailure: string | undefined;
     let resumeError: string | undefined;
-    let leftStopped = false;
+    let stopError: string | undefined;
     // Whether the lists below come from a read taken when it was time to start.
     let readAtStart = false;
+    // Whether a compensating stop ran, so stopped hashes are read back outside the lane (#36).
+    let readBackStopped = false;
     if (toStart.length > 0) {
         try {
             // In the lane, so a confirmed write to this client cannot land between the read and the start.
-            await write(async ({ overtaken, cancelled }) => {
+            await write(async ({ overtaken, cancelled, acceptedNoops }) => {
                 // Standing down needs no read, so it holds up nothing behind it.
-                leftStopped = overtaken();
-                if (leftStopped) return;
-                await readAgain();
+                if (overtaken()) {
+                    stopped = [...toStart];
+                    return;
+                }
+                toStart = await refresh(toStart);
                 readAtStart = true;
                 if (toStart.length === 0) return;
                 // Asked again after the read: a call that found nothing to do never waits for the
                 // lane, so one can be answered while that read runs, and it counts as well (#33).
-                leftStopped = overtaken();
-                if (leftStopped) return;
-                // The last point to stand down: once qBittorrent accepts the start, it runs to the end,
-                // as an apply does. A qBittorrent older than 5 refuses the new verb without starting
-                // anything, so both are asked once more before the older one is sent.
+                if (overtaken()) {
+                    stopped = [...toStart];
+                    return;
+                }
+                // Before qBittorrent accepts the start, both are asked once more before a 403
+                // login replay and before the legacy verb on qBittorrent older than 5 (#33, #36).
                 if (cancelled()) throw new Error('the request was cancelled before they were started');
-                const started = await client.startTorrents(toStart, () => !overtaken() && !cancelled());
-                if (started) return;
-                leftStopped = overtaken();
-                if (!leftStopped) throw new Error('the request was cancelled before they were started');
+                const stopOverlapping = async (candidates: readonly string[], onStopError: string): Promise<{ remaining: string[]; failed: string[] }> => {
+                    let remaining = [...candidates];
+                    const failed: string[] = [];
+                    for (;;) {
+                        const toStop = pausedByNoops(remaining, acceptedNoops());
+                        if (toStop.length === 0) {
+                            // Seal synchronously (no await between the check above and the seal) so
+                            // any concurrent pause plan finishing afterwards re-plans against the
+                            // post-write state, and cannot answer as a stale no-op if the client's
+                            // cached state lags (or a timed-out start may still land late).
+                            acceptedNoops({ seal: { started: startFailure !== undefined ? candidates : [...remaining, ...failed] } });
+                            break;
+                        }
+                        try {
+                            await client.stopTorrents(toStop);
+                            stopped.push(...toStop);
+                            readBackStopped = true;
+                        } catch (err) {
+                            logger.warn({ service: client.id, err }, onStopError);
+                            stopError ??= err instanceof Error ? err.message : String(err);
+                            failed.push(...toStop);
+                        }
+                        // Remove attempted hashes so one failed stop cannot retry forever or block
+                        // another independent pause that arrived while it was in flight.
+                        remaining = remaining.filter(id => !toStop.includes(id));
+                    }
+                    return { remaining, failed };
+                };
+                let started: boolean;
+                try {
+                    started = await client.startTorrents(toStart, () => !overtaken() && !cancelled());
+                } catch (startErr) {
+                    // If the start failed with an ambiguous outcome (such as a timeout or dropped
+                    // connection after qBittorrent may have started the torrents) while a no-op
+                    // pause arrived, stop only the overlapping hashes inside the lane (#36).
+                    const authRefused = startErr instanceof ServiceError && startErr.kind === 'AuthFailed';
+                    if (authRefused || pausedByNoops(toStart, acceptedNoops()).length === 0) {
+                        acceptedNoops({ seal: authRefused ? true : { started: toStart } });
+                        throw startErr;
+                    }
+                    const startMsg = startErr instanceof Error ? startErr.message : String(startErr);
+                    startFailure = startMsg;
+                    logger.warn({ service: client.id, err: startErr }, 'a recheck start failed while overtaken by a pause; stopping overlapping torrents');
+                    const { remaining, failed } = await stopOverlapping(toStart, 'could not stop torrents after a failed start overtaken by a pause');
+                    resumeFailed = remaining;
+                    stopFailed = failed;
+                    if (resumeFailed.length > 0 || stopFailed.length > 0) resumeError = startMsg;
+                    return;
+                }
+                if (!started) {
+                    if (overtaken()) {
+                        stopped = [...toStart];
+                        return;
+                    }
+                    throw new Error('the request was cancelled before they were started');
+                }
+                // A no-op pause without `confirm` does not wait for the lane, so one can still
+                // finish while the start request itself is in flight (#36). Stop only the hashes
+                // that pause targeted, inside the lane before any later confirmation runs.
+                const { remaining, failed } = await stopOverlapping(toStart, 'a recheck started torrents while overtaken by a pause, and stopping them again failed');
+                resumed = remaining;
+                stopFailed = failed;
             });
         } catch (err) {
             logger.warn({ service: client.id, err }, 'a recheck finished but the torrents could not be started');
-            resumeError = err instanceof Error ? err.message : String(err);
+            const msg = err instanceof Error ? err.message : String(err);
+            startFailure = msg;
+            resumeError = msg;
+            resumeFailed = [...toStart];
         }
     }
-    // Not started, and not read when it was time to: read them for the report
-    // only, outside the lane, since nothing will be started now.
+    // Not started, and not read when it was time to (or stopped again after an in-flight start):
+    // read them for the report only, outside the lane, since nothing will be started now.
     let stateUnread: string | undefined;
-    if (toStart.length > 0 && !readAtStart && (leftStopped || resumeError !== undefined)) {
+    if (!readAtStart && (stopped.length > 0 || resumeFailed.length > 0)) {
         try {
-            await readAgain();
+            if (stopped.length > 0) stopped = await refresh(stopped);
+            if (resumeFailed.length > 0) resumeFailed = await refresh(resumeFailed);
         } catch (err) {
             logger.warn({ service: client.id, err }, 'could not read the torrents again; reporting what the watch saw');
             stateUnread = err instanceof Error ? err.message : String(err);
         }
+    } else if (readBackStopped && stopped.length > 0) {
+        try {
+            const fresh = await client.torrentCheckStates(stopped);
+            const kept: string[] = [];
+            for (const id of stopped) {
+                const now = fresh.find(s => s.id === id);
+                if (now === undefined) dropped.gone.push(id);
+                else if (now.state === 'error') dropped.errored.push(id);
+                else if (now.state === 'moving') dropped.moving.push(id);
+                else if (now.stopped) kept.push(id);
+                else {
+                    // qBittorrent refreshes torrent state asynchronously, so a read right after
+                    // stop can still show a running state (or another write restarted it). Keep
+                    // it out of `already_running`, which means never started here, and flag it.
+                    kept.push(id);
+                    stateUnread ??= `${STOP_UNCONFIRMED_PREFIX} but still reported ${now.state || 'non-stopped'} right after`;
+                }
+            }
+            stopped = kept;
+            if (startFailure !== undefined && stopped.length > 0) {
+                // An earlier timed-out or dropped start may still be processed late by qBittorrent
+                // even after the compensating stop was accepted, so keep the receipt qualified.
+                stateUnread ??= `${STOP_UNCONFIRMED_PREFIX}, though the earlier start failed (${startFailure}) and may still land late`;
+            }
+        } catch (err) {
+            logger.warn({ service: client.id, err }, 'could not read the stopped torrents again; reporting what was sent');
+            stateUnread = `${STOP_UNCONFIRMED_PREFIX}, but the read-back failed (${err instanceof Error ? err.message : String(err)})`;
+        }
     }
-    const resumeFailed = resumeError !== undefined;
+    const accounted = new Set([...resumed, ...stopped, ...resumeFailed, ...stopFailed, ...dropped.gone, ...dropped.errored, ...dropped.moving, ...dropped.running]);
     const list = (key: keyof RecheckOutcome, values: string[]) => (values.length === 0 ? {} : { [key]: values });
     return {
         rechecking: [...ids],
-        ...list(resumeFailed ? 'resume_failed' : leftStopped ? 'left_stopped' : 'resumed', toStart),
+        ...list('resumed', resumed),
+        ...list('left_stopped', stopped),
+        ...list('resume_failed', resumeFailed),
+        ...list('stop_failed', stopFailed),
         ...list('incomplete', finished.flatMap(([id, s]) => (s !== undefined && !s.complete && s.state !== 'error' ? [id] : []))),
         ...list('errored', [...finished.flatMap(([id, s]) => (s?.state === 'error' ? [id] : [])), ...ids.filter(id => !settled.has(id) && failing.has(id)), ...dropped.errored]),
         ...list('still_checking', ids.filter(id => !settled.has(id) && seenChecking.has(id) && !moving.has(id) && !failing.has(id))),
         ...list('still_moving', [...ids.filter(id => !settled.has(id) && moving.has(id)), ...dropped.moving]),
-        ...list('unconfirmed', [...wholeAndStopped.filter(id => !toStart.includes(id) && !Object.values(dropped).some(group => group.includes(id))), ...ids.filter(id => !settled.has(id) && !seenChecking.has(id) && !moving.has(id) && !failing.has(id))]),
+        ...list('unconfirmed', [...wholeAndStopped.filter(id => !accounted.has(id)), ...ids.filter(id => !settled.has(id) && !seenChecking.has(id) && !moving.has(id) && !failing.has(id))]),
         ...list('gone', [...finished.flatMap(([id, s]) => (s === undefined ? [id] : [])), ...dropped.gone]),
-        ...(resumeError === undefined || toStart.length === 0 ? {} : { resume_error: resumeError }),
+        ...(resumeError === undefined || (resumeFailed.length === 0 && !(startFailure !== undefined && stopFailed.length > 0)) ? {} : { resume_error: resumeError }),
+        ...(stopError === undefined || stopFailed.length === 0 ? {} : { stop_error: stopError }),
         ...list('already_running', dropped.running),
-        ...(stateUnread === undefined || toStart.length === 0 ? {} : { state_unread: stateUnread })
+        ...(stateUnread === undefined || (stopped.length === 0 && resumeFailed.length === 0) ? {} : { state_unread: stateUnread })
     };
 }
 
+const STOP_UNCONFIRMED_PREFIX = 'qBittorrent accepted the stop';
+
 const outcomeSentence = (o: RecheckOutcome): string | undefined => {
-    if (o.resumed === undefined && o.left_stopped === undefined && o.already_running === undefined && o.incomplete === undefined && o.errored === undefined && o.still_checking === undefined && o.still_moving === undefined && o.unconfirmed === undefined && o.gone === undefined && o.resume_failed === undefined) return undefined;
+    if (o.resumed === undefined && o.left_stopped === undefined && o.stop_failed === undefined && o.already_running === undefined && o.incomplete === undefined && o.errored === undefined && o.still_checking === undefined && o.still_moving === undefined && o.unconfirmed === undefined && o.gone === undefined && o.resume_failed === undefined) return undefined;
     const part = (label: string, ids: string[] | undefined) => (ids === undefined ? [] : [`${label}: ${ids.join(', ')}`]);
+    const stopUnconfirmed = o.state_unread?.startsWith(STOP_UNCONFIRMED_PREFIX) === true;
     return `Recheck sent. ${[
         // First, since it qualifies the lists after it: they are what the watch last saw.
-        ...(o.state_unread === undefined ? [] : [`what the torrents not started are doing now could not be read (${o.state_unread}), so the lists below are what was last seen; check get_queue before starting any of them`]),
+        ...(o.state_unread === undefined
+            ? []
+            : [
+                  stopUnconfirmed
+                      ? `${o.state_unread}, so the stopped state could not be confirmed yet; check get_queue before acting on them`
+                      : `what the torrents not started are doing now could not be read (${o.state_unread}), so the lists below are what was last seen; check get_queue before starting any of them`
+              ]),
         ...part('started again', o.resumed),
-        ...part(`finished complete but left stopped, because another confirmation to this qBittorrent was accepted before the start, or a call to it found nothing to do (such as a pause of a stopped torrent, confirmed or not); start them with pause_downloads and \`action: "resume"\` if that is still wanted${o.state_unread === undefined ? '' : ', once get_queue shows what they are doing now'}`, o.left_stopped),
+        ...part(
+            o.resume_error !== undefined
+                ? `finished complete, the start failed (${o.resume_error}), and stopping them after a pause arrived also failed${o.stop_error === undefined ? '' : ` (${o.stop_error})`}; check get_queue before acting on them`
+                : `started again, then could not be stopped when a pause arrived while the start was in flight${o.stop_error === undefined ? '' : ` (${o.stop_error})`}; stop them with pause_downloads and \`action: "pause"\` if they should stay stopped`,
+            o.stop_failed
+        ),
+        ...part(
+            stopUnconfirmed
+                ? 'finished complete and sent a stop after a pause arrived while the start was in flight, but the stopped state is not confirmed yet; check get_queue before acting on them'
+                : `finished complete but left stopped, because another confirmation to this qBittorrent was accepted before the start, or a call to it found nothing to do (such as a pause of a stopped torrent, confirmed or not; any already in flight were stopped again); start them with pause_downloads and \`action: "resume"\` if that is still wanted${o.state_unread === undefined ? '' : ', once get_queue shows what they are doing now'}`,
+            o.left_stopped
+        ),
         ...part('came back incomplete, and any that was not stopped is downloading what is missing', o.incomplete),
         ...part('showing an error after the recheck was sent; get_queue shows only that state, and the reason is in the qBittorrent log', o.errored),
         ...part('still checking, so start these with pause_downloads and `action: "resume"` once get_queue shows them complete', o.still_checking),

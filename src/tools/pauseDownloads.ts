@@ -164,6 +164,7 @@ function torrentPlan(
                 target,
                 summary: t.marked > 0 ? `${client} is already paused: no torrent is running.` : `No torrent is running on ${client}, so there is nothing to pause.`,
                 effects: [],
+                args: { action: 'pause' },
                 noop: true
             };
         }
@@ -183,6 +184,7 @@ function torrentPlan(
             target,
             summary: `No torrent on ${client} has the ${t.mark} a pause sets, so there is nothing to resume. Resume a stopped torrent by its \`id\`.`,
             effects: [],
+            args: { action: 'resume' },
             noop: true
         };
     }
@@ -321,6 +323,7 @@ export function registerPauseDownloads(
                             ? `${state.scope} on ${adapter.id} ${paused ? 'is already paused' : 'is already running'}.`
                             : `${state.scope} on ${adapter.id} is not paused itself, but ${HOLD_TEXT[held](adapter.id).noop}`,
                     effects: [],
+                    args: { action, ...(id === undefined ? {} : { id }) },
                     noop: true
                 };
             }

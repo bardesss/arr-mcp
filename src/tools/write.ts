@@ -176,6 +176,13 @@ type WriteToolSpec<
     crossCheck?: CrossCheckProfile;
 };
 
+/** One non-dry-run no-op accepted on an instance while a `then.write` ran. */
+export type AcceptedNoop = {
+    readonly tool: string;
+    readonly target: string;
+    readonly args: Readonly<Record<string, unknown>>;
+};
+
 /** What `afterWrite` is handed besides what `apply` returned. */
 export type AfterWrite = {
     /**
@@ -192,12 +199,24 @@ export type AfterWrite = {
      * failed, does not. `overtaken` reads the count as it is when called: a
      * call without a token never waits for the lane, so one can be answered
      * while `call` is reading, and is seen by asking again just before the
-     * change. `cancelled` reads the request's signal as it is when called, for
-     * a check just before the change. Throws without running `call` when the
-     * instance is still busy after the same 30 seconds a confirmation waits,
-     * or when the request is cancelled first.
+     * change. `acceptedNoops` returns the non-dry-run no-ops accepted on this
+     * instance since `call` began; passing `{ seal: true }` (or
+     * `{ seal: { started } }` for items left started or unconfirmed) also
+     * advances the instance's write generation synchronously, so any concurrent
+     * no-op plan that finishes afterwards re-plans against the post-write state
+     * and cannot answer as a stale pause no-op (#36).
+     * `cancelled` reads the request's signal as it is when called, for a check
+     * just before the change. Throws without running `call` when the instance
+     * is still busy after the same 30 seconds a confirmation waits, or when the
+     * request is cancelled first.
      */
-    write: <T>(call: (since: { overtaken: () => boolean; cancelled: () => boolean }) => Promise<T>) => Promise<T>;
+    write: <T>(
+        call: (since: {
+            overtaken: () => boolean;
+            cancelled: () => boolean;
+            acceptedNoops: (opts?: { seal?: boolean | { started?: readonly string[] } }) => readonly AcceptedNoop[];
+        }) => Promise<T>
+    ) => Promise<T>;
 };
 
 export type WriteContext = {
@@ -405,6 +424,74 @@ const countConfirmation = (service: string): number => {
     confirmations.set(service, count);
     return count;
 };
+
+/**
+ * Incremented whenever a confirmed write (`apply`) or `then.write` finishes
+ * (or seals a write in flight) on an instance. A non-dry-run call without
+ * `confirm` snapshots this before `plan`; if it moved while `plan` ran and
+ * `plan` came back as a no-op, `plan` re-plans in a bounded loop against the
+ * post-write state so a stale read cannot answer as a no-op (#36).
+ */
+const writeGenerations = new Map<string, number>();
+const bumpWriteGeneration = (service: string): number => {
+    const next = (writeGenerations.get(service) ?? 0) + 1;
+    writeGenerations.set(service, next);
+    return next;
+};
+
+/**
+ * Latest `then.write` seal generation per started item on an instance (bounded).
+ * If a concurrent non-dry-run pause without `confirm` overlapped a seal for any
+ * targeted item and its re-plan still reads a cached stopped state as a no-op,
+ * the harness refuses to answer as a definitive no-op instead of contradicting
+ * the start (#36). Tracking per item ensures a later seal for another item
+ * cannot hide an earlier overlapping start.
+ */
+const MAX_STARTED_TRACKED = 256;
+const startedGenerations = new Map<string, { map: Map<string, number>; evictedGen: number }>();
+const recordStartedSeal = (service: string, gen: number, started: readonly string[]): void => {
+    if (started.length === 0) return;
+    let entry = startedGenerations.get(service);
+    if (entry === undefined) {
+        entry = { map: new Map(), evictedGen: 0 };
+        startedGenerations.set(service, entry);
+    }
+    for (const raw of started) {
+        const id = raw.trim().toLowerCase();
+        entry.map.delete(id);
+        entry.map.set(id, gen);
+    }
+    while (entry.map.size > MAX_STARTED_TRACKED) {
+        const oldest = entry.map.entries().next().value;
+        if (oldest === undefined) break;
+        const [oldId, oldGen] = oldest;
+        entry.map.delete(oldId);
+        if (oldGen > entry.evictedGen) entry.evictedGen = oldGen;
+    }
+};
+
+const overlapsStartedSeal = (
+    service: string,
+    initialGen: number,
+    tool: string,
+    args: Readonly<Record<string, unknown>>
+): boolean => {
+    if (tool !== 'pause_downloads' || args.action !== 'pause') return false;
+    const entry = startedGenerations.get(service);
+    if (entry === undefined) return false;
+    if (entry.evictedGen > initialGen) return true;
+    if (typeof args.id === 'string') {
+        const gen = entry.map.get(args.id.trim().toLowerCase());
+        return gen !== undefined && gen > initialGen;
+    }
+    for (const gen of entry.map.values()) {
+        if (gen > initialGen) return true;
+    }
+    return false;
+};
+
+/** Active `then.write` callbacks observing non-dry-run no-ops on an instance. */
+const noopListeners = new Map<string, Set<(noop: AcceptedNoop) => void>>();
 
 /** Hands the instance to the oldest write still waiting, or frees it. */
 function release(service: string, lane: Lane): void {
@@ -666,18 +753,56 @@ export function registerWriteTool<
         // A no-op needs no token, so without one it is the request as made and
         // counts too. Not a dry run, which asked only what would happen, and
         // not a request its caller cancelled while it was being planned.
-        const acceptedNoop = (): void => {
-            if (!dryRun && signal?.aborted !== true) counted = countConfirmation(service);
+        const acceptedNoop = (noopRecord: AcceptedNoop): void => {
+            if (dryRun || signal?.aborted === true) return;
+            counted = countConfirmation(service);
+            const listeners = noopListeners.get(service);
+            if (listeners !== undefined) {
+                for (const notify of listeners) notify(noopRecord);
+            }
         };
 
         // A later change an `afterWrite` makes, back in the lane the apply held.
         const then: AfterWrite = {
-            write: async <T>(call: (since: { overtaken: () => boolean; cancelled: () => boolean }) => Promise<T>): Promise<T> => {
+            write: async <T>(
+                call: (since: {
+                    overtaken: () => boolean;
+                    cancelled: () => boolean;
+                    acceptedNoops: (opts?: { seal?: boolean | { started?: readonly string[] } }) => readonly AcceptedNoop[];
+                }) => Promise<T>
+            ): Promise<T> => {
                 if (signal?.aborted === true) throw new Error('the request was cancelled before this change was sent');
                 const turn = await inLane(service, signal, async () => {
+                    const seenNoops: AcceptedNoop[] = [];
+                    let sealed = false;
+                    const listener = (noop: AcceptedNoop): void => {
+                        seenNoops.push(noop);
+                    };
+                    let set = noopListeners.get(service);
+                    if (set === undefined) {
+                        set = new Set();
+                        noopListeners.set(service, set);
+                    }
+                    set.add(listener);
                     try {
-                        return await call({ overtaken: () => confirmations.get(service) !== counted, cancelled: () => signal?.aborted === true });
+                        return await call({
+                            overtaken: () => confirmations.get(service) !== counted,
+                            cancelled: () => signal?.aborted === true,
+                            acceptedNoops: opts => {
+                                if (opts?.seal !== undefined && opts.seal !== false && !sealed) {
+                                    sealed = true;
+                                    const gen = bumpWriteGeneration(service);
+                                    if (typeof opts.seal === 'object' && opts.seal.started !== undefined) {
+                                        recordStartedSeal(service, gen, opts.seal.started);
+                                    }
+                                }
+                                return seenNoops;
+                            }
+                        });
                     } finally {
+                        set.delete(listener);
+                        if (set.size === 0) noopListeners.delete(service);
+                        if (!sealed) bumpWriteGeneration(service);
                         // Before the lane is handed on, as after `apply`.
                         library.invalidate();
                     }
@@ -707,9 +832,34 @@ export function registerWriteTool<
         };
 
         const proceed = async (): Promise<ToolReply | (() => Promise<ToolReply>)> => {
+            const initialGen = presented === undefined && !dryRun ? (writeGenerations.get(service) ?? 0) : undefined;
+            let genBefore = initialGen;
             let plan: WritePlan<Bound>;
             try {
                 plan = await spec.plan(args, adapter);
+                // A non-dry-run call without `confirm` does not wait for the lane. If a
+                // write in the lane completed or sealed while `plan` was reading and
+                // `plan` returned a no-op, re-plan against the post-write state (#36).
+                // Re-check after each re-plan (bounded) so an earlier bump cannot spend
+                // the check before a later start seals.
+                for (let tries = 0; tries < 3 && genBefore !== undefined && plan.noop === true && signal?.aborted !== true; tries += 1) {
+                    const genNow = writeGenerations.get(service) ?? 0;
+                    if (genNow === genBefore) break;
+                    genBefore = genNow;
+                    plan = await spec.plan(args, adapter);
+                }
+                if (genBefore !== undefined && initialGen !== undefined && plan.noop === true && signal?.aborted !== true) {
+                    if ((writeGenerations.get(service) ?? 0) !== genBefore) {
+                        throw new Error(
+                            `${service} was still changing while this request was being planned. Call ${spec.name} again once the other writes to ${service} finish.`
+                        );
+                    }
+                    if (overlapsStartedSeal(service, initialGen, spec.name, plan.args ?? {})) {
+                        throw new Error(
+                            `Cannot confirm whether this is already paused: a start on ${service} just finished while this request was being planned and ${service} may not have refreshed its state yet. Call ${spec.name} again shortly.`
+                        );
+                    }
+                }
             } catch (err) {
                 refused(service, err);
                 throw err;
@@ -782,7 +932,7 @@ export function registerWriteTool<
 
             // --- 1. Nothing to do -------------------------------------------------
             if (plan.noop === true) {
-                acceptedNoop();
+                acceptedNoop({ tool: spec.name, target: plan.target, args: plan.args ?? {} });
                 const id = quiet ? undefined : audit.begin(record);
                 const next = plan.next ?? [];
                 if (id !== undefined) audit.settle(id, 'dry_run', next.length > 0 ? 'no-op: listed only' : 'no-op: already in the requested state');
@@ -913,6 +1063,7 @@ export function registerWriteTool<
                 failed(err);
                 throw err;
             }
+            bumpWriteGeneration(service);
             // The change has been made, so a write let in while `afterWrite`
             // runs must not plan against a snapshot from before it.
             if (spec.afterWrite !== undefined) library.invalidate();

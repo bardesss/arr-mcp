@@ -259,9 +259,22 @@ starting them would undo it. If the
 instance is still busy 30 seconds later, the request has been cancelled, or
 qBittorrent refuses the start, they are left stopped too, listed as
 `resume_failed` with the reason in `resume_error`. Once qBittorrent has accepted
-the start it runs to the end, as any apply does. A qBittorrent older than 5
-refuses the new start verb without starting anything, so both questions are
-asked once more before the older verb is sent.
+the start it runs to the end, as any apply does, except when a `pause_downloads`
+pause without `confirm` came back as a no-op while that start request itself was
+in flight (or timed out with an ambiguous result): only the torrents that pause
+targeted are stopped again inside the lane, read back afterwards, and listed as
+`left_stopped` (or `gone` if removed meanwhile, or `stop_failed` with
+`stop_error` if stopping them again fails; if qBittorrent has not published the
+stopped state yet on that immediate read-back, `state_unread` notes it so the
+caller checks `get_queue`). A non-dry-run no-op preview whose plan finishes
+after a lane write completed or sealed re-plans in a bounded loop against the
+post-write state so a stale read does not answer as a no-op; if writes keep
+landing past that bound, or a replanned pause still reads a cached stopped
+state right after an overlapping start sealed, the call returns a retryable
+error instead of a definitive no-op. A qBittorrent older than 5 refuses
+the new start verb without starting anything, and a 403 triggers a fresh login
+before the request is replayed, so both questions are asked once more before
+the older verb or the replay is sent.
 
 The reply reports what a read taken when it was time to start found: the one in
 the lane, just before the start. When no read was taken there (the recheck was

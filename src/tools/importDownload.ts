@@ -145,9 +145,15 @@ async function planBookdropImport(
         });
     }
     const all = await adapter.listBookLibraries();
-    if (library === undefined && all.length !== 1) {
-        throw new ServiceError('NotFound', service, `${service} has ${all.length} libraries, so pass \`library\``, {
-            remedy: all.length === 0 ? `${service} has no libraries.` : `Its libraries are ${libraryList(all)}.`
+    if (library === undefined && all.length === 0) {
+        throw new ServiceError('NotFound', service, `${service} has no libraries`, {
+            remedy: `Add a library in ${service} before importing a Bookdrop file.`
+        });
+    }
+    if (library === undefined && all.length > 1) {
+        // Every library exists, so omitting `library` is an unclear request rather than missing (#38).
+        throw new ServiceError('InvalidRequest', service, `${service} has ${all.length} libraries, so pass \`library\``, {
+            remedy: `Its libraries are ${libraryList(all)}.`
         });
     }
     const chosen = library === undefined ? all[0]! : resolveBookLibrary(service, all, library);

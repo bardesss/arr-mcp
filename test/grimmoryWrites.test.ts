@@ -112,28 +112,29 @@ describe('trigger_scan on grimmory', () => {
         expect(server.sent.some(s => s.method === 'PUT')).toBe(false);
     });
 
-    it('refuses a library name two libraries share, listing both', async () => {
+    it('refuses a library name two libraries share as an invalid request, listing both', async () => {
         const { call } = scanTool({
             'GET /api/v1/libraries': json([
                 { id: 1, name: 'Fiction', watch: false },
                 { id: 2, name: 'fiction', watch: false }
             ])
         });
-        const error = await call({ service: 'grimmory', library: 'FICTION' }).catch((e: unknown) => e as Error);
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain('matches 2 libraries');
+        const error = await call({ service: 'grimmory', library: 'FICTION' }).catch((e: unknown) => e);
+        expect(error).toMatchObject({ kind: 'InvalidRequest' });
+        expect((error as Error).message).toMatch(/^grimmory invalid request: "FICTION" matches 2 libraries/);
         expect((error as Error).message).toMatch(/id 1\)[\s\S]*id 2\)/);
     });
 
-    it('refuses a name that is also another library\'s id, listing both', async () => {
+    it('refuses a name that is also another library\'s id as an invalid request, listing both', async () => {
         const { call } = scanTool({
             'GET /api/v1/libraries': json([
                 { id: 1, name: '2', watch: false },
                 { id: 2, name: 'Comics', watch: false }
             ])
         });
-        const error = await call({ service: 'grimmory', library: '2' }).catch((e: unknown) => e as Error);
-        expect((error as Error).message).toContain('matches 2 libraries');
+        const error = await call({ service: 'grimmory', library: '2' }).catch((e: unknown) => e);
+        expect(error).toMatchObject({ kind: 'InvalidRequest' });
+        expect((error as Error).message).toMatch(/^grimmory invalid request: "2" matches 2 libraries/);
         expect((error as Error).message).toMatch(/id 1\)[\s\S]*id 2\)/);
     });
 
@@ -143,10 +144,11 @@ describe('trigger_scan on grimmory', () => {
         expect(structuredContent.target).toBe('grimmory:library/7');
     });
 
-    it('refuses an unknown library and lists the names', async () => {
+    it('refuses an unknown library as not found and lists the names', async () => {
         const { call } = scanTool();
-        const error = await call({ service: 'grimmory', library: 'Poetry' }).catch((e: unknown) => e as Error);
-        expect((error as Error).message).toContain('no library "Poetry"');
+        const error = await call({ service: 'grimmory', library: 'Poetry' }).catch((e: unknown) => e);
+        expect(error).toMatchObject({ kind: 'NotFound' });
+        expect((error as Error).message).toMatch(/^grimmory not found: grimmory has no library "Poetry"/);
         expect((error as Error).message).toContain('Fiction');
         expect((error as Error).message).toContain('Comics');
     });
@@ -1016,12 +1018,33 @@ describe('import_download approving a Bookdrop file (#532)', () => {
         expect(JSON.stringify(done)).toContain('as book 61');
     });
 
-    it('needs a library when there are several', async () => {
+    it('needs a library as an invalid request when there are several, and reports not found when there are none', async () => {
         const two = [...ONE_LIBRARY, { id: 2, name: 'Comics', watch: false, paths: [{ id: 8, path: '/comics' }] }];
         const { call } = approveTool({ 'GET /api/v1/libraries': json(two) });
-        await expect(call({ service: 'grimmory', id: '3' })).rejects.toThrow(/2 libraries/);
+        const ambiguous = await call({ service: 'grimmory', id: '3' }).catch((e: unknown) => e);
+        expect(ambiguous).toMatchObject({ kind: 'InvalidRequest' });
+        expect((ambiguous as Error).message).toMatch(/^grimmory invalid request: grimmory has 2 libraries, so pass `library`/);
         const preview = await call({ service: 'grimmory', id: '3', library: 'Comics' });
         expect(preview.structuredContent.target).toBe('grimmory:bookdrop/3');
+
+        const dupes = approveTool({
+            'GET /api/v1/libraries': json([
+                { id: 1, name: 'Fiction', watch: false, paths: [{ id: 7, path: '/media/books' }] },
+                { id: 2, name: 'fiction', watch: false, paths: [{ id: 8, path: '/media/fiction' }] }
+            ])
+        });
+        const dupErr = await dupes.call({ service: 'grimmory', id: '3', library: 'Fiction' }).catch((e: unknown) => e);
+        expect(dupErr).toMatchObject({ kind: 'InvalidRequest' });
+        expect((dupErr as Error).message).toMatch(/^grimmory invalid request: "Fiction" matches 2 libraries/);
+
+        const empty = approveTool({ 'GET /api/v1/libraries': json([]) });
+        const noLibs = await empty.call({ service: 'grimmory', id: '3' }).catch((e: unknown) => e);
+        expect(noLibs).toMatchObject({ kind: 'NotFound' });
+        expect((noLibs as Error).message).toMatch(/^grimmory not found: grimmory has no libraries/);
+
+        const missingNamed = await empty.call({ service: 'grimmory', id: '3', library: 'Fiction' }).catch((e: unknown) => e);
+        expect(missingNamed).toMatchObject({ kind: 'NotFound' });
+        expect((missingNamed as Error).message).toMatch(/^grimmory not found: grimmory has no library "Fiction"/);
     });
 
     it('refuses a library with several folders, a file not waiting, and one not read yet', async () => {

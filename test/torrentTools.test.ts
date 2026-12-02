@@ -293,6 +293,926 @@ describe('recheck_torrents', () => {
         }
     });
 
+    /**
+     * #36, replay window: a 403 on the start triggers a fresh login before
+     * replaying. A no-op pause answered while that 403 or login runs must
+     * stop the replay rather than start the torrent after the pause answered.
+     */
+    it.each([
+        ['a no-op pause during the 403 login', true, false, { left_stopped: [HASH] }, 1],
+        ['no pause during the 403 login', false, false, { resumed: [HASH] }, 2],
+        ['a no-op pause during the legacy verb 403 login', true, true, { left_stopped: [HASH] }, 1]
+    ])('on 403 auth recovery before replay, after %s', async (_label, pauseDuringLogin, legacy, outcome, expectedStartAttempts) => {
+        const qb = fakeQbittorrent({ torrents: [torrent({ state: 'stoppedUP' })], recheckStates: ['checkingUP', 'stoppedUP'] });
+        let finishLogin = (): void => undefined;
+        const loginGate = new Promise<void>(resolve => {
+            finishLogin = resolve;
+        });
+        let loginReached = false;
+        let logins = 0;
+        let startAttempts = 0;
+        let expiredOnce = false;
+        const targetVerb = legacy ? '/torrents/resume' : '/torrents/start';
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/api/v2/auth/login')) {
+                logins += 1;
+                loginReached = true;
+                if (pauseDuringLogin) await loginGate;
+                return new Response('Ok.', { status: 200, headers: { 'set-cookie': 'SID=fresh-session; Path=/' } });
+            }
+            if (legacy && url.endsWith('/torrents/start')) {
+                return new Response('Not Found', { status: 404 });
+            }
+            if (url.endsWith(targetVerb)) {
+                startAttempts += 1;
+                if (!expiredOnce) {
+                    expiredOnce = true;
+                    return new Response('Forbidden', { status: 403 });
+                }
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config({ username: 'admin', password: 'pw' });
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            if (pauseDuringLogin) {
+                await vi.waitFor(() => expect(loginReached).toBe(true));
+                const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+                expect(pause.structuredContent.noop).toBe(true);
+                finishLogin();
+            }
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject(outcome);
+            expect(logins).toBe(1);
+            expect(startAttempts).toBe(expectedStartAttempts);
+            expect(qb.posts.map(p => p.path)).toEqual(pauseDuringLogin ? ['/torrents/recheck'] : ['/torrents/recheck', targetVerb]);
+        } finally {
+            finishLogin();
+        }
+    });
+
+    /**
+     * #36, in-flight window: when a no-op pause is answered while the start
+     * request itself is already in flight and succeeds, the recheck stops the
+     * torrent again inside the lane before handing the instance on. A dry run
+     * does not trigger the stop.
+     */
+    it.each([
+        ['a no-op pause', {}, false, { left_stopped: [HASH] }, ['/torrents/recheck', '/torrents/start', '/torrents/stop']],
+        ['a dry run pause', { dry_run: true }, false, { resumed: [HASH] }, ['/torrents/recheck', '/torrents/start']],
+        ['a no-op pause on the older verbs', {}, true, { left_stopped: [HASH] }, ['/torrents/recheck', '/torrents/resume', '/torrents/pause']]
+    ])('while the start request is in flight, after %s', async (_label, extra, legacy, outcome, expectedPosts) => {
+        const qb = fakeQbittorrent({ torrents: [torrent({ state: 'stoppedUP' })], recheckStates: ['checkingUP', 'stoppedUP'] });
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let finishStop = (): void => undefined;
+        const stopGate = new Promise<void>(resolve => {
+            finishStop = resolve;
+        });
+        let startInFlight = false;
+        let stopInFlight = false;
+        const targetStart = legacy ? '/torrents/resume' : '/torrents/start';
+        const targetStop = legacy ? '/torrents/pause' : '/torrents/stop';
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (legacy && (url.endsWith('/torrents/start') || url.endsWith('/torrents/stop'))) {
+                return new Response('Not Found', { status: 404 });
+            }
+            if (url.endsWith(targetStart)) {
+                startInFlight = true;
+                await startGate;
+            }
+            if (url.endsWith(targetStop)) {
+                stopInFlight = true;
+                await stopGate;
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const isDryRun = 'dry_run' in extra && extra.dry_run === true;
+            const move = isDryRun ? undefined : await call('set_torrent_category', { id: HASH, category: 'tv' });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH, ...extra });
+            expect(pause.structuredContent.noop).toBe(true);
+            // A confirmed write queued behind the start waits until the compensating stop finishes inside the lane.
+            const queuedMove = move === undefined ? undefined : call('set_torrent_category', { id: HASH, category: 'tv', confirm: move.structuredContent.confirm_token });
+            finishStart();
+            if (queuedMove !== undefined) {
+                await vi.waitFor(() => expect(stopInFlight).toBe(true));
+                expect(qb.posts.some(p => p.path === '/torrents/setCategory')).toBe(false);
+                finishStop();
+                expect((await queuedMove).structuredContent.applied).toBe(true);
+            }
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject(outcome);
+            expect(done.structuredContent.result).not.toHaveProperty('stop_error');
+            expect(qb.posts.map(p => p.path)).toEqual(queuedMove === undefined ? expectedPosts : [...expectedPosts, '/torrents/setCategory']);
+        } finally {
+            finishStart();
+            finishStop();
+        }
+    });
+
+    it('reports stop_failed with stop_error when stopping again fails after an in-flight start is overtaken', async () => {
+        const qb = fakeQbittorrent({ torrents: [torrent({ state: 'stoppedUP' })], recheckStates: ['checkingUP', 'stoppedUP'], failing: ['/torrents/stop'] });
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let startInFlight = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            expect(pause.structuredContent.noop).toBe(true);
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({
+                stop_failed: [HASH],
+                stop_error: expect.stringMatching(/HTTP 500/) as unknown
+            });
+            expect(done.structuredContent.result).not.toHaveProperty('resumed');
+            expect(done.structuredContent.result).not.toHaveProperty('left_stopped');
+            expect(done.structuredContent.result).not.toHaveProperty('resume_failed');
+            expect(done.content[0]?.text).toMatch(/started again, then could not be stopped .*pause_downloads and `action: "pause"`/);
+        } finally {
+            finishStart();
+        }
+    });
+
+    /**
+     * #36 stateful tests: mutations actually update torrent states so we can
+     * verify batch scoping, non-pause no-ops, held authenticated replays,
+     * out-of-order response settlement, lost start responses, and removed torrents.
+     */
+    function statefulFake(initial: ReturnType<typeof torrent>[], recheckStates: string[] = ['checkingUP', 'stoppedUP']) {
+        const qb = fakeQbittorrent({ torrents: initial, recheckStates });
+        const applyState = (path: string, form: Record<string, string>) => {
+            const hashes = (form.hashes ?? '').split('|').filter(Boolean);
+            for (const t of qb.torrents) {
+                if (!hashes.includes(t.hash)) continue;
+                if (path === '/torrents/start' || path === '/torrents/resume') t.state = 'uploading';
+                if (path === '/torrents/stop' || path === '/torrents/pause') t.state = 'stoppedUP';
+            }
+        };
+        let phase = 0;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = new URL(input instanceof Request ? input.url : String(input));
+            const path = url.pathname.replace('/api/v2', '');
+            if (init?.method === 'POST') {
+                const body = typeof init.body === 'string' ? Object.fromEntries(new URLSearchParams(init.body)) : {};
+                if (path === '/torrents/recheck') phase = 1;
+                const res = await qb.impl(input, init);
+                if (res.ok) applyState(path, body);
+                return res;
+            }
+            if (path === '/torrents/info') {
+                if (phase > 0 && phase <= recheckStates.length) {
+                    const next = recheckStates[phase - 1];
+                    phase += 1;
+                    if (next !== undefined) for (const t of qb.torrents) t.state = next;
+                }
+                const wanted = url.searchParams.get('hashes')?.split('|');
+                return jsonResponse(wanted === undefined ? qb.torrents : qb.torrents.filter(t => wanted.includes(t.hash)));
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        return { ...qb, impl };
+    }
+
+    it('stops only the hash a single-torrent pause targeted during a batch start, and stops both on a whole-client pause', async () => {
+        for (const wholeClient of [false, true]) {
+            const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP', tags: '' }), torrent({ hash: OTHER, state: 'stoppedUP', tags: '' })]);
+            let finishStart = (): void => undefined;
+            const startGate = new Promise<void>(resolve => {
+                finishStart = resolve;
+            });
+            let startInFlight = false;
+            const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+                const url = String(input instanceof Request ? input.url : input);
+                if (url.endsWith('/torrents/start')) {
+                    startInFlight = true;
+                    await startGate;
+                }
+                return qb.impl(input, init);
+            }) as typeof fetch;
+            const cfg = config();
+            const { server, call } = toolServer();
+            const context = writeContext(instancesOf({ qbittorrent: cfg }));
+            const adapter = new QbittorrentAdapter(cfg, impl);
+            registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+            registerPauseDownloads(server, context, [adapter]);
+            try {
+                const recheck = await call('recheck_torrents', { ids: [HASH, OTHER], resume_if_complete: true });
+                const rechecking = call('recheck_torrents', { ids: [HASH, OTHER], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+                await vi.waitFor(() => expect(startInFlight).toBe(true));
+                const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', ...(wholeClient ? {} : { id: HASH }) });
+                expect(pause.structuredContent.noop).toBe(true);
+                finishStart();
+                const done = await rechecking;
+                if (wholeClient) {
+                    expect(done.structuredContent.result).toMatchObject({ left_stopped: [HASH, OTHER] });
+                    expect(done.structuredContent.result).not.toHaveProperty('resumed');
+                    expect(qb.posts.find(p => p.path === '/torrents/stop')?.form.hashes).toBe(`${HASH}|${OTHER}`);
+                    expect(qb.torrents.map(t => t.state)).toEqual(['stoppedUP', 'stoppedUP']);
+                } else {
+                    expect(done.structuredContent.result).toMatchObject({ resumed: [OTHER], left_stopped: [HASH] });
+                    expect(qb.posts.find(p => p.path === '/torrents/stop')?.form.hashes).toBe(HASH);
+                    expect(qb.torrents.find(t => t.hash === HASH)?.state).toBe('stoppedUP');
+                    expect(qb.torrents.find(t => t.hash === OTHER)?.state).toBe('uploading');
+                }
+            } finally {
+                finishStart();
+            }
+        }
+    });
+
+    it.each([
+        ['single-torrent resume no-op after start landed', 'pause_downloads', { service: 'qbittorrent', action: 'resume', id: HASH }, true],
+        ['whole-client resume no-op', 'pause_downloads', { service: 'qbittorrent', action: 'resume' }, false],
+        ['unrelated set_torrent_category no-op', 'set_torrent_category', { id: HASH, category: 'movies' }, false]
+    ])('does not stop the torrent when an in-flight start sees %s', async (_label, toolName, toolArgs, startAppliesFirst) => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP', tags: '' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let startInFlight = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                if (startAppliesFirst) qb.torrents[0]!.state = 'uploading';
+                startInFlight = true;
+                await startGate;
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const concurrent = await call(toolName, toolArgs);
+            expect(concurrent.structuredContent.noop).toBe(true);
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({ resumed: [HASH] });
+            expect(done.structuredContent.result).not.toHaveProperty('left_stopped');
+            expect(qb.posts.map(p => p.path)).toEqual(['/torrents/recheck', '/torrents/start']);
+            expect(qb.torrents[0]?.state).toBe('uploading');
+        } finally {
+            finishStart();
+        }
+    });
+
+    it('reconciles a realistic 403 expiry when both start and pause share one login and the authenticated replay is held in flight', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishLogin = (): void => undefined;
+        const loginGate = new Promise<void>(resolve => {
+            finishLogin = resolve;
+        });
+        let finishReplay = (): void => undefined;
+        const replayGate = new Promise<void>(resolve => {
+            finishReplay = resolve;
+        });
+        let loginReached = false;
+        let pauseHit403 = false;
+        let replayInFlight = false;
+        let logins = 0;
+        let startCalls = 0;
+        let validCookie = 'SID=initial';
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/api/v2/auth/login')) {
+                logins += 1;
+                if (logins === 2) {
+                    loginReached = true;
+                    await loginGate;
+                }
+                validCookie = `SID=session-${logins}`;
+                return new Response('Ok.', { status: 200, headers: { 'set-cookie': `${validCookie}; Path=/` } });
+            }
+            const cookie = new Headers(init?.headers).get('Cookie');
+            if (url.endsWith('/torrents/start')) {
+                startCalls += 1;
+                if (startCalls === 1) {
+                    // Session expires right as the start hits qBittorrent.
+                    validCookie = 'SID=expired';
+                    return new Response('Forbidden', { status: 403 });
+                }
+                if (cookie !== validCookie) return new Response('Forbidden', { status: 403 });
+                replayInFlight = true;
+                await replayGate;
+                return qb.impl(input, init);
+            }
+            if (cookie !== validCookie) {
+                if (loginReached && url.includes('/torrents/info')) pauseHit403 = true;
+                return new Response('Forbidden', { status: 403 });
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config({ username: 'admin', password: 'pw' });
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(loginReached).toBe(true));
+            // Pause hits the same expired session and waits on the shared single-flight login.
+            const pausing = call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            await vi.waitFor(() => expect(pauseHit403).toBe(true));
+            finishLogin();
+            await vi.waitFor(() => expect(replayInFlight).toBe(true));
+            const pause = await pausing;
+            expect(pause.structuredContent.noop).toBe(true);
+            finishReplay();
+            const done = await rechecking;
+            expect(logins).toBe(2);
+            expect(startCalls).toBe(2);
+            expect(done.structuredContent.result).toMatchObject({ left_stopped: [HASH] });
+            expect(qb.posts.map(p => p.path)).toEqual(['/torrents/recheck', '/torrents/start', '/torrents/stop']);
+            expect(qb.torrents[0]?.state).toBe('stoppedUP');
+        } finally {
+            finishLogin();
+            finishReplay();
+        }
+    });
+
+    it('re-plans a pause whose stale read settles after an in-flight start already finished and exited the lane', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let deliverStalePauseRead = (): void => undefined;
+        const pauseReadGate = new Promise<void>(resolve => {
+            deliverStalePauseRead = resolve;
+        });
+        let startInFlight = false;
+        let pauseReadCaptured = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                return qb.impl(input, init);
+            }
+            if (url.includes('/torrents/info') && startInFlight && !pauseReadCaptured) {
+                pauseReadCaptured = true;
+                // Read stoppedUP before the start lands, but deliver that response only after the start exits the lane.
+                const stale = await qb.impl(input, init);
+                await pauseReadGate;
+                return stale;
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pausing = call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            await vi.waitFor(() => expect(pauseReadCaptured).toBe(true));
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({ resumed: [HASH] });
+            expect(qb.torrents[0]?.state).toBe('uploading');
+            // Now deliver the stale stoppedUP response: write.ts sees the write generation moved and re-plans.
+            deliverStalePauseRead();
+            const pause = await pausing;
+            expect(pause.structuredContent.noop).toBe(false);
+            expect(pause.structuredContent.confirm_token).toBeDefined();
+        } finally {
+            finishStart();
+            deliverStalePauseRead();
+        }
+    });
+
+    it.each([
+        ['stops the torrent when compensating stop succeeds', false],
+        ['reports both failures when compensating stop also fails', true]
+    ])('on a lost start response after a pause no-op, %s', async (_label, stopFails) => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let startInFlight = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                // qBittorrent starts the torrent, then the response is lost on the wire.
+                qb.torrents[0]!.state = 'uploading';
+                throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+            }
+            if (stopFails && url.endsWith('/torrents/stop')) {
+                return textResponse('broken', 500);
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            expect(pause.structuredContent.noop).toBe(true);
+            finishStart();
+            const done = await rechecking;
+            if (stopFails) {
+                expect(done.structuredContent.result).toMatchObject({
+                    stop_failed: [HASH],
+                    resume_error: expect.stringMatching(/timed out|no response/) as unknown,
+                    stop_error: expect.stringMatching(/HTTP 500/) as unknown
+                });
+                expect(done.structuredContent.result).not.toHaveProperty('resume_failed');
+                expect(done.content[0]?.text).toMatch(/stopping them after a pause arrived also failed .*check get_queue/);
+            } else {
+                expect(done.structuredContent.result).toMatchObject({
+                    left_stopped: [HASH],
+                    state_unread: expect.stringMatching(/accepted the stop.*may still land late/) as unknown
+                });
+                expect(done.structuredContent.result).not.toHaveProperty('resume_failed');
+                expect(done.structuredContent.result).not.toHaveProperty('stop_failed');
+                expect(done.content[0]?.text).toMatch(/may still land late.*check get_queue/);
+                expect(qb.torrents[0]?.state).toBe('stoppedUP');
+            }
+        } finally {
+            finishStart();
+        }
+    });
+
+    it('reports gone rather than left_stopped when a torrent disappears before the compensating stop finishes', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let startInFlight = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                return qb.impl(input, init);
+            }
+            if (url.endsWith('/torrents/stop')) {
+                // Removed externally before qBittorrent processes stop (qBittorrent still answers 200).
+                qb.torrents.length = 0;
+                return qb.impl(input, init);
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            expect(pause.structuredContent.noop).toBe(true);
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({ gone: [HASH] });
+            expect(done.structuredContent.result).not.toHaveProperty('left_stopped');
+        } finally {
+            finishStart();
+        }
+    });
+
+    it('re-checks generation on a second pause read after an earlier apply bump spent the first re-plan', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishRecheck = (): void => undefined;
+        const recheckGate = new Promise<void>(resolve => {
+            finishRecheck = resolve;
+        });
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let deliverPlan1 = (): void => undefined;
+        const plan1Gate = new Promise<void>(resolve => {
+            deliverPlan1 = resolve;
+        });
+        let deliverPlan2 = (): void => undefined;
+        const plan2Gate = new Promise<void>(resolve => {
+            deliverPlan2 = resolve;
+        });
+        let recheckInFlight = false;
+        let startInFlight = false;
+        let pauseReads = 0;
+        let plan1Captured = false;
+        let plan2Captured = false;
+        let pauseActive = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/recheck')) {
+                recheckInFlight = true;
+                await recheckGate;
+                return qb.impl(input, init);
+            }
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                return qb.impl(input, init);
+            }
+            // Intercept only the pause's reads (`hashes=<HASH>` while pause is active during recheck or start).
+            if (url.includes('/torrents/info') && pauseActive && (recheckInFlight || startInFlight)) {
+                pauseReads += 1;
+                if (pauseReads === 1) {
+                    const stale = await qb.impl(input, init);
+                    plan1Captured = true;
+                    await plan1Gate;
+                    return stale;
+                }
+                if (pauseReads === 2) {
+                    const stale = await qb.impl(input, init);
+                    plan2Captured = true;
+                    await plan2Gate;
+                    return stale;
+                }
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(recheckInFlight).toBe(true));
+            pauseActive = true;
+            const pausing = call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            await vi.waitFor(() => expect(plan1Captured).toBe(true));
+            // Recheck apply finishes (bumps generation) and advances to the held start.
+            recheckInFlight = false;
+            finishRecheck();
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            // Deliver plan1 during held start -> triggers plan2, which also reads stale stoppedUP before start finishes.
+            deliverPlan1();
+            await vi.waitFor(() => expect(plan2Captured).toBe(true));
+            // Start finishes, seals generation, and exits the lane before plan2 delivers.
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({ resumed: [HASH] });
+            expect(qb.torrents[0]?.state).toBe('uploading');
+            // Deliver plan2 -> write.ts re-checks generation, triggers plan3, sees uploading, and returns a confirm token.
+            startInFlight = false;
+            deliverPlan2();
+            const pause = await pausing;
+            expect(pause.structuredContent.noop).toBe(false);
+            expect(pause.structuredContent.confirm_token).toBeDefined();
+        } finally {
+            finishRecheck();
+            finishStart();
+            deliverPlan1();
+            deliverPlan2();
+        }
+    });
+
+    it('still stops an independent hash when another hash compensating stop fails, and keeps untargeted hashes in resumed', async () => {
+        const THIRD = 'c'.repeat(40);
+        const qb = statefulFake([
+            torrent({ hash: HASH, state: 'stoppedUP', tags: '' }),
+            torrent({ hash: OTHER, state: 'stoppedUP', tags: '' }),
+            torrent({ hash: THIRD, state: 'stoppedUP', tags: '' })
+        ]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let finishFirstStop = (): void => undefined;
+        const firstStopGate = new Promise<void>(resolve => {
+            finishFirstStop = resolve;
+        });
+        let startInFlight = false;
+        let firstStopInFlight = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                return qb.impl(input, init);
+            }
+            if (url.endsWith('/torrents/stop')) {
+                const body = typeof init?.body === 'string' ? Object.fromEntries(new URLSearchParams(init.body)) : {};
+                if (body.hashes === HASH) {
+                    firstStopInFlight = true;
+                    await firstStopGate;
+                    return textResponse('broken', 500);
+                }
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH, OTHER, THIRD], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH, OTHER, THIRD], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pauseHash = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            expect(pauseHash.structuredContent.noop).toBe(true);
+            // Force OTHER to still read stoppedUP while HASH's compensating stop is pending (e.g. stale cache read).
+            const originalOtherState = qb.torrents.find(t => t.hash === OTHER)!;
+            finishStart();
+            await vi.waitFor(() => expect(firstStopInFlight).toBe(true));
+            originalOtherState.state = 'stoppedUP';
+            const pauseOther = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: OTHER });
+            expect(pauseOther.structuredContent.noop).toBe(true);
+            originalOtherState.state = 'uploading';
+            finishFirstStop();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({
+                resumed: [THIRD],
+                left_stopped: [OTHER],
+                stop_failed: [HASH],
+                stop_error: expect.stringMatching(/HTTP 500/) as unknown
+            });
+            expect(qb.torrents.find(t => t.hash === OTHER)?.state).toBe('stoppedUP');
+            expect(qb.torrents.find(t => t.hash === THIRD)?.state).toBe('uploading');
+        } finally {
+            finishStart();
+            finishFirstStop();
+        }
+    });
+
+    it('flags state_unread instead of already_running when post-stop read-back still reports uploading', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let startInFlight = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                return qb.impl(input, init);
+            }
+            if (url.endsWith('/torrents/stop')) {
+                // Accept stop (200), but simulate qBittorrent's delayed state cache still showing uploading.
+                qb.posts.push({ path: '/torrents/stop', form: { hashes: HASH } });
+                return textResponse('');
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            expect(pause.structuredContent.noop).toBe(true);
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({
+                left_stopped: [HASH],
+                state_unread: expect.stringMatching(/accepted the stop.*uploading/) as unknown
+            });
+            expect(done.structuredContent.result).not.toHaveProperty('already_running');
+            expect(done.content[0]?.text).toMatch(/accepted the stop.*not confirmed yet; check get_queue/);
+            expect(done.content[0]?.text).not.toMatch(/could not be read/);
+            expect(done.content[0]?.text).not.toMatch(/but left stopped/);
+        } finally {
+            finishStart();
+        }
+    });
+
+    it('refuses a definitive pause no-op when a replanned read still sees a cached stopped state after an overlapping start sealed', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let deliverFirstRead = (): void => undefined;
+        const firstReadGate = new Promise<void>(resolve => {
+            deliverFirstRead = resolve;
+        });
+        let startInFlight = false;
+        let firstReadCaptured = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                // Accept the start (200), but keep qBittorrent's cached state at stoppedUP to simulate delayed state publication.
+                qb.posts.push({ path: '/torrents/start', form: { hashes: HASH } });
+                return textResponse('');
+            }
+            if (url.includes('/torrents/info') && startInFlight && !firstReadCaptured) {
+                firstReadCaptured = true;
+                const stale = await qb.impl(input, init);
+                await firstReadGate;
+                return stale;
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pausing = call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            await vi.waitFor(() => expect(firstReadCaptured).toBe(true));
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({ resumed: [HASH] });
+            deliverFirstRead();
+            await expect(pausing).rejects.toThrow(/Cannot confirm whether this is already paused.*Call pause_downloads again shortly/);
+        } finally {
+            finishStart();
+            deliverFirstRead();
+        }
+    });
+
+    it('keeps an earlier hash seal when a second start seals another hash before a pause re-plans', async () => {
+        const qb = statefulFake([
+            torrent({ hash: HASH, state: 'stoppedUP' }),
+            torrent({ hash: OTHER, state: 'stoppedUP' })
+        ]);
+        let finishStartA = (): void => undefined;
+        const startAGate = new Promise<void>(resolve => {
+            finishStartA = resolve;
+        });
+        let deliverFirstRead = (): void => undefined;
+        const firstReadGate = new Promise<void>(resolve => {
+            deliverFirstRead = resolve;
+        });
+        let startAInFlight = false;
+        let firstReadCaptured = false;
+        let startCount = 0;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startCount += 1;
+                if (startCount === 1) {
+                    startAInFlight = true;
+                    await startAGate;
+                }
+                // Keep cached state at stoppedUP for HASH to simulate delayed publication after start.
+                const body = typeof init?.body === 'string' ? Object.fromEntries(new URLSearchParams(init.body)) : {};
+                qb.posts.push({ path: '/torrents/start', form: body });
+                return textResponse('');
+            }
+            if (url.includes(`/torrents/info?hashes=${HASH}`) && startAInFlight && !firstReadCaptured) {
+                firstReadCaptured = true;
+                const stale = await qb.impl(input, init);
+                await firstReadGate;
+                return stale;
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheckA = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const recheckingA = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheckA.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startAInFlight).toBe(true));
+            const pausingA = call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            await vi.waitFor(() => expect(firstReadCaptured).toBe(true));
+            finishStartA();
+            expect((await recheckingA).structuredContent.result).toMatchObject({ resumed: [HASH] });
+            // A second recheck now starts and seals OTHER before pausingA finishes its stale first read.
+            startAInFlight = false;
+            const recheckB = await confirmed(call, 'recheck_torrents', { ids: [OTHER], resume_if_complete: true });
+            expect(recheckB.structuredContent.result).toMatchObject({ resumed: [OTHER] });
+            deliverFirstRead();
+            await expect(pausingA).rejects.toThrow(/Cannot confirm whether this is already paused/);
+        } finally {
+            finishStartA();
+            deliverFirstRead();
+        }
+    });
+
+    it('reports stop accepted with unconfirmed state when the post-stop read-back fails with 500', async () => {
+        const qb = statefulFake([torrent({ hash: HASH, state: 'stoppedUP' })]);
+        let finishStart = (): void => undefined;
+        const startGate = new Promise<void>(resolve => {
+            finishStart = resolve;
+        });
+        let startInFlight = false;
+        let stopDone = false;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/torrents/start')) {
+                startInFlight = true;
+                await startGate;
+                return qb.impl(input, init);
+            }
+            if (url.endsWith('/torrents/stop')) {
+                const res = await qb.impl(input, init);
+                stopDone = true;
+                return res;
+            }
+            if (stopDone && url.includes('/torrents/info')) {
+                return textResponse('broken', 500);
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config();
+        const { server, call } = toolServer();
+        const context = writeContext(instancesOf({ qbittorrent: cfg }));
+        const adapter = new QbittorrentAdapter(cfg, impl);
+        registerTorrentTools(server, context, [adapter], { sleep: () => Promise.resolve() });
+        registerPauseDownloads(server, context, [adapter]);
+        try {
+            const recheck = await call('recheck_torrents', { ids: [HASH], resume_if_complete: true });
+            const rechecking = call('recheck_torrents', { ids: [HASH], resume_if_complete: true, confirm: recheck.structuredContent.confirm_token });
+            await vi.waitFor(() => expect(startInFlight).toBe(true));
+            const pause = await call('pause_downloads', { service: 'qbittorrent', action: 'pause', id: HASH });
+            expect(pause.structuredContent.noop).toBe(true);
+            finishStart();
+            const done = await rechecking;
+            expect(done.structuredContent.result).toMatchObject({
+                left_stopped: [HASH],
+                state_unread: expect.stringMatching(/accepted the stop.*HTTP 500/) as unknown
+            });
+            expect(done.content[0]?.text).toMatch(/accepted the stop.*not confirmed yet; check get_queue/);
+            expect(done.content[0]?.text).not.toMatch(/torrents not started/);
+            expect(done.content[0]?.text).not.toMatch(/but left stopped/);
+        } finally {
+            finishStart();
+        }
+    });
+
     it('stands down without holding the client for the read it reports from', async () => {
         const qb = fakeQbittorrent({ torrents: [torrent({ state: 'stoppedUP' })], recheckStates: ['checkingUP', 'stoppedUP'] });
         let resume = (): void => undefined;
@@ -855,6 +1775,44 @@ describe('recheck_torrents', () => {
         const preview = await recheck(args);
         const done = await recheck({ ...args, confirm: preview.structuredContent.confirm_token }, { mcpReq: { signal: abort.signal } });
         expect(startAsked).toBe(true);
+        expect(done.structuredContent.result).toMatchObject({ resume_failed: [HASH], resume_error: 'the request was cancelled before they were started' });
+        expect(qb.posts.map(p => p.path)).toEqual(['/torrents/recheck']);
+    });
+
+    it('starts nothing for a request cancelled during 403 auth recovery before replay', async () => {
+        const abort = new AbortController();
+        const qb = fakeQbittorrent({ torrents: [torrent({ state: 'stoppedUP' })], recheckStates: ['checkingUP', 'stoppedUP'] });
+        let logins = 0;
+        let startAttempts = 0;
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if (url.endsWith('/api/v2/auth/login')) {
+                logins += 1;
+                abort.abort();
+                return new Response('Ok.', { status: 200, headers: { 'set-cookie': 'SID=fresh-session; Path=/' } });
+            }
+            if (url.endsWith('/torrents/start')) {
+                startAttempts += 1;
+                return new Response('Forbidden', { status: 403 });
+            }
+            return qb.impl(input, init);
+        }) as typeof fetch;
+        const cfg = config({ username: 'admin', password: 'pw' });
+        type Reply = { structuredContent: { confirm_token?: string; applied: boolean; result?: unknown } };
+        const handlers = new Map<string, (args: Record<string, unknown>, ctx?: unknown) => Promise<Reply>>();
+        const server = {
+            registerTool(name: string, c: { inputSchema: { parse(a: unknown): unknown } }, handler: (args: Record<string, unknown>, ctx?: unknown) => Promise<Reply>) {
+                handlers.set(name, (args, ctx) => handler(c.inputSchema.parse(args) as Record<string, unknown>, ctx));
+            }
+        };
+        registerTorrentTools(server as never, writeContext(instancesOf({ qbittorrent: cfg })), [new QbittorrentAdapter(cfg, impl)], { sleep: () => Promise.resolve() });
+        const recheck = handlers.get('recheck_torrents');
+        if (recheck === undefined) throw new Error('not registered');
+        const args = { ids: [HASH], resume_if_complete: true };
+        const preview = await recheck(args);
+        const done = await recheck({ ...args, confirm: preview.structuredContent.confirm_token }, { mcpReq: { signal: abort.signal } });
+        expect(logins).toBe(1);
+        expect(startAttempts).toBe(1);
         expect(done.structuredContent.result).toMatchObject({ resume_failed: [HASH], resume_error: 'the request was cancelled before they were started' });
         expect(qb.posts.map(p => p.path)).toEqual(['/torrents/recheck']);
     });
