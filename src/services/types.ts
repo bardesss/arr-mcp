@@ -1647,6 +1647,8 @@ export type ImportCandidate = {
     rejections: string[];
     /** Placed by a caller's mapping and re-judged by the service, not its own match. */
     mapped?: true;
+    /** Mapped, and the service could not judge it at all: the import stands on the mapping alone. */
+    unjudged?: true;
 };
 
 /** What a person says one file in a download is. `path` is as the preview

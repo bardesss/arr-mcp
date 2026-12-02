@@ -509,6 +509,44 @@ describe('import_download importing a finished download', () => {
         expect(effects).toContain('Sample');
     });
 
+    // bardesss/arr-mcp#743: the reprocess call 500s on a file name it cannot
+    // parse, whatever movie the mapping named. The import still goes ahead on
+    // the mapping, so the preview is where that is said.
+    it('says when the mapped file was never judged by the service', async () => {
+        const blocked = [
+            {
+                path: '/downloads/mon beau pere et moi 1080p.mkv',
+                relativePath: 'mon beau pere et moi 1080p.mkv',
+                rejections: [{ reason: 'Unable to parse file' }]
+            }
+        ];
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = new URL(input instanceof Request ? input.url : String(input));
+            const method = init?.method ?? 'GET';
+            if (url.pathname === '/api/v3/manualimport' && method === 'POST') {
+                return jsonResponse({ message: 'Unable to parse movie info from path' }, 500);
+            }
+            if (url.pathname === '/api/v3/manualimport') return jsonResponse(blocked);
+            if (url.pathname === '/api/v3/movie/15') return jsonResponse({ id: 15, title: 'Heat' });
+            if (url.pathname === '/api/v3/queue') return jsonResponse({ records: [], totalRecords: 0 });
+            return jsonResponse({ message: 'not found' }, 404);
+        }) as unknown as typeof fetch;
+
+        const h = harness({
+            adapters: [new RadarrAdapter(keyed(7878), impl)],
+            permissions: { radarr: permissive(true) }
+        });
+        const { structuredContent } = await h.call({
+            service: 'radarr',
+            action: 'import',
+            download_id: 'nzo_abc',
+            mapping: [{ path: 'mon beau pere et moi 1080p.mkv', movie_id: '15' }],
+            dry_run: true
+        });
+
+        expect(structuredContent.effects.join(' ')).toContain('could not judge at all');
+    });
+
     it('imports nothing while previewing', async () => {
         const h = importHarness();
         await h.call({ service: 'radarr', action: 'import', download_id: 'nzo_abc' });

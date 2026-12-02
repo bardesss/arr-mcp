@@ -959,3 +959,145 @@ describe('importing with a mapping', () => {
         ).rejects.toThrow(/series_id/);
     });
 });
+
+/**
+ * bardesss/arr-mcp#743: the release's file name has no year, so the reprocess
+ * call parses the path, fails, and answers 500 before it ever reads the movie
+ * id the mapping gave it (`AggregationService.Augment` raises
+ * `AugmentingFailedException` whatever `movieId` the body named, Radarr
+ * 7.0.3). The `ManualImport` command it posts next parses the same path with a
+ * fallback and imports on the ids and quality it is handed, so the mapping
+ * still stands: the preview says it was never re-judged, and the import goes
+ * ahead on it alone.
+ */
+describe('a mapping the service could not re-judge', () => {
+    const NO_YEAR = {
+        path: '/downloads/complete/radarr/Mon Beau pere (1) Et Moi  1080p Fr En x264 AC3.mkv',
+        relativePath: 'Mon Beau pere (1) Et Moi  1080p Fr En x264 AC3.mkv',
+        size: 7_000_000_000,
+        rejections: [{ reason: 'Unable to parse file' }]
+    };
+    const GRABBED = {
+        id: 4,
+        downloadId: 'tor_mb',
+        quality: { quality: { id: 3, name: 'WEBDL-1080p' } },
+        languages: [{ id: 2, name: 'French' }]
+    };
+    const NO_NUMBERS = {
+        path: '/downloads/complete/sonarr/pilot episode 1080p.mkv',
+        relativePath: 'pilot episode 1080p.mkv',
+        rejections: [{ reason: 'Unable to parse file' }]
+    };
+
+    type Sent = { path: string; method: string; body: unknown }[];
+
+    function failing(opts: { candidates?: unknown[]; queue?: unknown[]; status?: number } = {}) {
+        const sent: Sent = [];
+        const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+            const url = new URL(input instanceof Request ? input.url : String(input));
+            const method = init?.method ?? 'GET';
+            const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+            sent.push({ path: url.pathname, method, body });
+
+            if (url.pathname === '/api/v3/manualimport' && method === 'POST') {
+                return jsonResponse({ message: 'Unable to parse movie info from path' }, opts.status ?? 500);
+            }
+            if (url.pathname === '/api/v3/manualimport') return jsonResponse(opts.candidates ?? [NO_YEAR]);
+            if (url.pathname === '/api/v3/queue') {
+                const queue = opts.queue ?? [];
+                return jsonResponse({ records: queue, totalRecords: queue.length });
+            }
+            if (url.pathname === '/api/v3/movie/313') return jsonResponse({ id: 313, title: 'Meet the Parents' });
+            if (url.pathname === '/api/v3/series/7') return jsonResponse({ id: 7, title: 'Show' });
+            if (url.pathname === '/api/v3/episode') return jsonResponse([{ id: 203, seasonNumber: 2, episodeNumber: 3 }]);
+            if (url.pathname === '/api/v3/command') return jsonResponse({ id: 93, name: 'ManualImport', status: 'queued' });
+            return jsonResponse({ message: 'NotFound' }, 404);
+        }) as unknown as typeof fetch;
+        return { impl, sent };
+    }
+
+    const files = (sent: Sent): Record<string, unknown>[] | undefined =>
+        (sent.find(x => x.path === '/api/v3/command')?.body as { files: Record<string, unknown>[] } | undefined)?.files;
+
+    const MAPPED = [{ path: 'Mon Beau pere (1) Et Moi  1080p Fr En x264 AC3.mkv', movieId: 313 }];
+
+    it('stands on the mapping when the reprocess call fails outright', async () => {
+        const s = failing({ queue: [GRABBED] });
+        const rows = await new RadarrAdapter(keyed(7878), s.impl).listImportCandidates('tor_mb', MAPPED);
+
+        expect(rows[0]).toMatchObject({ matchedId: 313, rejections: [], mapped: true, unjudged: true });
+        expect(rows[0]?.matchedTitle).toContain('Meet the Parents');
+    });
+
+    it('imports it with the quality the service recorded when it grabbed the release', async () => {
+        const s = failing({ queue: [GRABBED] });
+        await new RadarrAdapter(keyed(7878), s.impl).runManualImport('tor_mb', MAPPED);
+
+        expect(files(s.sent)?.[0]).toMatchObject({
+            movieId: 313,
+            quality: GRABBED.quality,
+            languages: GRABBED.languages,
+            downloadId: 'tor_mb'
+        });
+    });
+
+    it('keeps the quality the candidate read gave over the queue row', async () => {
+        const read = {
+            ...NO_YEAR,
+            quality: { quality: { id: 7, name: 'Bluray-1080p' } },
+            languages: [{ id: 1, name: 'English' }]
+        };
+        const s = failing({ candidates: [read], queue: [GRABBED] });
+        await new RadarrAdapter(keyed(7878), s.impl).runManualImport('tor_mb', MAPPED);
+
+        expect(files(s.sent)?.[0]).toMatchObject({ quality: read.quality, languages: read.languages });
+    });
+
+    it('imports at Unknown when neither the read nor the queue knows the quality', async () => {
+        const s = failing();
+        await new RadarrAdapter(keyed(7878), s.impl).runManualImport('tor_mb', MAPPED);
+
+        expect(files(s.sent)?.[0]).toMatchObject({
+            quality: { quality: { id: 0, name: 'Unknown' } },
+            languages: [{ id: 0, name: 'Unknown' }]
+        });
+    });
+
+    // A 4xx is this tool's own body being wrong. Importing past it would hide
+    // the bug and force a file on the caller's say-so alone.
+    it('does not stand on the mapping when the reprocess call answers a 4xx', async () => {
+        const s = failing({ status: 400, queue: [GRABBED] });
+
+        await expect(new RadarrAdapter(keyed(7878), s.impl).runManualImport('tor_mb', MAPPED)).rejects.toThrow(/HTTP 400/);
+        expect(files(s.sent)).toBeUndefined();
+    });
+
+    // The mapping answers "which movie is this", so it clears the rejections of
+    // a file the service placed nowhere. One it did place and still refused is
+    // refused for a reason the mapping does not answer.
+    it('keeps a rejection the service made about a file it had matched itself', async () => {
+        const matched = { ...NO_YEAR, movie: { id: 313, title: 'Meet the Parents' }, rejections: [{ reason: 'Sample' }] };
+        const s = failing({ candidates: [matched], queue: [GRABBED] });
+        const rows = await new RadarrAdapter(keyed(7878), s.impl).listImportCandidates('tor_mb', MAPPED);
+
+        expect(rows[0]?.rejections.join(' ')).toContain('Sample');
+        await expect(new RadarrAdapter(keyed(7878), s.impl).runManualImport('tor_mb', MAPPED)).rejects.toThrow(
+            /will not import anything/
+        );
+    });
+
+    it('stands on a Sonarr mapping the same way, episode ids and all', async () => {
+        const s = failing({ candidates: [NO_NUMBERS] });
+        const rows = await new SonarrAdapter(keyed(8989), s.impl).listImportCandidates('tor_show', [
+            { path: 'pilot episode 1080p.mkv', seriesId: 7, season: 2, episodes: [3] }
+        ]);
+
+        expect(rows[0]).toMatchObject({
+            matchedId: 7,
+            episodeIds: [203],
+            rejections: [],
+            mapped: true,
+            unjudged: true
+        });
+    });
+});

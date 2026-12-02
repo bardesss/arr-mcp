@@ -124,6 +124,36 @@ export async function readArrQueue(
         });
 }
 
+/** The quality and languages a grab was recorded with, straight from the
+ *  queue row: `QueueResource` reports the release the *arr itself chose. */
+type RawGrab = { downloadId?: string; quality?: unknown; languages?: unknown };
+
+/**
+ * What the *arr knows it grabbed, found by download id.
+ *
+ * It is the only quality anything has for a file whose name the service cannot
+ * parse: the manual-import read leaves the field out for such a file, and
+ * importing it as Unknown leaves the *arr hunting an upgrade for a release it
+ * already has. Best effort, because this answers a question the import does
+ * not depend on: a queue read that fails costs the grabbed quality, not the
+ * import.
+ */
+export async function readArrGrab(http: ServiceHttp, kind: ArrKind, downloadId: string): Promise<RawGrab | undefined> {
+    const wanted = downloadId.toLowerCase();
+    const isWanted = (r: RawGrab): boolean => r.downloadId?.toLowerCase() === wanted;
+    try {
+        const records = await pageArr<RawGrab>(
+            http,
+            `${http.apiRoot}/queue`,
+            `${INCLUDE_UNKNOWN[kind]}&${QUEUE_SORT}`,
+            page => page.some(isWanted)
+        );
+        return records.find(isWanted);
+    } catch {
+        return undefined;
+    }
+}
+
 /**
  * Shared for the same reason the read above is: Radarr and Sonarr expose the
  * identical `DELETE /api/v3/queue/{id}` with the identical two flags, and

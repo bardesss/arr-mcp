@@ -3360,6 +3360,16 @@ service still has, like a sample or a file that is not an upgrade. Files the
 mapping leaves out keep the service's own match. The confirm token binds to
 the mapping, so a token from one mapping does not apply another.
 
+A file name the service cannot parse at all is the one case where that
+reprocess call cannot answer: Radarr and Sonarr parse the path inside it and
+fail before they read the id the mapping gave them, so the whole call comes
+back as an HTTP 500. The import itself does not need that parse, so the mapping
+stands on its own there: the preview marks the file "your mapping, which the
+service could not judge at all", and it imports at the quality the service
+recorded when it grabbed the release, or at Unknown when even the queue row is
+gone. A rejection the service made about a file it had matched itself is still
+kept, and a reprocess call that answers a 4xx is still an error.
+
 Outcomes that look alike and are not:
 
 - **Nothing to import**: the service sees no files for that download id. A
