@@ -4,7 +4,7 @@ import type { ServiceHttp } from '../core/http.ts';
 import type { ArrKind } from '../core/resolver.ts';
 import { arrItemId, awaitArrCommand, postArrCommand, renamedCount } from './arrCommands.ts';
 import { renameThroughTemporaryFormat } from './arrRename.ts';
-import { readArrQueue } from './arrQueue.ts';
+import { readArrGrab, readArrQueue } from './arrQueue.ts';
 import { usenetRerun } from './arrRecord.ts';
 import type {
     CommandHandle,
@@ -52,6 +52,8 @@ type RawCandidate = {
     rejections?: RawRejection[] | null;
     /** Set here, never upstream: the file was placed by a caller's mapping. */
     mapped?: true;
+    /** Set here, never upstream: the reprocess call could not judge the mapped file. */
+    unjudged?: true;
     /** Set here, never upstream: the album a Lidarr mapping named for the file. */
     mappedAlbumId?: number;
 };
@@ -119,7 +121,8 @@ function toCandidate(service: string, resource: ArrKind, raw: RawCandidate): Imp
         ...(matchedIdOf(raw, resource) === undefined ? {} : { matchedId: matchedIdOf(raw, resource) as number }),
         ...(episodes.length === 0 ? {} : { episodeIds: episodes }),
         ...(labels.length === 0 ? {} : { episodeLabels: labels }),
-        ...(raw.mapped === true ? { mapped: true as const } : {})
+        ...(raw.mapped === true ? { mapped: true as const } : {}),
+        ...(raw.unjudged === true ? { unjudged: true as const } : {})
     };
 }
 
@@ -360,6 +363,52 @@ function locateMapped(service: string, downloadId: string, raw: RawCandidate[], 
     });
 }
 
+/**
+ * What the service made of each mapped file, or `undefined` where it could not
+ * judge them at all.
+ *
+ * Radarr and Sonarr parse the path again inside this call and give up before
+ * the mapped id is read: `AggregationService.Augment` raises
+ * `AugmentingFailedException` ("Unable to parse movie info from path") once the
+ * file name, the folder and the download's own title have all failed to parse,
+ * whatever `movieId` the body named, and the whole POST comes back 500. A
+ * release with no year in its name is enough (bardesss/arr-mcp#743, Radarr
+ * 7.0.3). The `ManualImport` command this tool posts next does not share the
+ * hole: it parses the path with a fallback to empty parse info and imports on
+ * the ids, quality and languages it is handed. So a mapping the service cannot
+ * re-judge still stands, which beats the 500 the caller got for the one answer
+ * that was meant to fix exactly this.
+ *
+ * Only a 5xx. A 4xx is this tool's own body being wrong, and importing past it
+ * would hide that behind a forced import.
+ */
+async function reprocessMapped(
+    http: ServiceHttp,
+    service: string,
+    bodies: unknown[]
+): Promise<RawCandidate[] | undefined> {
+    let judged: unknown;
+    try {
+        judged = await http.post<unknown>(`${http.apiRoot}/manualimport`, bodies);
+    } catch (err) {
+        if (err instanceof ServiceError && err.status !== undefined && err.status >= 500) return undefined;
+        throw err;
+    }
+
+    // Merged by position, so a short list or a row without its verdict would
+    // otherwise pass a mapped file as importable without it being judged.
+    if (
+        !Array.isArray(judged) ||
+        judged.length !== bodies.length ||
+        !judged.every(row => Array.isArray((row as RawCandidate | null)?.rejections))
+    ) {
+        throw new ServiceError('UpstreamError', service, `${service} did not judge every mapped file`, {
+            remedy: 'Nothing was imported. Try again; if it repeats, import the files from its Activity page.'
+        });
+    }
+    return judged as RawCandidate[];
+}
+
 async function applyMapping(
     http: ServiceHttp,
     service: string,
@@ -409,22 +458,15 @@ async function applyMapping(
         };
     });
 
-    const judged = await http.post<unknown>(`${http.apiRoot}/manualimport`, items.map(i => i.body));
-    // Merged by position, so a short list or a row without its verdict would
-    // otherwise pass a mapped file as importable without it being judged.
-    if (
-        !Array.isArray(judged) ||
-        judged.length !== items.length ||
-        !judged.every(row => Array.isArray((row as RawCandidate | null)?.rejections))
-    ) {
-        throw new ServiceError('UpstreamError', service, `${service} did not judge every mapped file`, {
-            remedy: 'Nothing was imported. Try again; if it repeats, import the files from its Activity page.'
-        });
-    }
+    const judged = await reprocessMapped(http, service, items.map(i => i.body));
+    // Read only when nothing judged the files: the candidate read leaves the
+    // quality out for a file it could not parse, and Unknown is a release the
+    // *arr then hunts an upgrade for forever.
+    const grab = judged === undefined ? await readArrGrab(http, resource, downloadId) : undefined;
 
     const merged = [...raw];
     items.forEach(({ m, r, index, episodes, body }, i) => {
-        const back = judged[i] as RawCandidate;
+        const back: RawCandidate = judged?.[i] ?? {};
         const title = targets.get(targetOf(m))?.title;
         const releaseGroup = back.releaseGroup ?? r.releaseGroup;
         const indexerFlags = back.indexerFlags ?? r.indexerFlags;
@@ -432,12 +474,22 @@ async function applyMapping(
         merged[index] = {
             ...r,
             ...(resource === 'movie' ? { movie: target } : { series: target, seasonNumber: m.season as number, episodes }),
-            quality: back.quality ?? body.quality,
-            languages: back.languages ?? body.languages,
+            quality: back.quality ?? r.quality ?? grab?.quality ?? body.quality,
+            languages: back.languages ?? r.languages ?? grab?.languages ?? body.languages,
             ...(releaseGroup === undefined ? {} : { releaseGroup }),
             ...(indexerFlags === undefined ? {} : { indexerFlags }),
-            rejections: back.rejections ?? [],
-            mapped: true
+            // A mapping answers "which movie is this", so the rejections of a
+            // file the service placed nowhere are the ones it answers. One the
+            // service did place and still refused, a sample or a file that is
+            // not an upgrade, is refused for a reason no mapping speaks to, and
+            // an unjudged mapping does not clear it.
+            rejections: judged !== undefined
+                ? back.rejections ?? []
+                : matchedIdOf(r, resource) === undefined
+                  ? []
+                  : r.rejections ?? [],
+            mapped: true,
+            ...(judged === undefined ? { unjudged: true as const } : {})
         };
     });
     return merged;
