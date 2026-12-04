@@ -554,6 +554,10 @@ describe('the advertised tool surface', () => {
      * than its spelling: an id bounded by `.min(1)` cannot be re-serialised
      * into anything a validator refuses.
      *
+     * Both halves of a tool are walked: an output schema goes through the same
+     * conversion on the way out, so a bound added there would reach the client
+     * in the same form as one on an input.
+     *
      * `update_book.series_number` is the one field left out. A book can be
      * number 0.5 in its series, so there is no inclusive bound that says the
      * same thing.
@@ -567,8 +571,11 @@ describe('the advertised tool surface', () => {
             if ('exclusiveMinimum' in held || 'exclusiveMaximum' in held) carrying.push(path);
             for (const [key, value] of Object.entries(held)) walk(value, `${path}.${key}`);
         };
-        for (const tool of await listTools()) walk(tool.inputSchema, tool.name);
-        expect(carrying).toEqual(['update_book.properties.series_number']);
+        for (const tool of await listTools()) {
+            walk(tool.inputSchema, `${tool.name} input`);
+            walk(tool.outputSchema, `${tool.name} output`);
+        }
+        expect(carrying).toEqual(['update_book input.properties.series_number']);
     });
 
     it('points only at docs resources that exist', async () => {
