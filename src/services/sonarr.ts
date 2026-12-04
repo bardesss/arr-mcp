@@ -42,6 +42,7 @@ import { audioLanguagesByFileId } from './arrMediaInfo.ts';
 import { flattenSeriesRating, type RawRating } from './arrRatings.ts';
 import { arrRecentLogs, arrStartLibraryScan } from './arrSystem.ts';
 import { namingMarkerChecks } from './arrRename.ts';
+import { applySonarrAutomation, readSonarrAutomation, type SonarrAutomationRequest } from './sonarrAutomation.ts';
 import {
     type BlocklistEntry,
     type IndexerSeedCriteria,
@@ -341,6 +342,28 @@ export class SonarrAdapter
 
     async readForUpdate(id: string): Promise<MediaUpdateState> {
         return readArrForUpdate(this.http, this.id, 'series', id);
+    }
+
+    async readAutomationState(id: string) {
+        return readSonarrAutomation(this.http, this.numericId('series', id));
+    }
+
+    async readAutomationOptions() {
+        const [profiles, indexers] = await Promise.all([
+            this.http.get<import('./generated/sonarr.ts').components['schemas']['QualityProfileResource'][]>(`${this.http.apiRoot}/qualityprofile`),
+            this.http.get<import('./generated/sonarr.ts').components['schemas']['IndexerResource'][]>(`${this.http.apiRoot}/indexer`)
+        ]);
+        return {
+            profiles,
+            indexers: indexers.map(i => ({
+                id: i.id ?? 0, name: i.name ?? '', enableRss: i.enableRss === true, enableAutomaticSearch: i.enableAutomaticSearch === true,
+                enableInteractiveSearch: i.enableInteractiveSearch === true, supportsRss: i.supportsRss === true, fingerprint: ''
+            }))
+        };
+    }
+
+    async applyAutomation(id: string, request: SonarrAutomationRequest, state: string): Promise<unknown> {
+        return applySonarrAutomation(this.http, this.numericId('series', id), request, state);
     }
 
     async updateMedia(id: string, opts: MediaUpdateOptions): Promise<MediaUpdateState> {

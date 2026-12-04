@@ -38,7 +38,7 @@ write, and says which permission to enable.
 | `trigger_subtitle_search` | safe | `safe_write` |
 | `respond_to_request` | safe | `safe_write` |
 | `add_media` | safe | `safe_write` |
-| `update_media` | safe; destructive with a Lidarr `metadata_profile` | `safe_write`; `destructive` with a metadata profile |
+| `update_media` | safe; destructive with a Lidarr `metadata_profile` or Sonarr `automation` | `safe_write`; `destructive` for those modes |
 | `update_book` | safe | `safe_write` |
 | `set_monitoring` | safe | `safe_write` |
 | `grab_release` | safe | `safe_write` |
@@ -117,13 +117,25 @@ the service to **move the files on disk**. Nothing is lost by a move: the undo
 is moving them back, and the service does the moving itself. `add_media`, which
 starts multi-gigabyte downloads, is safe for the same reason. The preview names
 the source and the destination. A Lidarr metadata profile is
-the one field it cannot always set back: once a refresh has removed the albums
+a field it cannot always set back: once a refresh has removed the albums
 the new profile leaves out, switching back brings them in again as new albums,
 without their old flags. A call that changes it is destructive tier, so it needs
 `destructive` on that Lidarr. A Lidarr root folder change with
 `move_files: false` stays safe tier, though it can rewrite recorded track paths
 in a way switching back does not restore; the preview says so
 ([`update_media`](tools.md#update_media)).
+
+Sonarr `automation` is destructive tier too. Enabling an indexer's RSS can
+start downloads or upgrades for every monitored series in that instance.
+The preview names those series, requires explicit `allow_shared_indexers`
+consent when RSS is off, and binds confirmation to the read state. Future-only
+monitoring also replaces the selected show's episode flags, including
+unmonitoring aired episodes and specials. No files are removed.
+Required release-group rules live in the dedicated series profile. Inferring
+the group from imported episodes fails on mixed or unknown groups, rather
+than silently picking one. The preview identifies the group, and confirmation
+also binds the imported file group metadata. These rules do not cancel
+downloads that were already queued or replace files already on disk.
 
 `update_book` edits a Grimmory book's title, authors, series and
 categories, and Grimmory may write the change into the book file and move it to
@@ -380,6 +392,7 @@ exercise. Where the tool has its own section, the same path carries an
 
 | Tool | Service | What | Why |
 | --- | --- | --- | --- |
+| `update_media` | `sonarr` | Downloaded-group inference, preference mode and end-to-end RSS acquisition, group rejection and import | Operator reports explicit required-group configuration on two live series; independent read-back confirmed profile assignments, monitoring and RSS flags. No recorded automation fixture; tests use synthetic mocks |
 | `get_playback` | `plex` | Reading a non-zero `viewOffset` as resume and the rest as next-up, in `/library/onDeck`; the play webhook dropping someone else's play, and a play on another server the account owns | Plex marks neither kind, and nobody has checked the split against a live server with an in-progress item; the read itself is captured. Only the owner's own plays on one server were posted to the webhook, so its drop rests on Plex's `user`, `owner` and `Server.uuid` |
 | `pause_downloads` | `qbittorrent` | Pause, resume and the speed limit, on both the v4 and v5 verbs, and the `arr-mcp-paused` tag | No qBittorrent on the maintainer's stack; written from the WebUI API description |
 | `pause_downloads` | `transmission` | The whole-client pause and resume by the `arr-mcp-paused` label, and the alternative speed mode read | Written from the RPC spec; no label has been written on the live Transmission |

@@ -20,6 +20,8 @@ import { NO_ALBUMS_PROFILE, SEARCH_AFTER_REFRESH } from './lidarrProfiles.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
 import { titled } from '../core/labels.ts';
 import { targetInput, serviceTarget } from './serviceTarget.ts';
+import { AutomationInput, planSonarrAutomation } from './sonarrAutomation.ts';
+import { hasSonarrAutomation, type SonarrAutomationRequest } from '../services/sonarrAutomation.ts';
 
 /**
  * `add_media`'s counterpart, and the only way to change a **Radarr** item's
@@ -137,6 +139,7 @@ const TARGET = serviceTarget({
 
 const UpdateMediaInput = z.object({
     ...targetInput(TARGET, '{{or: radarr=radarr for a film; sonarr=sonarr for a series; lidarr=lidarr for an artist}}.'),
+    automation: AutomationInput.optional().describe('[[sonarr: Native future RSS; per-show profile/group rules. Alone with service/instance/id. Destructive.]]'),
     id: z
         .string()
         .min(1)
@@ -200,7 +203,7 @@ export function registerUpdateMedia(
         inputSchema: UpdateMediaInput,
         target: { adapters, to: TARGET },
         operation: 'update_media',
-        tier: ({ metadata_profile }) => (metadata_profile === undefined ? 'safe' : 'destructive'),
+        tier: ({ metadata_profile, automation }) => (metadata_profile === undefined && automation === undefined ? 'safe' : 'destructive'),
 
         async plan(
             {
@@ -215,10 +218,18 @@ export function registerUpdateMedia(
             series_type,
             tags,
             move_files,
-            metadata_profile
+            metadata_profile,
+            automation
             },
             adapter
         ): Promise<WritePlan> {
+            if (automation !== undefined) {
+                if (id === undefined) throw new Error('automation needs the Sonarr series id.');
+                if ([quality_profile, root_folder, monitored, monitor_new_items, minimum_availability, series_type, tags, metadata_profile].some(v => v !== undefined) || !move_files) {
+                    throw new Error('automation must be sent alone with service, instance and id.');
+                }
+                return planSonarrAutomation(adapter, id, automation);
+            }
             const lidarr = adapter.type === 'lidarr';
             const sonarr = adapter.type === 'sonarr';
 
@@ -499,6 +510,10 @@ export function registerUpdateMedia(
         },
 
         async apply(plan, { id, monitored, monitor_new_items }, adapter) {
+            if (plan.args?.automation !== undefined) {
+                if (id === undefined || !hasSonarrAutomation(adapter)) throw new Error('This automation needs a Sonarr series.');
+                return adapter.applyAutomation(id, plan.args.automation as SonarrAutomationRequest, String(plan.args.state));
+            }
             if (hasArtistMonitor(adapter) && Array.isArray(plan.args?.artist_ids)) {
                 return applyArtistPolicy(adapter, plan, { monitored, monitor_new_items });
             }
