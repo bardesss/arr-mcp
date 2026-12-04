@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.4](https://github.com/bardesss/arr-mcp/compare/v2.7.3...v2.7.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **tools:** bound the ids inclusively so a bridge cannot break the tool list ([#751](https://github.com/bardesss/arr-mcp/issues/751)) ([615a932](https://github.com/bardesss/arr-mcp/commit/615a93263e7970224d1287d913c5f88232dd6b0b))
+
 ## [2.7.3](https://github.com/bardesss/arr-mcp/compare/v2.7.2...v2.7.3) (2026-12-02)
 
 
