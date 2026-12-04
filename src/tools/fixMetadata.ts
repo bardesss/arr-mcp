@@ -657,7 +657,7 @@ const fixMetadataInput = byMediaServers(ids => z.object({
             'The media server item id, as get_metadata_issues prints it (`plex:119962`) or bare[[grimmory: , or a Grimmory book as `grimmory:<book id>`]][[lidarr: , or a Lidarr artist as `lidarr:<artistId>`]]. Wins over `query`.'
         ),
     files: z
-        .array(z.number().int().positive())
+        .array(z.number().int().min(1))
         .min(1)
         .optional()
         .describe('[[lidarr: Music only: the Lidarr track file ids to retag, as the preview prints them (`#123`). Omit for every file that differs.]]'),

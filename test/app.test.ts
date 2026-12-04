@@ -546,6 +546,31 @@ describe('the advertised tool surface', () => {
         expect(raw).not.toContain('x-arr-services');
     });
 
+    /**
+     * #316 took the exclusive lower bound off `limit` because some bridges
+     * re-serialise `exclusiveMinimum: 0` into draft-4's boolean form, which a
+     * 2020-12 validator then rejects along with the whole tool list (#750).
+     * Zod itself emits the numeric form, so this guards the keyword rather
+     * than its spelling: an id bounded by `.min(1)` cannot be re-serialised
+     * into anything a validator refuses.
+     *
+     * `update_book.series_number` is the one field left out. A book can be
+     * number 0.5 in its series, so there is no inclusive bound that says the
+     * same thing.
+     */
+    it('bounds every numeric field inclusively, bar the one that cannot be', async () => {
+        const carrying: string[] = [];
+        const walk = (node: unknown, path: string): void => {
+            if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${path}[${i}]`));
+            if (node === null || typeof node !== 'object') return;
+            const held = node as Record<string, unknown>;
+            if ('exclusiveMinimum' in held || 'exclusiveMaximum' in held) carrying.push(path);
+            for (const [key, value] of Object.entries(held)) walk(value, `${path}.${key}`);
+        };
+        for (const tool of await listTools()) walk(tool.inputSchema, tool.name);
+        expect(carrying).toEqual(['update_book.properties.series_number']);
+    });
+
     it('points only at docs resources that exist', async () => {
         const res = await app().request(
             'http://localhost:6060/mcp',

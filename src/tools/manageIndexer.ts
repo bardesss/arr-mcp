@@ -401,7 +401,7 @@ const ManageIndexerInput = z.object({
     id: z.coerce
         .number()
         .int()
-        .positive()
+        .min(1)
         .optional()
         .describe('The indexer id from get_indexers: 21 for a row shown as prowlarr:21. Every action but add needs it.'),
     definition: z
@@ -495,7 +495,7 @@ const DeleteIndexerInput = z.object({
     id: z.coerce
         .number()
         .int()
-        .positive()
+        .min(1)
         .describe('The indexer id from get_indexers: 21 for a row shown as prowlarr:21.')
 });
 
