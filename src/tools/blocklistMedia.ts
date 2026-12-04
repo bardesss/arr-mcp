@@ -74,7 +74,7 @@ const BlocklistMediaInput = z.object({
     service: targetInput(TARGET).service.default('seerr'),
     action: z.enum(['add', 'remove']).describe('add, or remove[[seerr:  (on Seerr destructive: it also deletes its record of the title)]].'),
     id: z
-        .union([z.number().int().positive(), z.string().min(1)])
+        .union([z.number().int().min(1), z.string().min(1)])
         .describe(
             "The title's {{or: seerr|radarr=TMDB id (seerr, radarr); sonarr=TVDB id (sonarr); lidarr=MusicBrainz artist id (lidarr)}}, from `ids` on a search_media or get_media_details record."
         ),
