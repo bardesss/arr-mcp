@@ -56,6 +56,8 @@ export type RawPlexItem = {
     duration?: number;
     viewOffset?: number;
     viewCount?: number;
+    /** The signed-in user's own rating, 0 to 10. Absent when they never rated it. */
+    userRating?: number;
     lastViewedAt?: number;
     /** `/status/sessions/history/all` only: documented and widely observed
      *  as the field history rows actually carry, unlike `lastViewedAt`.
@@ -626,6 +628,7 @@ export class PlexAdapter
                 ...(item.ratingKey === undefined ? {} : { itemId: item.ratingKey }),
                 ...(watched === undefined ? {} : { watched }),
                 ...(item.viewCount === undefined ? {} : { playCount: item.viewCount }),
+                ...(item.userRating === undefined ? {} : { userRating: item.userRating }),
                 ...(lastPlayed === undefined ? {} : { lastPlayed }),
                 ...(kind === 'series' && item.leafCount === 0 ? { empty: true as const } : {})
             }
@@ -810,6 +813,7 @@ export class PlexAdapter
             title: this.#fence('title', item.title ?? ''),
             ...(item.year === undefined ? {} : { year: item.year }),
             ...(item.summary === undefined ? {} : { overview: this.#fence('summary', item.summary) }),
+            ...(item.userRating === undefined ? {} : { userRating: item.userRating }),
             ...(file?.size === undefined ? {} : { sizeBytes: file.size }),
             ...(file?.file === undefined ? {} : { path: this.#fence('file', file.file) }),
             ids: externalIds(item)

@@ -1384,6 +1384,8 @@ export type MediaDetails = {
     ids: { tmdb?: number; tvdb?: number; imdb?: string; mbid?: string };
     /** Flattened from each service's nested shape to `source → value`. */
     ratings?: Record<string, number>;
+    /** Plex only: the signed-in user's own rating, 0 to 10. */
+    userRating?: number;
     episodes?: EpisodeSummary[];
     episodeCount?: number;
     episodesTruncated?: boolean;
