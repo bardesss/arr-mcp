@@ -4,6 +4,8 @@ import { instanceId, isMultiInstance } from './instances.ts';
 import { describeSource, isEnvReference, secretSource, type SecretField, type SecretSource } from './secretSources.ts';
 import {
     ConfigSchema,
+    INSTANCE_NAME_RULE,
+    instanceNameIsValid,
     MediaServerIdSchema,
     mediaServersIn,
     MULTI_INSTANCE,
@@ -222,6 +224,17 @@ export function addInstance(
 
     if (entries.length > 0 && opts.name === undefined) {
         throw new ConfigEditError(`Name the new ${opts.type} instance: several cannot share one name.`);
+    }
+
+    // Checked here, by name, rather than left to `validate` below: that reports
+    // a zod issue against its path, so a space in a name arrived as
+    // "services.sonarr.1.name: ..." in a dialog with no paths on it (#757).
+    // Both names first, so a bad one is not hidden behind the rename guard.
+    if (opts.name !== undefined && !instanceNameIsValid(opts.name)) {
+        throw new ConfigEditError(`The instance name "${opts.name}" ${INSTANCE_NAME_RULE}.`);
+    }
+    if (opts.renameExistingTo !== undefined && opts.renameExistingTo !== '' && !instanceNameIsValid(opts.renameExistingTo)) {
+        throw new ConfigEditError(`The name for the existing instance, "${opts.renameExistingTo}", ${INSTANCE_NAME_RULE}.`);
     }
 
     // The rename this can force, made explicit. The existing instance's id is

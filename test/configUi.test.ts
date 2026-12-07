@@ -814,6 +814,10 @@ describe('adding an instance', () => {
             expect(dialogOf(page)).toContain('value="hd"');
         });
 
+        /**
+         * In a sentence naming the field, not as a zod issue against its path:
+         * "services.radarr.1.name:" means nothing in a dialog with no paths on it.
+         */
         it('names the characters an instance name may use', async () => {
             await seed('  radarr:\n  - name: hd\n    url: http://192.0.2.10:7878\n    api_key: k\n');
             await signIn();
@@ -824,7 +828,28 @@ describe('adding an instance', () => {
             );
 
             expect(res.status).toBe(400);
-            expect(dialogOf(await res.text())).toContain('letters, digits, dashes or underscores');
+            const dialog = dialogOf(await res.text());
+            expect(dialog).toContain('The instance name &quot;four k&quot; may use letters, digits, dashes and underscores');
+            expect(dialog).not.toContain('services.radarr');
+        });
+
+        /** The rename field has its own name in its own message, for the same reason. */
+        it('names the characters the rename may use, before the rename guard', async () => {
+            await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const res = await call(
+                '/ui/config/add',
+                form({
+                    csrf: await csrfFrom(),
+                    ...addForm({ name: '4k', rename_existing_to: 'my hd', url: 'http://192.0.2.11:7878' })
+                })
+            );
+
+            expect(res.status).toBe(400);
+            const dialog = dialogOf(await res.text());
+            expect(dialog).toContain('The name for the existing instance, &quot;my hd&quot;, may use letters');
+            expect(dialog).not.toContain('services.radarr');
         });
 
         /** The dialog's own Test, unscripted: the same dialog, so the same rule. */
