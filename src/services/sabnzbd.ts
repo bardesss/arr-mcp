@@ -658,7 +658,10 @@ function fenceLineWithinBytes(
  * both line count and fenced JSON byte budget per slot (with page-level
  * budgeting applied in `get_history`).
  */
-function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
+function extractDownloadLog(
+    stageLog: unknown,
+    service: string
+): { lines: string[]; serversStart?: number } | undefined {
     if (!Array.isArray(stageLog)) return undefined;
     const stages: Array<{ name: string; parts: string[] }> = [];
     for (const stage of stageLog) {
@@ -740,6 +743,7 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
     // `Servers` are present, so at least one provider line plus a truncation marker always
     // survive even when `Download` has 49+ lines or multibyte text.
     let remainingServersStages = stages.filter(s => s.name === 'servers').length;
+    let serversStartIndex: number | undefined;
     for (const stage of stages) {
         const reserveForLaterServers = stage.name === 'download' && hasServersStage && remainingServersStages > 0;
         if (stage.name === 'servers') remainingServersStages -= 1;
@@ -748,21 +752,26 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
             : MAX_DOWNLOAD_LOG_SLOT_BYTES;
         const stageLineLimit = reserveForLaterServers ? MAX_DOWNLOAD_LOG_LINES - 2 : MAX_DOWNLOAD_LOG_LINES;
         const stageStartIndex = lines.length;
+        const protectIndex =
+            stage.name === 'servers' && serversStartIndex !== undefined ? serversStartIndex : stageStartIndex;
 
         let hitStageLimit = false;
         for (const cleaned of stage.parts) {
             const comma = lines.length > 0 ? 1 : 0;
             const available = stageByteLimit - usedBytes - comma;
             if (lines.length >= stageLineLimit || available <= 0) {
-                appendOmissionMarker(stageByteLimit, stageLineLimit, stageStartIndex);
+                appendOmissionMarker(stageByteLimit, stageLineLimit, protectIndex);
                 hitStageLimit = true;
                 break;
             }
             const fitted = fenceLineWithinBytes(cleaned, service, 'stage_log', available);
             if (fitted === null) {
-                appendOmissionMarker(stageByteLimit, stageLineLimit, stageStartIndex);
+                appendOmissionMarker(stageByteLimit, stageLineLimit, protectIndex);
                 hitStageLimit = true;
                 break;
+            }
+            if (stage.name === 'servers' && serversStartIndex === undefined) {
+                serversStartIndex = lines.length;
             }
             lines.push(fitted.fenced);
             lineBytes.push(fitted.jsonBytes);
@@ -771,7 +780,13 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         }
         if (hitStageLimit && !reserveForLaterServers) break;
     }
-    return lines.length > 0 ? lines : undefined;
+    if (lines.length === 0) return undefined;
+    return {
+        lines,
+        ...(serversStartIndex !== undefined && serversStartIndex < lines.length
+            ? { serversStart: serversStartIndex }
+            : {})
+    };
 }
 
 export class SabnzbdAdapter
@@ -1284,7 +1299,7 @@ export class SabnzbdAdapter
                               Number.POSITIVE_INFINITY
                           )?.fenced
                         : undefined;
-                const downloadLog = status === 'failed' ? extractDownloadLog(s.stage_log, this.id) : undefined;
+                const extractedLog = status === 'failed' ? extractDownloadLog(s.stage_log, this.id) : undefined;
                 return [
                     {
                         service: this.id,
@@ -1294,7 +1309,14 @@ export class SabnzbdAdapter
                         rawEvent: s.status ?? 'unknown',
                         title: fenceText(s.name ?? '', { service: this.id, field: 'name' }),
                         ...(reason === undefined ? {} : { reason }),
-                        ...(downloadLog === undefined ? {} : { downloadLog })
+                        ...(extractedLog === undefined
+                            ? {}
+                            : {
+                                  downloadLog: extractedLog.lines,
+                                  ...(extractedLog.serversStart === undefined
+                                      ? {}
+                                      : { downloadLogServersStart: extractedLog.serversStart })
+                              })
                     }
                 ];
             });

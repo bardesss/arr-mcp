@@ -946,6 +946,8 @@ export type HistoryEntry = {
     reason?: string; // fenced
     /** SABnzbd only: fenced and URL-scrubbed Download/Servers stage lines from `stage_log`. Trimmed below `detail: full`. */
     downloadLog?: string[];
+    /** Internal: index in `downloadLog` where `Servers` lines begin so `get_history` preserves provider breakdown under page budgeting. Never returned by get_history. */
+    downloadLogServersStart?: number;
     /** `grabbed` only. Not fenced: an opaque id, not prose, and future
      *  release-grab tooling needs it verbatim. */
     guid?: string;

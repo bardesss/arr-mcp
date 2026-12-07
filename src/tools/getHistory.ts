@@ -194,6 +194,54 @@ function formatHistorySummary(result: {
     );
 }
 
+function fitLogLines(
+    stageLines: readonly string[],
+    budget: number
+): { kept: string[]; usedBytes: number } {
+    const kept: string[] = [];
+    const keptBytes: number[] = [];
+    let remaining = budget;
+    let usedBytes = 0;
+    let omitted = false;
+    for (let idx = 0; idx < stageLines.length; idx += 1) {
+        const line = stageLines[idx]!;
+        if (remaining <= 0) {
+            omitted = true;
+            break;
+        }
+        const fitted = trimFencedLine(line, remaining);
+        if (fitted === null) {
+            omitted = true;
+            break;
+        }
+        kept.push(fitted.line);
+        keptBytes.push(fitted.emittedBytes);
+        usedBytes += fitted.emittedBytes;
+        remaining -= fitted.emittedBytes;
+        if (fitted.line !== line) {
+            if (idx < stageLines.length - 1) omitted = true;
+            break;
+        }
+    }
+    if (omitted && kept.length > 0 && !kept[kept.length - 1]!.endsWith('…[truncated]<</>>')) {
+        while (kept.length > 0) {
+            const lastIdx = kept.length - 1;
+            const lastAllowed = keptBytes[lastIdx]! + remaining;
+            const marked = markFencedLineTruncated(kept[lastIdx]!, lastAllowed);
+            if (marked !== null) {
+                usedBytes += marked.emittedBytes - keptBytes[lastIdx]!;
+                kept[lastIdx] = marked.line;
+                break;
+            }
+            const removedBytes = keptBytes.pop()!;
+            kept.pop();
+            usedBytes -= removedBytes;
+            remaining += removedBytes;
+        }
+    }
+    return { kept, usedBytes };
+}
+
 function budgetPageFailureDiagnostics(
     items: HistoryEntry[],
     detail: DetailLevel,
@@ -205,7 +253,8 @@ function budgetPageFailureDiagnostics(
         degraded: string[];
         counts: Record<string, number>;
         totalIsUpperBound?: true;
-    }
+    },
+    serversStartByIndex: readonly (number | undefined)[] = []
 ): { items: HistoryEntry[]; note?: string } {
     let remainingReasonRows = items.reduce((n, item) => n + (hasDownloadClientFailureReason(item) ? 1 : 0), 0);
     let remainingLogRows =
@@ -296,53 +345,49 @@ function budgetPageFailureDiagnostics(
     }
 
     // Pass 2: budget `downloadLog` across remaining room (including per-row field/label
-    // overhead) and preserve a `…[truncated]` marker whenever lines are omitted.
+    // overhead), reserving room for trailing `Servers` lines when present so long
+    // `Download` lines do not erase the per-server breakdown on large pages.
     let remainingLogBytes = Math.min(
         MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES,
         Math.max(0, availableDiagnosticBytes - totalReasonUsed)
     );
-    const budgetedItems = afterReasons.map(item => {
+    const budgetedItems = afterReasons.map((item, itemIdx) => {
         if (item.downloadLog === undefined || item.downloadLog.length === 0 || remainingLogRows <= 0) return item;
         const rowBudget = Math.floor(remainingLogBytes / remainingLogRows);
         remainingLogRows -= 1;
-        let rowRemaining = rowBudget - DOWNLOAD_LOG_ROW_FIXED_OVERHEAD;
-        const kept: string[] = [];
-        const keptBytes: number[] = [];
-        let rowUsed = 0;
-        let omittedLines = false;
-        for (let idx = 0; idx < item.downloadLog.length; idx += 1) {
-            const line = item.downloadLog[idx]!;
-            if (rowRemaining <= 0) {
-                omittedLines = true;
-                break;
+        const rowRemaining = rowBudget - DOWNLOAD_LOG_ROW_FIXED_OVERHEAD;
+        const serversStart = serversStartByIndex[itemIdx];
+
+        let kept: string[];
+        let rowUsed: number;
+        if (rowRemaining <= 0) {
+            kept = [];
+            rowUsed = 0;
+        } else if (serversStart !== undefined && serversStart > 0 && serversStart < item.downloadLog.length) {
+            const totalRowBytes = item.downloadLog.reduce((sum, l) => sum + emittedFencedLineBytes(l), 0);
+            if (totalRowBytes <= rowRemaining) {
+                kept = item.downloadLog;
+                rowUsed = totalRowBytes;
+            } else {
+                const downloadLines = item.downloadLog.slice(0, serversStart);
+                const serverLines = item.downloadLog.slice(serversStart);
+                const firstServerBytes = emittedFencedLineBytes(serverLines[0]!);
+                const allServersBytes = serverLines.reduce((sum, l) => sum + emittedFencedLineBytes(l), 0);
+                const serverReserve = Math.min(
+                    allServersBytes,
+                    Math.max(Math.floor(rowRemaining / 2), Math.min(firstServerBytes, rowRemaining))
+                );
+                const dlFit = fitLogLines(downloadLines, rowRemaining - serverReserve);
+                const srvFit = fitLogLines(serverLines, rowRemaining - dlFit.usedBytes);
+                kept = [...dlFit.kept, ...srvFit.kept];
+                rowUsed = dlFit.usedBytes + srvFit.usedBytes;
             }
-            const fitted = trimFencedLine(line, rowRemaining);
-            if (fitted === null) {
-                omittedLines = true;
-                break;
-            }
-            kept.push(fitted.line);
-            keptBytes.push(fitted.emittedBytes);
-            rowUsed += fitted.emittedBytes;
-            rowRemaining -= fitted.emittedBytes;
-            if (fitted.line !== line) break;
+        } else {
+            const fit = fitLogLines(item.downloadLog, rowRemaining);
+            kept = fit.kept;
+            rowUsed = fit.usedBytes;
         }
-        if (omittedLines && kept.length > 0 && !kept[kept.length - 1]!.endsWith('…[truncated]<</>>')) {
-            while (kept.length > 0) {
-                const lastIdx = kept.length - 1;
-                const lastAllowed = keptBytes[lastIdx]! + rowRemaining;
-                const marked = markFencedLineTruncated(kept[lastIdx]!, lastAllowed);
-                if (marked !== null) {
-                    rowUsed += marked.emittedBytes - keptBytes[lastIdx]!;
-                    kept[lastIdx] = marked.line;
-                    break;
-                }
-                const removedBytes = keptBytes.pop()!;
-                kept.pop();
-                rowUsed -= removedBytes;
-                rowRemaining += removedBytes;
-            }
-        }
+
         if (kept.length === 0) {
             omittedAnyDiagnostic = true;
             const { downloadLog: _dropped, ...rest } = item;
@@ -369,7 +414,11 @@ const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
             ...(h.mediaId === undefined ? {} : { mediaId: h.mediaId })
         };
     }
-    const { qualityInfo: _qualityInfo, ...publicEntry } = h;
+    const {
+        qualityInfo: _qualityInfo,
+        downloadLogServersStart: _downloadLogServersStart,
+        ...publicEntry
+    } = h;
     if (detail === 'full') return publicEntry;
     const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, downloadLog: _downloadLog, ...rest } = publicEntry;
     return rest;
@@ -499,6 +548,7 @@ export async function buildGetHistory(
 
     const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
     const shaped = applyLimit(items, opts.limit, opts.offset, total);
+    const serversStartByIndex = shaped.items.map(i => i.downloadLogServersStart);
     const projected = shaped.items.map(i => project(i, opts.detail));
     const envelope = {
         total: shaped.total,
@@ -509,7 +559,7 @@ export async function buildGetHistory(
         counts,
         ...(atMost ? { totalIsUpperBound: true as const } : {})
     };
-    const budgeted = budgetPageFailureDiagnostics(projected, opts.detail, envelope);
+    const budgeted = budgetPageFailureDiagnostics(projected, opts.detail, envelope, serversStartByIndex);
     return {
         ...shaped,
         items: budgeted.items,

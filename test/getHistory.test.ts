@@ -714,6 +714,17 @@ describe('SABnzbd history', () => {
                                     actions: [`${'M'.repeat(932)}=1 MB`, 's2.example.test=1 MB', 's3.example.test=1 MB']
                                 }
                             ]
+                        },
+                        {
+                            nzo_id: 'SABnzbd_nzo_dup_srv_stage',
+                            name: 'Long.Download.And.Duplicate.Servers.Stages',
+                            status: 'Failed',
+                            completed: 1_788_000_456,
+                            stage_log: [
+                                { name: 'Download', actions: ['映'.repeat(2500)] },
+                                { name: 'Servers', actions: [`${'P'.repeat(974)}=1 MB`] },
+                                { name: 'Servers', actions: ['second.example.test=1 MB'] }
+                            ]
                         }
                     ]
                 }
@@ -736,9 +747,53 @@ describe('SABnzbd history', () => {
         expect(longDownloadWithServers[3]?.downloadLog?.[1]).toMatch(/…\[truncated\]<<\/>>$/);
         expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[3]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
         // Two Servers lines whose combined length leaves no room for a standalone marker still keep the first provider.
-        expect(longDownloadWithServers[4]?.downloadLog?.some(l => l.includes('MMMM'))).toBe(true);
-        expect(longDownloadWithServers[4]?.downloadLog?.at(-1)).toMatch(/…\[truncated\]<<\/>>$/);
+        expect(longDownloadWithServers[4]?.downloadLog).toHaveLength(2);
+        expect(longDownloadWithServers[4]?.downloadLog?.[1]).toContain('MMMM');
+        expect(longDownloadWithServers[4]?.downloadLog?.[1]).toMatch(/…\[truncated\]<<\/>>$/);
         expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[4]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+        // Duplicate Servers stages still protect the first Servers provider line from being popped.
+        expect(longDownloadWithServers[5]?.downloadLog).toHaveLength(2);
+        expect(longDownloadWithServers[5]?.downloadLog?.[1]).toContain('PPPP');
+        expect(longDownloadWithServers[5]?.downloadLog?.[1]).toMatch(/…\[truncated\]<<\/>>$/);
+        expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[5]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+
+        // Page-level budgeting through the registered tool must keep at least one `Servers` provider
+        // line on every row even when each row starts with a 640-character `Download` line.
+        const hundredLongDlWithServer = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_page_srv_${i}`,
+                            name: `Release.${i}`,
+                            status: 'Failed',
+                            fail_message: 'Aborted, cannot be completed',
+                            completed: 1_788_000_500 + i,
+                            stage_log: [
+                                { name: 'Download', actions: [`Downloaded: ${'D'.repeat(628)}`] },
+                                { name: 'Servers', actions: [`news${i}.example.test=250 MB`] }
+                            ]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(hundredLongDlWithServer, 40_000);
+        const pageServerItems = (
+            hundredLongDlWithServer.structuredContent as {
+                items: Array<Record<string, unknown> & { downloadLog?: string[] }>;
+            }
+        ).items;
+        expect(pageServerItems).toHaveLength(100);
+        for (const item of pageServerItems) {
+            expect(Object.hasOwn(item, 'downloadLogServersStart')).toBe(false);
+            expect(item.downloadLog?.some(l => /news\d+\.example\.test=250 MB/.test(l))).toBe(true);
+            expect(item.downloadLog?.[0]).toMatch(/…\[truncated\]<<\/>>$/);
+        }
+        expect(hundredLongDlWithServer.content[0]?.text).toContain('news99.example.test=250 MB');
+        expect(hundredLongDlWithServer.content[0]?.text).toContain('news0.example.test=250 MB');
 
         // Maximum page size (500 rows across 5 named SABnzbd instances) stays within 40,000 tokens
         // for both short-title diagnostic rows and near-ceiling rows that emit the omission `note`.
