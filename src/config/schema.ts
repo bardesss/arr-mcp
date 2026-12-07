@@ -113,6 +113,17 @@ const InstanceNameSchema = z
     .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, 'must be letters, digits, dashes or underscores, starting with one');
 
 /**
+ * The same rule as a sentence, for the places that report it to a person rather
+ * than against a path. `validate` prefixes a zod issue with where it sat, and
+ * "services.sonarr.1.name:" in front of a config UI dialog says nothing to the
+ * person who typed a space (#757).
+ */
+export const INSTANCE_NAME_RULE =
+    'may use letters, digits, dashes and underscores, and must start with a letter or digit';
+
+export const instanceNameIsValid = (name: string): boolean => InstanceNameSchema.safeParse(name).success;
+
+/**
  * Names are compared case-insensitively because `4K` and `4k` naming two
  * different Radarrs is a typo every time, never an intention.
  *
