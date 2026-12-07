@@ -675,7 +675,7 @@ describe('get_client_settings', () => {
         expect(JSON.stringify(result)).not.toContain(SERVER_PASS);
     });
 
-    it('validates and strips misconfigured host, name, and displayname credentials, avoids double ports, and rejects non-numeric coercions', async () => {
+    it('validates hosts, dates, and quotas strictly, scrubs URLs in labels, avoids double ports, and rejects non-numeric coercions', async () => {
         const h = harness({
             servers: [
                 {
@@ -693,8 +693,8 @@ describe('get_client_settings', () => {
                     quota: `unlimited https://billing.example.test/?apikey=${PASSKEY}`
                 },
                 {
-                    name: `user:${SERVER_PASS}@news.example.test:563`,
-                    displayname: `user:${SERVER_PASS}@news.example.test:563`,
+                    name: `nntps://user:${SERVER_PASS}@news.example.test:563`,
+                    displayname: 'Primary Server',
                     host: `nntps://user:${SERVER_PASS}@news.example.test:563`,
                     port: 563,
                     ssl: 1,
@@ -703,12 +703,12 @@ describe('get_client_settings', () => {
                     connections: 4,
                     optional: 0,
                     retention: 0,
-                    expire_date: '',
+                    expire_date: '0001-01-01',
                     quota: '500\nGB'
                 },
                 {
-                    name: `user%3A${SERVER_PASS}%40news.example.test`,
-                    displayname: `user%3A${SERVER_PASS}%40news.example.test`,
+                    name: 'bad-host-encoded',
+                    displayname: 'Encoded Host',
                     host: `user%3A${SERVER_PASS}%40news.example.test`,
                     port: 563,
                     ssl: 1,
@@ -717,8 +717,8 @@ describe('get_client_settings', () => {
                     connections: 4,
                     optional: 0,
                     retention: 0,
-                    expire_date: '',
-                    quota: ''
+                    expire_date: '2027-02-30',
+                    quota: -5
                 },
                 {
                     name: 'bad-host-path-at',
@@ -732,7 +732,7 @@ describe('get_client_settings', () => {
                     optional: 0,
                     retention: 0,
                     expire_date: '',
-                    quota: ''
+                    quota: '1i'
                 },
                 {
                     name: 'bad-host-query-at',
@@ -746,7 +746,7 @@ describe('get_client_settings', () => {
                     optional: 0,
                     retention: 0,
                     expire_date: '',
-                    quota: ''
+                    quota: '500iB'
                 },
                 {
                     name: 'trailing-dot',
@@ -760,11 +760,11 @@ describe('get_client_settings', () => {
                     optional: 0,
                     retention: 0,
                     expire_date: '',
-                    quota: ''
+                    quota: '500 GiB'
                 },
                 {
                     name: 'Provider@Home',
-                    displayname: `My server user:my p@ss ${SERVER_PASS}@news.example.test (EU)`,
+                    displayname: 'News@EU',
                     host: 'nntps://news.example.test/foo/..',
                     port: 563,
                     ssl: 1,
@@ -777,8 +777,8 @@ describe('get_client_settings', () => {
                     quota: ''
                 },
                 {
-                    name: `user%3Apass%2F${SERVER_PASS}%2B1%40news.example.test`,
-                    displayname: `user:${SERVER_PASS}%40news.example.test`,
+                    name: 'query-host',
+                    displayname: `${'<'.repeat(800)}😀`,
                     host: 'nntps://news.example.test?',
                     port: 563,
                     ssl: 1,
@@ -791,8 +791,8 @@ describe('get_client_settings', () => {
                     quota: ''
                 },
                 {
-                    name: `user%3A${SERVER_PASS}@news.example.test (US)`,
-                    displayname: 'News@EU',
+                    name: 'trailing-slash-host',
+                    displayname: 'Trailing Slash Host',
                     host: 'nntps://news.example.test/',
                     port: 563,
                     ssl: 1,
@@ -805,8 +805,8 @@ describe('get_client_settings', () => {
                     quota: ''
                 },
                 {
-                    name: `:${SERVER_PASS}@news.example.test`,
-                    displayname: `%3A${SERVER_PASS}%40news.example.test`,
+                    name: 'backslash-host',
+                    displayname: 'Backslash Host',
                     host: 'https://other.example.test\\path@news.example.test',
                     port: 563,
                     ssl: 1,
@@ -817,104 +817,6 @@ describe('get_client_settings', () => {
                     retention: 0,
                     expire_date: `user:${SERVER_PASS}@news.example.test`,
                     quota: `user:${SERVER_PASS}@news.example.test`
-                },
-                {
-                    name: `nntps://user:my ${SERVER_PASS}@news.example.test`,
-                    displayname: `user:my pass:${SERVER_PASS}@news.example.test`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 10,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '2027-02-30',
-                    quota: -5
-                },
-                {
-                    name: `"user:my ${SERVER_PASS}@news.example.test" and <user2:my ${SERVER_PASS}@news2.example.test>`,
-                    displayname: `Failed at 12:30 from Backup@news.example.test; user:my ${SERVER_PASS}@localhost (EU); user:my ${SERVER_PASS}@[2001:db8::1]:563`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 11,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '0001-01-01',
-                    quota: '1i'
-                },
-                {
-                    name: `https://user1:part@word ${SERVER_PASS}@indexer.example.test/api?apikey=${PASSKEY}`,
-                    displayname: `http://news1.example.test:563 https://user:my ${SERVER_PASS}@indexer.example.test/api?apikey=${PASSKEY}`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 12,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '',
-                    quota: '500iB'
-                },
-                {
-                    name: `{user:my ${SERVER_PASS}@news.example.test} and \`user2:my ${SERVER_PASS}@news2.example.test:563.\` and user:my ${SERVER_PASS} @news3.example.test`,
-                    displayname: `Error from user:my ${SERVER_PASS}@news.example.test: refused; user:p@${SERVER_PASS} foo:bar tail@news2.example.test; Aborted - https://sabnzbd.org/not-complete reported by Backup@news3.example.test`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 13,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '',
-                    quota: '500 GiB'
-                },
-                {
-                    name: `https://user:p@word.example.test ${SERVER_PASS}@news.example.test/api?apikey=${PASSKEY}`,
-                    displayname: `https://user:1234/my ${SERVER_PASS}@indexer.example.test/api?apikey=${PASSKEY} and https://my user:${SERVER_PASS}@indexer2.example.test/api?apikey=${PASSKEY}`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 14,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '',
-                    quota: ''
-                },
-                {
-                    name: `a@news.example.test,user2:another ${SERVER_PASS}@news2.example.test;user3:third ${SERVER_PASS}@news3.example.test`,
-                    displayname: `http://news1.example.test:563 reported by Backup@news2.example.test; user:a://b ${SERVER_PASS}@news3.example.test; user:pass@ ${SERVER_PASS} a:tail@news4.example.test`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 15,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '',
-                    quota: ''
-                },
-                {
-                    name: 'angle-label',
-                    displayname: `${'<'.repeat(800)}😀`,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 16,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '',
-                    quota: ''
                 }
             ]
         });
@@ -934,98 +836,32 @@ describe('get_client_settings', () => {
         expect(servers[0]!.quota).toBeNull();
         // Scheme+authority host extracts host:port and text output does not double-append `:563`.
         expect(servers[1]!.host).toBe('news.example.test:563');
-        expect(servers[1]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test:563<</>>');
-        expect(servers[1]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test:563<</>>');
         expect(result.content[0]?.text).not.toContain('news.example.test:563:563');
+        // Years 0001-0099 validate without Date.UTC remapping; newline quota returns null.
+        expect(servers[1]!.expire_date).toBe('0001-01-01');
         expect(servers[1]!.quota).toBeNull();
-        // Unparseable or path/query-bearing hosts return null instead of echoing fragments.
+        // Unparseable hosts, invalid calendar dates, negative quotas, and incomplete units return null.
         expect(servers[2]!.host).toBeNull();
+        expect(servers[2]!.expire_date).toBeNull();
+        expect(servers[2]!.quota).toBeNull();
         expect(servers[3]!.host).toBeNull();
+        expect(servers[3]!.quota).toBeNull();
         expect(servers[4]!.host).toBeNull();
-        // Trailing-dot DNS hostname and ordinary displaynames containing `@` stay intact.
+        expect(servers[4]!.quota).toBeNull();
+        // Trailing-dot DNS hostname, ordinary `@` labels, and valid GiB quota stay intact.
         expect(servers[5]!.host).toBe('news.example.test.');
         expect(servers[5]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News @ EU<</>>');
-        // Ordinary compact `Provider@Home` / `News@EU` labels survive, while embedded credentials are stripped.
+        expect(servers[5]!.quota).toBe('500 GiB');
         expect(servers[6]!.name).toBe('<<untrusted:sabnzbd.server.name>>Provider@Home<</>>');
-        expect(servers[6]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>My server news.example.test (EU)<</>>');
+        expect(servers[6]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News@EU<</>>');
         expect(servers[6]!.host).toBeNull();
-        expect(servers[7]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test<</>>');
-        expect(servers[7]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test<</>>');
+        // `<`-heavy server displayname truncates without splitting `\u003c`; query/backslash hosts return null.
         expect(servers[7]!.host).toBeNull();
-        expect(servers[8]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test (US)<</>>');
-        expect(servers[8]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News@EU<</>>');
+        expect(String(servers[7]!.displayname)).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
         expect(servers[8]!.host).toBe('news.example.test');
-        // Empty-username credentials are stripped, backslash path hosts return null, and credential-bearing quota/expire_date return null.
-        expect(servers[9]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test<</>>');
-        expect(servers[9]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test<</>>');
         expect(servers[9]!.host).toBeNull();
         expect(servers[9]!.expire_date).toBeNull();
         expect(servers[9]!.quota).toBeNull();
-        // Scheme-prefixed spaced password, multi-colon spaced password, invalid calendar date, and negative quota.
-        expect(servers[10]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test<</>>');
-        expect(servers[10]!.expire_date).toBeNull();
-        expect(servers[10]!.quota).toBeNull();
-        // Multiple wrapped credentials on one line, clock timestamp preserved, localhost (EU), and bracketed IPv6 with spaces.
-        expect(servers[11]!.name).toBe('<<untrusted:sabnzbd.server.name>>"news.example.test" and \\u003cnews2.example.test\\u003e<</>>');
-        expect(servers[11]!.displayname).toBe(
-            '<<untrusted:sabnzbd.server.displayname>>Failed at 12:30 from Backup@news.example.test; localhost (EU); [2001:db8::1]:563<</>>'
-        );
-        // Years 0001-0099 validate without Date.UTC remapping; incomplete quota units like `1i` / `500iB` return null.
-        expect(servers[11]!.expire_date).toBe('0001-01-01');
-        expect(servers[11]!.quota).toBeNull();
-        expect(servers[12]!.quota).toBeNull();
-        // Spaced URL userinfo with internal `@` and second URL after `host:port` both scrub secrets and API keys.
-        expect(String(servers[12]!.name)).not.toContain('word');
-        expect(String(servers[12]!.displayname)).toContain('http://news1.example.test:563');
-        // Braces, backticks, space before `@`, trailing `:`/`.`, intermediate colon after `user:p@ss`, and kept sabnzbd.org URL.
-        expect(servers[13]!.name).toBe(
-            '<<untrusted:sabnzbd.server.name>>{news.example.test} and `news2.example.test:563.` and news3.example.test<</>>'
-        );
-        expect(servers[13]!.displayname).toBe(
-            '<<untrusted:sabnzbd.server.displayname>>Error from news.example.test: refused; news2.example.test; Aborted - https://sabnzbd.org/... reported by Backup@news3.example.test<</>>'
-        );
-        expect(servers[13]!.quota).toBe('500 GiB');
-        // Dotted host inside spaced URL password, single-label numeric `user:1234/my`, and spaced username before `:`.
-        expect(String(servers[14]!.name)).not.toContain('word.example.test');
-        expect(String(servers[14]!.displayname)).not.toContain('1234/my');
-        // Comma/semicolon-joined credentials without spaces, benign bare `http://host:port`, `user:a://b`, and empty-host `user:pass@`.
-        expect(servers[15]!.name).toBe(
-            '<<untrusted:sabnzbd.server.name>>a@news.example.test,news2.example.test;news3.example.test<</>>'
-        );
-        expect(servers[15]!.displayname).toBe(
-            '<<untrusted:sabnzbd.server.displayname>>http://news1.example.test:563 reported by Backup@news2.example.test; news3.example.test; news4.example.test<</>>'
-        );
-        // `<`-heavy server displayname truncates without splitting `\u003c`.
-        expect(String(servers[16]!.displayname)).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
-    });
-
-    it('scrubs repeated ordinary `@` labels and trailing-punctuation runs in linear time without quadratic slowdown', async () => {
-        const manyOrdinaryLabels = Array.from({ length: 6_000 }, () => 'a@1.1').join(' ');
-        const punctStorm = `a@b ${','.repeat(12_000)}z@news.example.test ${'.'.repeat(12_000)}x`;
-        const h = harness({
-            servers: [
-                {
-                    name: manyOrdinaryLabels,
-                    displayname: punctStorm,
-                    host: 'news.example.test',
-                    port: 563,
-                    ssl: 1,
-                    enable: 1,
-                    priority: 0,
-                    connections: 4,
-                    optional: 0,
-                    retention: 0,
-                    expire_date: '',
-                    quota: ''
-                }
-            ]
-        });
-        const started = performance.now();
-        const result = await h.call('get_client_settings', {});
-        const elapsedMs = performance.now() - started;
-        expect(elapsedMs).toBeLessThan(1_000);
-        const servers = (result.structuredContent as unknown as { servers: Record<string, unknown>[] }).servers;
-        expect(String(servers[0]!.name)).toContain('a@1.1 a@1.1');
     });
 
     it.each([

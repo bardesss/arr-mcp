@@ -29,6 +29,8 @@ type GetHistoryResult = {
     counts: Record<string, number>;
     /** `total` is a ceiling, not a count. */
     totalIsUpperBound?: true;
+    /** Present when optional failure diagnostics had to be omitted for the response budget. */
+    note?: string;
 };
 
 const EventTypeSchema = z
@@ -167,13 +169,19 @@ const hasDownloadClientFailureReason = (item: HistoryEntry): boolean =>
     item.reason !== '' &&
     DOWNLOAD_CLIENT_HISTORY_SERVICES.has(item.service.split('/')[0] ?? '');
 
-function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel): HistoryEntry[] {
+const DIAGNOSTICS_OMITTED_NOTE =
+    'Some failure reasons or download logs were omitted to stay within the response size budget; pass a smaller `limit` to inspect them.';
+
+function budgetPageFailureDiagnostics(
+    items: HistoryEntry[],
+    detail: DetailLevel
+): { items: HistoryEntry[]; note?: string } {
     let remainingReasonRows = items.reduce((n, item) => n + (hasDownloadClientFailureReason(item) ? 1 : 0), 0);
     let remainingLogRows =
         detail === 'full'
             ? items.reduce((n, item) => n + (item.downloadLog !== undefined && item.downloadLog.length > 0 ? 1 : 0), 0)
             : 0;
-    if (remainingReasonRows === 0 && remainingLogRows === 0) return items;
+    if (remainingReasonRows === 0 && remainingLogRows === 0) return { items };
 
     // Measure actual page baseline (titles, timestamps, metadata, envelope) across both
     // `structuredContent` and `content[0].text` so diagnostics only consume remaining room.
@@ -200,12 +208,14 @@ function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel
 
     // Pass 1: budget failure reasons and carry any unused bytes forward to `downloadLog`.
     let totalReasonUsed = 0;
+    let omittedAnyDiagnostic = false;
     const afterReasons = items.map(item => {
         if (!hasDownloadClientFailureReason(item) || remainingReasonRows <= 0) return item;
         const reasonBudget = Math.floor(remainingReasonBytes / remainingReasonRows);
         remainingReasonRows -= 1;
         const fitted = trimFencedLine(item.reason!, reasonBudget);
         if (fitted === null) {
+            omittedAnyDiagnostic = true;
             const { reason: _dropped, ...rest } = item;
             return rest;
         }
@@ -214,7 +224,9 @@ function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel
         return fitted.line === item.reason ? item : { ...item, reason: fitted.line };
     });
 
-    if (remainingLogRows === 0) return afterReasons;
+    if (remainingLogRows === 0) {
+        return { items: afterReasons, ...(omittedAnyDiagnostic ? { note: DIAGNOSTICS_OMITTED_NOTE } : {}) };
+    }
 
     // Pass 2: budget `downloadLog` across the remaining room and preserve a truncation marker
     // whenever the page cap stops before the row's last stage line.
@@ -222,7 +234,7 @@ function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel
         MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES,
         Math.max(0, availableDiagnosticBytes - totalReasonUsed)
     );
-    return afterReasons.map(item => {
+    const budgetedItems = afterReasons.map(item => {
         if (item.downloadLog === undefined || item.downloadLog.length === 0 || remainingLogRows <= 0) return item;
         const rowBudget = Math.floor(remainingLogBytes / remainingLogRows);
         remainingLogRows -= 1;
@@ -266,6 +278,7 @@ function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel
         }
         remainingLogBytes = Math.max(0, remainingLogBytes - rowUsed);
         if (kept.length === 0) {
+            omittedAnyDiagnostic = true;
             const { downloadLog: _dropped, ...rest } = item;
             return rest;
         }
@@ -274,6 +287,7 @@ function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel
         }
         return { ...item, downloadLog: kept };
     });
+    return { items: budgetedItems, ...(omittedAnyDiagnostic ? { note: DIAGNOSTICS_OMITTED_NOTE } : {}) };
 }
 
 const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
@@ -418,12 +432,14 @@ export async function buildGetHistory(
     const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
     const shaped = applyLimit(items, opts.limit, opts.offset, total);
     const projected = shaped.items.map(i => project(i, opts.detail));
+    const budgeted = budgetPageFailureDiagnostics(projected, opts.detail);
     return {
         ...shaped,
-        items: budgetPageFailureDiagnostics(projected, opts.detail),
+        items: budgeted.items,
         degraded,
         counts,
-        ...(atMost ? { totalIsUpperBound: true as const } : {})
+        ...(atMost ? { totalIsUpperBound: true as const } : {}),
+        ...(budgeted.note === undefined ? {} : { note: budgeted.note })
     };
 }
 
@@ -575,7 +591,8 @@ export function registerGetHistory(server: McpServer, adapters: readonly Service
             const result = await buildGetHistory(adapters, opts);
             const summary =
                 `${result.returned} of ${result.totalIsUpperBound ? 'at most ' : ''}${result.total} history entr${result.returned === 1 ? 'y' : 'ies'}` +
-                unreachableTail(result.degraded);
+                unreachableTail(result.degraded) +
+                (result.note === undefined ? '' : ` ${result.note}`);
 
             return { content: [{ type: 'text', text: listText(summary, result.items, historyLine) }], structuredContent: result };
         }
