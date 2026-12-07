@@ -207,7 +207,7 @@ function appendMarkerWithoutCutting(
 }
 
 /** Matches a complete SABnzbd `Servers` byte-count suffix (`=<number> [K|M|G|T|P|E]B`), distinguishing entry boundaries from commas inside a server display name. */
-const SERVER_USAGE_VALUE = /=\s*\d+(?:[.,]\d+)?\s*(?:[KMGTPE]i?)?B$/i;
+const SERVER_USAGE_VALUE = /=\d+(?:[.,]\d+)? [KMGTPE]?B$/;
 
 /**
  * Fits the longest complete leading `, `-separated provider prefix of a single
@@ -230,7 +230,7 @@ function fitCommaSeparatedServerLine(
     if (rawParts.length < 2) return null;
 
     // Recombine parts split inside a display name (e.g. `Main, west=1.0 MB`) until
-    // the accumulated segment closes with a usage value (`=<digits>...`).
+    // the accumulated segment closes with a complete SABnzbd byte-count suffix.
     const entries: string[] = [];
     let current = '';
     for (const part of rawParts) {
