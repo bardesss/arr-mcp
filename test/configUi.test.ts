@@ -739,6 +739,133 @@ describe('adding an instance', () => {
         );
         expect(res.status).toBe(400);
     });
+
+    /**
+     * #757, reported as "can't add multiple instances": a second Sonarr is
+     * refused, and the reason lands in the page banner while the dialog the
+     * refusal is about is re-opened on top of it. The reporter saw an empty
+     * form and a message they could not read.
+     */
+    describe('a refused add', () => {
+        const dialogOf = (page: string) => {
+            const open = page.indexOf('<dialog id="add-service"');
+            expect(open).toBeGreaterThan(-1);
+            return page.slice(open, page.indexOf('</dialog>', open));
+        };
+
+        /** The page with the dialog cut out of it, to assert what is *not* behind it. */
+        const behind = (page: string) => page.replace(dialogOf(page), '');
+
+        it('says why inside the dialog, where the reason can be read', async () => {
+            await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const page = await (
+                await call(
+                    '/ui/config/add',
+                    form({ csrf: await csrfFrom(), ...addForm({ name: '4k', url: 'http://192.0.2.11:7878' }) })
+                )
+            ).text();
+
+            expect(dialogOf(page)).toContain('It is currently &quot;radarr&quot;');
+            // Not in a banner under the re-opened dialog, which is the part of
+            // #757 that read as "a message in the background".
+            expect(behind(page)).not.toContain('It is currently');
+            expect(behind(page)).not.toContain('class="msg err"');
+        });
+
+        it('keeps what was typed, so nothing but the key is retyped', async () => {
+            await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const page = await (
+                await call(
+                    '/ui/config/add',
+                    form({
+                        csrf: await csrfFrom(),
+                        ...addForm({ name: '4k', url: 'http://192.0.2.11:7878', api_key: 'sekrit-key' })
+                    })
+                )
+            ).text();
+
+            const dialog = dialogOf(page);
+            expect(dialog).toContain('value="4k"');
+            expect(dialog).toContain('value="http://192.0.2.11:7878"');
+            expect(dialog).toContain('<option value="radarr" selected>');
+            // This page does not echo secrets, refusal or not.
+            expect(page).not.toContain('sekrit-key');
+        });
+
+        it('keeps the name for the existing instance too', async () => {
+            await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const page = await (
+                await call(
+                    '/ui/config/add',
+                    form({
+                        csrf: await csrfFrom(),
+                        // Refused on the name, so the rename beside it has to survive.
+                        ...addForm({ name: 'four k', rename_existing_to: 'hd', url: 'http://192.0.2.11:7878' })
+                    })
+                )
+            ).text();
+
+            expect(dialogOf(page)).toContain('value="hd"');
+        });
+
+        it('names the characters an instance name may use', async () => {
+            await seed('  radarr:\n  - name: hd\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const res = await call(
+                '/ui/config/add',
+                form({ csrf: await csrfFrom(), ...addForm({ name: 'four k', url: 'http://192.0.2.11:7878' }) })
+            );
+
+            expect(res.status).toBe(400);
+            expect(dialogOf(await res.text())).toContain('letters, digits, dashes or underscores');
+        });
+
+        /** The dialog's own Test, unscripted: the same dialog, so the same rule. */
+        it('keeps what was typed when an unscripted Test comes back', async () => {
+            await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const page = await (
+                await call(
+                    '/ui/config/test',
+                    form({ csrf: await csrfFrom(), ...addForm({ name: '4k', url: 'http://192.0.2.11:7878' }) })
+                )
+            ).text();
+
+            expect(dialogOf(page)).toContain('value="4k"');
+        });
+
+        /**
+         * Compiled the way a browser compiles `pattern`: anchored, with the `v`
+         * flag. A pattern that does not compile is ignored outright, so asserting
+         * only that the attribute is on the input would pass while the field
+         * accepted anything.
+         */
+        it('states the rule on the name fields, so a space costs no round trip', async () => {
+            await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: k\n');
+            await signIn();
+
+            const dialog = dialogOf(await (await call('/ui/config?tab=services')).text());
+            const patterns = [...dialog.matchAll(/pattern="([^"]+)"/g)].map(m => m[1] as string);
+            expect(patterns).toHaveLength(2);
+
+            for (const pattern of patterns) {
+                const compiled = new RegExp(`^(?:${pattern})$`, 'v');
+                expect(compiled.test('4k')).toBe(true);
+                expect(compiled.test('hd-4k_1')).toBe(true);
+                // Refused server-side too, by the test above this one.
+                expect(compiled.test('my hd')).toBe(false);
+                expect(compiled.test('-hd')).toBe(false);
+            }
+        });
+    });
 });
 
 describe('the configuration tabs', () => {

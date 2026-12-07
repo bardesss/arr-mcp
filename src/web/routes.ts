@@ -42,7 +42,15 @@ import {
     type InstanceFields
 } from '../config/mutate.ts';
 import type { ExpiryChoice, TokenTier } from '../core/mcpTokens.ts';
-import { configPage, configTabForPost, configTabNamed, defaultUserNote, offerableTypes, type OAuthDraft } from './configPage.ts';
+import {
+    configPage,
+    configTabForPost,
+    configTabNamed,
+    defaultUserNote,
+    offerableTypes,
+    type AddDraft,
+    type OAuthDraft
+} from './configPage.ts';
 import { isLoopbackHost, probeJwks } from './jwksProbe.ts';
 import { apiEndpoint, forwardedProtoOf, mcpEndpoint, peerAddress, requestIsHttps, sameOrigin } from './origin.ts';
 import type { WebhookEvents } from '../core/webhookEvents.ts';
@@ -798,6 +806,11 @@ export function registerWebRoutes(app: Hono, deps: WebDeps): void {
             // an add, whose form carries no instance id; there is no card yet.
             const touched = str(form.instance) === '' ? undefined : str(form.instance);
 
+            // What a refused add had typed in it, so the dialog comes back
+            // filled rather than blank (#757). The credential is left out:
+            // configPage does not echo secrets.
+            const addDraft = opts.reopensAdd === true ? addDraftFrom(form) : undefined;
+
             const render = async (
                 message: { kind: 'ok' | 'err'; text: string } | undefined,
                 status: 200 | 400 | 403 | 409,
@@ -814,7 +827,9 @@ export function registerWebRoutes(app: Hono, deps: WebDeps): void {
                         plaintextOnDisk: runtime.plaintextOnDisk,
                         ...endpoints(c),
                         ...(touched === undefined ? {} : { openInstance: touched }),
-                        ...(opts.reopensAdd === true && status !== 200 ? { openAdd: true } : {}),
+                        ...(opts.reopensAdd === true && status !== 200
+                            ? { openAdd: true, ...(addDraft === undefined ? {} : { addPrefill: addDraft }) }
+                            : {}),
                         ...(opts.oauthCard === true
                             ? {
                                   oauth: {
@@ -1177,11 +1192,11 @@ export function registerWebRoutes(app: Hono, deps: WebDeps): void {
         const isAdd = id === '';
 
         // The dialog's Test is fetched, not posted, so the result lands in a
-        // dialog that still holds what you typed. A re-render could not:
-        // `addDialog` renders its fields blank, and refilling them would mean
-        // writing the API key into the HTML, the one thing `configPage` never
-        // does. Unscripted falls through to the ordinary render.
+        // dialog that still holds what you typed, the key included. A
+        // re-render refills everything but the key, which `configPage` never
+        // writes into HTML. Unscripted falls through to that render.
         const wantsJson = c.req.header('accept')?.includes('application/json') === true;
+        const draft = isAdd ? addDraftFrom(form) : undefined;
 
         const render = async (status: 200 | 400 | 403, extra: Partial<Parameters<typeof configPage>[0]>) =>
             c.html(
@@ -1191,7 +1206,7 @@ export function registerWebRoutes(app: Hono, deps: WebDeps): void {
                     config: runtime.config,
                     csrf: runtime.sessions.csrfFor(session),
                     plaintextOnDisk: runtime.plaintextOnDisk,
-                    ...(isAdd ? { openAdd: true } : {}),
+                    ...(isAdd ? { openAdd: true, ...(draft === undefined ? {} : { addPrefill: draft }) } : {}),
                     ...extra
                 }),
                 status
@@ -1282,6 +1297,27 @@ function addPrefillFrom(
     // Matches a found row on purpose, not DNS: a name with a private and a public address would pass a lookup, and the saved name is not pinned.
     const found = run?.rows.some(r => r.type === id.data && (r.url === url || r.alsoAt === url)) === true;
     return found ? { type: id.data, url } : undefined;
+}
+
+/**
+ * The add dialog's own fields, back out of the form that was refused.
+ *
+ * Only the ones the page is willing to render: the API key and the password are
+ * read by `instanceFieldsFrom` and never echoed, so a refused add still costs
+ * retyping the credential and nothing else.
+ */
+function addDraftFrom(form: Record<string, unknown>): AddDraft | undefined {
+    const type = ServiceIdSchema.safeParse(str(form.type));
+    if (!type.success) return undefined;
+
+    const keep = (value: unknown): string | undefined => (str(value).trim() === '' ? undefined : str(value).trim());
+    return {
+        type: type.data,
+        ...(keep(form.url) === undefined ? {} : { url: keep(form.url) }),
+        ...(keep(form.name) === undefined ? {} : { name: keep(form.name) }),
+        ...(keep(form.rename_existing_to) === undefined ? {} : { renameExistingTo: keep(form.rename_existing_to) }),
+        ...(keep(form.username) === undefined ? {} : { username: keep(form.username) })
+    };
 }
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');

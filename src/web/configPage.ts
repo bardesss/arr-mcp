@@ -111,6 +111,36 @@ const IGNORE = raw(
 /** Goes on every form on this page, alongside `IGNORE` on every input. */
 const IGNORE_FORM = raw('autocomplete="off" data-form-type="other"');
 
+/**
+ * What the add dialog starts out holding: the Add link's choice, or everything
+ * a refused Add had typed in it bar the credential, which this file never
+ * echoes back into HTML.
+ */
+export type AddDraft = {
+    type: ServiceId;
+    url?: string | undefined;
+    name?: string | undefined;
+    renameExistingTo?: string | undefined;
+    username?: string | undefined;
+};
+
+/**
+ * What an instance name may be, as `InstanceNameSchema` enforces it.
+ *
+ * On the input as well as in the schema so a space, which #757 also reported,
+ * is refused where it was typed instead of costing a post and a page the
+ * refusal is somewhere on. The server still decides; this only saves the trip.
+ *
+ * The dash is escaped because `pattern` compiles with the `v` flag, which makes
+ * `-` a reserved character inside a class. Unescaped, the regex does not compile
+ * and the browser ignores the attribute: no validation at all, silently. A test
+ * compiles this the way a browser does rather than only checking it is present.
+ */
+const NAME_RULE = {
+    pattern: '[A-Za-z0-9][A-Za-z0-9_\\-]*',
+    title: 'Letters, digits, dashes or underscores, starting with a letter or digit. No spaces.'
+} as const;
+
 const field = (opts: {
     id: string;
     name: string;
@@ -119,6 +149,9 @@ const field = (opts: {
     type?: string;
     placeholder?: string;
     note?: string;
+    /** Refused by the browser before the post, and by the schema after it. */
+    pattern?: string;
+    title?: string;
     /** A credential: masked by `.secret` in CSS rather than by `type="password"`,
      *  which is the attribute that invites the autofill in the first place. */
     secret?: boolean;
@@ -144,7 +177,7 @@ const field = (opts: {
         type="${opts.secret === true ? 'text' : (opts.type ?? 'text')}"
         value="${opts.value ?? ''}"
         placeholder="${opts.placeholder ?? ''}"
-        ${opts.readOnly === true ? raw('readonly ') : raw('')}${opts.usersFor === undefined ? raw('') : html`list="${opts.id}.options" data-users-for="${opts.usersFor}" `}${IGNORE}
+        ${opts.pattern === undefined ? raw('') : html`pattern="${opts.pattern}" `}${opts.title === undefined ? raw('') : html`title="${opts.title}" `}${opts.readOnly === true ? raw('readonly ') : raw('')}${opts.usersFor === undefined ? raw('') : html`list="${opts.id}.options" data-users-for="${opts.usersFor}" `}${IGNORE}
     >
     ${opts.usersFor === undefined ? raw('') : html`<datalist id="${opts.id}.options"></datalist>`}
     ${opts.note === undefined ? raw('') : html`<p class="note" id="${opts.id}.note">${opts.note}</p>`}
@@ -574,7 +607,8 @@ function addDialog(
     keys: SafeHtml,
     open: boolean,
     tested: ConnectionDiagnosis | undefined,
-    prefill: { type: ServiceId; url: string } | undefined
+    prefill: AddDraft | undefined,
+    refused: { kind: 'ok' | 'err'; text: string } | undefined
 ): SafeHtml {
     const instances = listInstances(config);
     const configured = new Set(instances.map(i => i.type));
@@ -625,7 +659,7 @@ function addDialog(
                 name: 'url',
                 label: 'URL',
                 placeholder: 'http://192.168.1.20:7878',
-                ...(prefill === undefined ? {} : { value: prefill.url })
+                ...(prefill?.url === undefined ? {} : { value: prefill.url })
             })}
             ${field({
                 id: 'add.api_key',
@@ -642,7 +676,8 @@ function addDialog(
                       name: 'username',
                       label: 'Username',
                       note: 'Optional for Transmission, qBittorrent and NZBGet. Grimmory needs one.',
-                      only: USERNAME_SERVICES
+                      only: USERNAME_SERVICES,
+                      ...(prefill?.username === undefined ? {} : { value: prefill.username })
                   })}
                   ${field({
                       id: 'add.password',
@@ -660,7 +695,9 @@ function addDialog(
                       label: 'Instance name',
                       placeholder: '4k',
                       only: needsName,
-                      note: 'Required, because this service already has an instance. It becomes part of the id, as radarr/4k.'
+                      ...NAME_RULE,
+                      note: `Required, because this service already has an instance. It becomes part of the id, as radarr/4k. ${NAME_RULE.title}`,
+                      ...(prefill?.name === undefined ? {} : { value: prefill.name })
                   })}
 
             ${unnamedSingle.length === 0
@@ -671,7 +708,9 @@ function addDialog(
                       label: 'Name for the existing instance',
                       placeholder: 'hd',
                       only: unnamedSingle,
-                      note: 'Adding a second one means naming the one you already have. Its permissions move with it, and any saved prompt naming the bare service will start asking which instance you meant.'
+                      ...NAME_RULE,
+                      note: 'Adding a second one means naming the one you already have. Its permissions move with it, and any saved prompt naming the bare service will start asking which instance you meant.',
+                      ...(prefill?.renameExistingTo === undefined ? {} : { value: prefill.renameExistingTo })
                   })}
 
             <div class="row" style="margin-top:1rem">
@@ -686,12 +725,19 @@ function addDialog(
                      into the HTML, and this file does not echo secrets. With
                      scripting off it is an ordinary submit: the server renders
                      the page with the dialog open and the diagnosis on it, the
-                     fields blank, exactly as a refused Add already does. -->
+                     key blank and the rest as typed, exactly as a refused Add
+                     does. -->
                 <button type="submit" formaction="/ui/config/test" formnovalidate class="ghost">Test</button>
                 <!-- Native: closes the dialog without posting, no script involved.
                      Hidden with scripting off, where the dialog is the page. -->
                 <button type="submit" formmethod="dialog" formnovalidate class="ghost close">Cancel</button>
             </div>
+            <!-- #757: the reason an Add was refused, in the dialog it is about.
+                 It used to render in the page banner while this dialog was
+                 re-opened over it, so the one thing to read was behind the one
+                 thing on screen, and the report that came back was "can't add
+                 multiple instances" rather than "name the one I have". -->
+            ${refused === undefined ? raw('') : html`<div class="msg ${refused.kind}" style="margin-top:.75rem">${refused.text}</div>`}
             <div id="add-test-result">${tested === undefined ? raw('') : testResult(tested)}</div>
         </form>
     </dialog>`;
@@ -1198,8 +1244,8 @@ export function configPage(opts: {
     oauth?: OAuthCardState | undefined;
     /** The last Find services run, shown above the cards on the services tab. */
     discovery?: RunState | undefined;
-    /** The Add link's choice, to select in the add dialog. */
-    addPrefill?: { type: ServiceId; url: string } | undefined;
+    /** The Add link's choice, or what a refused Add had typed in it. */
+    addPrefill?: AddDraft | undefined;
 }): string {
     const instances = listInstances(opts.config);
     // Two of the three at most (ConfigSchema), so two is both.
@@ -1222,6 +1268,10 @@ export function configPage(opts: {
         opts.openInstance === undefined &&
         opts.tested === undefined &&
         opts.confirmingRemoval === undefined;
+
+    // An add was refused: its message belongs in the dialog, which is re-opened
+    // over the banner, and only there, so there is one copy and it is on top.
+    const refusedAdd = opts.openAdd === true ? opts.message : undefined;
 
     const services = html`<div class="row" style="margin-bottom:1rem">
             <button type="button" data-open="add-service">Add a service</button>
@@ -1249,7 +1299,7 @@ export function configPage(opts: {
                 opts.tested?.instance === i.id || opts.confirmingRemoval === i.id || opts.openInstance === i.id
             )
         )}
-        ${addDialog(opts.config, keys, opts.openAdd === true, opts.testedAdd, opts.addPrefill)}`;
+        ${addDialog(opts.config, keys, opts.openAdd === true, opts.testedAdd, opts.addPrefill, refusedAdd)}`;
 
     const savedAlone = html`<p class="note">Each card is saved on its own. A Save writes only its own card.</p>`;
 
@@ -1551,6 +1601,8 @@ export function configPage(opts: {
         ...(refreshes
             ? { refreshSeconds: DISCOVERY_REFRESH_SECONDS }
             : {}),
-        ...(opts.message === undefined ? {} : { message: opts.message })
+        // Not when the add dialog carries it: a banner under the dialog that
+        // caused it is the #757 report.
+        ...(opts.message === undefined || refusedAdd !== undefined ? {} : { message: opts.message })
     });
 }
