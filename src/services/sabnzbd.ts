@@ -310,6 +310,8 @@ const PLAIN_HOSTNAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.?$/;
 const PLAIN_QUOTA = /^\d+(?:\.\d+)?[ \t]*[KMGTPE]?B?$/i;
 const ALLOWED_STAGE_NAMES = new Set(['download', 'servers']);
 const MAX_DOWNLOAD_LOG_LINES = 50;
+/** Per-slot character budget for `downloadLog` so 100 failed SABnzbd rows stay within `get_history`'s 40k-token budget. */
+const MAX_DOWNLOAD_LOG_CHARS = 800;
 
 function isValidServerHost(value: string): boolean {
     if (isIP(value) !== 0 || PLAIN_HOSTNAME.test(value)) return true;
@@ -489,11 +491,11 @@ function sanitizeServerHost(raw: unknown): string | null {
     if (isValidServerHost(trimmed)) return trimmed;
 
     // Scheme-prefixed authority validated before any URL normalization so raw `?`, `#`,
-    // or `/foo/..` cannot slip through.
+    // `\`, or `/foo/..` cannot slip through.
     const schemeMatch = /^[a-z][a-z0-9+.-]*:\/\/(.*)$/i.exec(trimmed);
     if (schemeMatch !== null) {
         const rest = schemeMatch[1]!;
-        if (rest.includes('?') || rest.includes('#')) return null;
+        if (rest.includes('?') || rest.includes('#') || rest.includes('\\')) return null;
         const authority = rest.endsWith('/') ? rest.slice(0, -1) : rest;
         if (authority === '' || authority.includes('/')) return null;
         const at = authority.lastIndexOf('@');
@@ -501,8 +503,8 @@ function sanitizeServerHost(raw: unknown): string | null {
         return isValidServerHost(hostPart) ? hostPart : null;
     }
 
-    // Schemeless authority: reject query/fragment markers outright.
-    if (trimmed.includes('?') || trimmed.includes('#')) return null;
+    // Schemeless authority: reject query, fragment, and backslash markers outright.
+    if (trimmed.includes('?') || trimmed.includes('#') || trimmed.includes('\\')) return null;
     const at = trimmed.lastIndexOf('@');
     if (at === -1) return null;
     const beforeAt = trimmed.slice(0, at);
@@ -517,14 +519,17 @@ function sanitizeServerHost(raw: unknown): string | null {
 }
 
 /**
- * Strips schemeless `user:pass@` or percent-encoded (`%3A`/`%40`, mixed
- * encodings, and `%HH`-encoded password characters) userinfo from a single
- * non-whitespace token in linear time, while leaving ordinary labels such as
- * `Eweka@Home`, `News@EU`, or `News @ EU` untouched.
+ * Strips schemeless `user:pass@`, empty-username `:pass@`, or percent-encoded
+ * (`%3A`/`%40`, mixed encodings, and `%HH`-encoded password characters) userinfo
+ * from a single non-whitespace token in linear time, while leaving ordinary
+ * labels such as `Provider@Home`, `News@EU`, or `News @ EU` untouched.
  */
 function stripTokenUserinfo(token: string): string {
-    const lower = token.toLowerCase();
-    const lastAt = token.lastIndexOf('@');
+    // Preserve a leading wrapper bracket such as `(user:pw@host)` -> `(host)`.
+    const open = token.startsWith('(') || token.startsWith('[') ? token[0]! : '';
+    const inner = open === '' ? token : token.slice(1);
+    const lower = inner.toLowerCase();
+    const lastAt = inner.lastIndexOf('@');
     const lastPct40 = lower.lastIndexOf('%40');
     let atStart = -1;
     let atEnd = -1;
@@ -537,27 +542,90 @@ function stripTokenUserinfo(token: string): string {
     }
     if (atStart <= 0) return token;
     const before = lower.slice(0, atStart);
-    if (before.indexOf(':') <= 0 && before.indexOf('%3a') <= 0) return token;
-    return token.slice(atEnd);
+    if (!before.includes(':') && !before.includes('%3a')) return token;
+    return open + inner.slice(atEnd);
 }
 
 /**
- * Removes embedded `user:pass@` credentials from free text (server labels and
- * `stage_log` lines), including passwords with spaces when an explicit `user:`
- * prefix precedes `@<dotted-host-or-ip>` and all per-token literal or
- * percent-encoded userinfo forms.
+ * Strips space-containing `user:my pass@host` (or `:my pass@host` / `%3A` / `%40`)
+ * credentials anywhere inside a single line, in linear time, without crossing
+ * line breaks or disturbing ordinary labels like `Provider@Home` or `Age: 142d`.
+ */
+function stripLineUserinfo(line: string): string {
+    let out = line;
+    // Handle multi-word passwords before `@<host>` or `%40<host>` on the same line.
+    // Find the rightmost `@` or `%40` followed by a valid dotted/IP/port host (or end-of-line host).
+    const lower = out.toLowerCase();
+    let searchFrom = out.length;
+    while (searchFrom > 0) {
+        const atIdx = out.lastIndexOf('@', searchFrom - 1);
+        const pctIdx = lower.lastIndexOf('%40', searchFrom - 1);
+        let atStart: number;
+        let atEnd: number;
+        if (atIdx > pctIdx && atIdx > 0) {
+            atStart = atIdx;
+            atEnd = atIdx + 1;
+        } else if (pctIdx > atIdx && pctIdx > 0) {
+            atStart = pctIdx;
+            atEnd = pctIdx + 3;
+        } else {
+            break;
+        }
+        // Extract the candidate host token immediately after `@` / `%40`.
+        const afterAll = out.slice(atEnd);
+        const hostEndMatch = /^[^\s=,;)\]]+/.exec(afterAll);
+        const candidateHost = hostEndMatch?.[0] ?? '';
+        const isDottedOrIpHost =
+            candidateHost !== '' &&
+            isValidServerHost(candidateHost) &&
+            (candidateHost.includes('.') || candidateHost.includes(':'));
+        const isSingleLabelEndHost =
+            candidateHost !== '' && isValidServerHost(candidateHost) && afterAll.trim() === candidateHost;
+        if (isDottedOrIpHost || isSingleLabelEndHost) {
+            // Walk backward to the start of the nearest preceding token that carries a
+            // credential separator (`:` or `%3a`) immediately followed by password text.
+            const prefix = out.slice(0, atStart);
+            const prefixLower = prefix.toLowerCase();
+            let credStart = -1;
+            let pos = prefix.length;
+            while (pos > 0) {
+                while (pos > 0 && /\s/.test(prefix[pos - 1]!)) pos -= 1;
+                if (pos === 0) break;
+                const tokEnd = pos;
+                while (pos > 0 && !/\s/.test(prefix[pos - 1]!)) pos -= 1;
+                const tokStart = pos;
+                const tokLower = prefixLower.slice(tokStart, tokEnd);
+                const colonIdx = tokLower.indexOf(':');
+                const pct3aIdx = tokLower.indexOf('%3a');
+                const hasColonCred = colonIdx !== -1 && colonIdx + 1 < tokLower.length;
+                const hasPct3aCred = pct3aIdx !== -1 && pct3aIdx + 3 < tokLower.length;
+                if (hasColonCred || hasPct3aCred) {
+                    const openOffset =
+                        prefix[tokStart] === '(' || prefix[tokStart] === '[' ? 1 : 0;
+                    credStart = tokStart + openOffset;
+                    break;
+                }
+            }
+            if (credStart !== -1) {
+                out = out.slice(0, credStart) + out.slice(atEnd);
+                break;
+            }
+        }
+        searchFrom = atStart;
+    }
+    return out.replace(/\S+/g, stripTokenUserinfo);
+}
+
+/**
+ * Removes embedded `user:pass@` credentials from free text (server labels,
+ * `stage_log` lines, and failure messages) line-by-line after normalizing
+ * invisible/control characters, never collapsing across line breaks.
  */
 function stripEmbeddedUserinfo(text: string): string {
-    const trimmed = text.trim();
-    const at = trimmed.lastIndexOf('@');
-    if (at > 0) {
-        const before = trimmed.slice(0, at);
-        const after = trimmed.slice(at + 1);
-        if (/^[^\s@:]+:/.test(before) && isValidServerHost(after) && (after.includes('.') || after.includes(':'))) {
-            return after;
-        }
-    }
-    return text.replace(/\S+/g, stripTokenUserinfo);
+    return stripDangerous(text)
+        .split('\n')
+        .map(stripLineUserinfo)
+        .join('\n');
 }
 
 /**
@@ -565,7 +633,7 @@ function stripEmbeddedUserinfo(text: string): string {
  * before fencing, since SABnzbd defaults a new server's name from its host.
  */
 function sanitizeServerLabel(raw: string, service: string, field: 'server.name' | 'server.displayname'): string {
-    return fenceText(stripEmbeddedUserinfo(scrubUrls(raw)), { service, field });
+    return fenceText(stripEmbeddedUserinfo(scrubUrls(stripDangerous(raw))), { service, field });
 }
 
 function sanitizeExpireDate(raw: unknown, service: string): string | null {
@@ -618,15 +686,35 @@ function projectServerConfig(entry: Record<string, unknown>, fallbackName: strin
 }
 
 /**
+ * Scrubs each `,`-separated `<server_label>=<size>` entry of SABnzbd's
+ * `Servers` stage independently in linear time before fencing.
+ */
+function scrubServersStageLine(line: string): string {
+    return line
+        .split(',')
+        .map(segment => {
+            const eq = segment.indexOf('=');
+            if (eq === -1) return stripLineUserinfo(segment);
+            const rawLabel = segment.slice(0, eq);
+            const leadingSpace = /^\s*/.exec(rawLabel)?.[0] ?? '';
+            const cleanLabel = stripLineUserinfo(rawLabel.slice(leadingSpace.length));
+            return `${leadingSpace}${cleanLabel}${segment.slice(eq)}`;
+        })
+        .join(',');
+}
+
+/**
  * Extracts only the `Download` and `Servers` stages from SABnzbd's history
  * `stage_log`, dropping `Source` (which often holds indexer URLs with API keys)
  * and post-processing stages. Reconstructs SABnzbd's semicolon-split actions
  * and normalizes `<br>` breaks to newlines before scrubbing URLs and embedded
- * server-label userinfo, then splits and fences each line.
+ * server-label userinfo, then caps both line count and total character budget
+ * per slot so a full 100-row history page stays inside `get_history`'s token budget.
  */
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
     const lines: string[] = [];
+    let remainingChars = MAX_DOWNLOAD_LOG_CHARS;
     for (const stage of stageLog) {
         if (!isRecord(stage)) continue;
         const name = typeof stage.name === 'string' ? stage.name.trim().toLowerCase() : '';
@@ -634,16 +722,25 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         if (!Array.isArray(stage.actions)) continue;
         const rawActions = stage.actions.filter((a): a is string => typeof a === 'string');
         if (rawActions.length === 0) continue;
-        const reconstructed = rawActions.join(';').replace(/<br\s*\/?>/gi, '\n');
-        const scrubbed = stripEmbeddedUserinfo(scrubUrls(reconstructed));
+        const reconstructed = stripDangerous(rawActions.join(';')).replace(/<br\s*\/?>/gi, '\n');
+        const scrubbed = scrubUrls(reconstructed);
         for (const part of scrubbed.split(/[;\r\n]+/)) {
             const trimmed = part.trim();
             if (trimmed === '') continue;
-            const cleaned =
-                name === 'servers' ? trimmed.replace(/(^|,\s*)[^\s@:=]+:[^=@]*@(?=[^=\s]+=)/g, '$1') : trimmed;
-            const fenced = fenceText(cleaned, { service, field: 'stage_log' });
-            if (fenced !== '') lines.push(fenced);
-            if (lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
+            const cleaned = name === 'servers' ? scrubServersStageLine(trimmed) : stripLineUserinfo(trimmed);
+            if (cleaned === '') continue;
+            let clipped = cleaned;
+            let hitCharCap = false;
+            if (clipped.length > remainingChars) {
+                clipped = `${clipped.slice(0, Math.max(1, remainingChars)).trimEnd()}…[truncated]`;
+                hitCharCap = true;
+            }
+            const fenced = fenceText(clipped, { service, field: 'stage_log' });
+            if (fenced !== '') {
+                lines.push(fenced);
+                remainingChars -= clipped.length;
+            }
+            if (hitCharCap || remainingChars <= 0 || lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
         }
     }
     return lines.length > 0 ? lines : undefined;
@@ -865,10 +962,11 @@ export class SabnzbdAdapter
      * Reads `mode=get_config&section=servers` and merges compact per-server
      * usage from `mode=server_stats` (joined by SABnzbd's raw server `name`).
      *
-     * Security boundary: `get_config&section=servers` returns plaintext server
-     * usernames and passwords in SABnzbd's HTTP response. This method projects
-     * every entry immediately through the 12-field allowlist in memory, never
-     * logs raw payloads, and drops upstream body text and causes on error paths.
+     * Security boundary: `get_config&section=servers` returns server `username`,
+     * `notes`, and (masked on recent SABnzbd versions, or plaintext on older
+     * builds) `password`. This method projects every entry immediately through
+     * the 12-field allowlist in memory, never logs raw payloads, and drops
+     * upstream body text and causes on error paths.
      */
     async getClientServers(): Promise<SabClientServersResult> {
         const [projected, statsMap] = await Promise.all([this.#readProjectedServers(), this.#readServerStatsSafe()]);
@@ -1151,7 +1249,10 @@ export class SabnzbdAdapter
                 const status = (s.status ?? '').toLowerCase();
                 const reason =
                     typeof s.fail_message === 'string' && s.fail_message !== ''
-                        ? fenceText(scrubUrls(s.fail_message), { service: this.id, field: 'fail_message' })
+                        ? fenceText(stripEmbeddedUserinfo(scrubUrls(stripDangerous(s.fail_message))), {
+                              service: this.id,
+                              field: 'fail_message'
+                          })
                         : undefined;
                 const downloadLog = status === 'failed' ? extractDownloadLog(s.stage_log, this.id) : undefined;
                 return [

@@ -521,8 +521,9 @@ describe('SABnzbd history', () => {
         expect(standardLine).not.toContain('download:');
     });
 
-    it('scrubs URLs and embedded provider-label credentials in fail_message and stage_log across newlines, <br/> breaks, and semicolon-split actions', async () => {
+    it('scrubs URLs and embedded provider-label credentials in fail_message and stage_log across newlines, <br/> breaks, and semicolon-split actions without collapsing multi-line stages', async () => {
         const failSecret = 'fail-secret-key-1111';
+        const failBareSecret = 'fail-bare-pw-6666';
         const nlSecret = 'nl-secret-key-2222';
         const brSecret = 'br-secret-key-3333';
         const semiSecret = 'semi-secret-key-4444';
@@ -534,13 +535,13 @@ describe('SABnzbd history', () => {
                         nzo_id: 'SABnzbd_nzo_scrub',
                         name: 'Url.Leak.Test',
                         status: 'Failed',
-                        fail_message: `Fetch failed at https://indexer.example.test/api?t=get&apikey=${failSecret}`,
+                        fail_message: `Fetch failed at https://indexer.example.test/api?t=get&apikey=${failSecret} on user:${failBareSecret}@news.example.test`,
                         completed: 1_788_000_250,
                         stage_log: [
                             {
                                 name: 'Download',
                                 actions: [
-                                    `Line one<br/>https://indexer.example.test/dl?id=1&\napikey=${nlSecret}<br/>https://indexer.example.test/get?id=2<br/>&apikey=${brSecret}`,
+                                    `Age: 142d<br/>Fetched from Backup@news.example.test<br/>https://indexer.example.test/dl?id=1&\napikey=${nlSecret}<br/>https://indexer.example.test/get?id=2<br/>&apikey=${brSecret}`,
                                     // SABnzbd splits persisted stage_log actions at `;`, which can split a query string.
                                     'https://indexer.example.test/get?id=3',
                                     `apikey=${semiSecret}`
@@ -549,7 +550,7 @@ describe('SABnzbd history', () => {
                             {
                                 name: 'Servers',
                                 actions: [
-                                    `user:${labelSecret}@news1.example.test=250 MB, user:my ${labelSecret}@news2.example.test=120 MB, News@EU=50 MB`
+                                    `user:${labelSecret}@news1.example.test=250 MB, user:my p@${labelSecret}@news2.example.test=120 MB, user%3Amy ${labelSecret}@news3.example.test=80 MB, user:my ${labelSecret}%40news4.example.test=40 MB, :${labelSecret}@news5.example.test=10 MB, News@EU=50 MB`
                                 ]
                             }
                         ]
@@ -562,17 +563,27 @@ describe('SABnzbd history', () => {
         const full = await buildGetHistory([adapter], { detail: 'full', limit: 10 });
         const serialized = JSON.stringify(full);
         expect(serialized).not.toContain(failSecret);
+        expect(serialized).not.toContain(failBareSecret);
         expect(serialized).not.toContain(nlSecret);
         expect(serialized).not.toContain(brSecret);
         expect(serialized).not.toContain(semiSecret);
         expect(serialized).not.toContain(labelSecret);
+        // Multi-line Download stage preserves earlier lines alongside `@` lines.
+        expect(full.items[0]?.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Age: 142d<</>>');
+        expect(full.items[0]?.downloadLog?.[1]).toBe('<<untrusted:sabnzbd.stage_log>>Fetched from Backup@news.example.test<</>>');
         expect(full.items[0]?.downloadLog?.some(l => l.includes('news1.example.test=250 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news2.example.test=120 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news3.example.test=80 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news4.example.test=40 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news5.example.test=10 MB'))).toBe(true);
         expect(full.items[0]?.downloadLog?.some(l => l.includes('News@EU=50 MB'))).toBe(true);
-        expect(historyLine(full.items[0]!)).not.toContain(labelSecret);
+        const line = historyLine(full.items[0]!);
+        expect(line).not.toContain(failBareSecret);
+        expect(line).not.toContain(labelSecret);
     });
 
-    it('caps stage_log lines per history slot', async () => {
-        const manyLines = Array.from({ length: 80 }, (_, i) => `line ${i + 1}`).join('<br/>');
+    it('caps stage_log lines and per-slot characters so 100 failed SABnzbd rows stay within the response token budget', async () => {
+        const manyLines = Array.from({ length: 80 }, (_, i) => `l${i + 1}`).join('<br/>');
         const rows = await new SabnzbdAdapter(
             sabConfig,
             answering({
@@ -590,6 +601,29 @@ describe('SABnzbd history', () => {
             })
         ).readHistory({});
         expect(rows[0]?.downloadLog).toHaveLength(50);
+
+        const bigServersLine = Array.from({ length: 60 }, (_, i) => `news${i + 1}.example.test=250 MB`).join(', ');
+        const hundredFailed = {
+            history: {
+                slots: Array.from({ length: 100 }, (_, i) => ({
+                    nzo_id: `SABnzbd_nzo_${i}`,
+                    name: `Release.Number.${i}.1080p.WEB-DL`,
+                    status: 'Failed',
+                    fail_message: 'Aborted, cannot be completed',
+                    completed: 1_788_000_000 + i,
+                    stage_log: [
+                        { name: 'Download', actions: ['Downloaded in 10 seconds<br/>400 articles were malformed'] },
+                        { name: 'Servers', actions: [bigServersLine] }
+                    ]
+                }))
+            }
+        };
+        const full = await buildGetHistory([new SabnzbdAdapter(sabConfig, answering(hundredFailed))], {
+            detail: 'full',
+            limit: 100
+        });
+        expect(full.items).toHaveLength(100);
+        expectWithinBudget(full, 40_000);
     });
 });
 
