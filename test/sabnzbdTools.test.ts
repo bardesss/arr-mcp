@@ -843,8 +843,36 @@ describe('get_client_settings', () => {
                     connections: 4,
                     optional: 0,
                     retention: 0,
+                    expire_date: '0001-01-01',
+                    quota: '1i'
+                },
+                {
+                    name: `https://user1:part@word ${SERVER_PASS}@indexer.example.test/api?apikey=${PASSKEY}`,
+                    displayname: `http://news1.example.test:563 https://user:my ${SERVER_PASS}@indexer.example.test/api?apikey=${PASSKEY}`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 12,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
                     expire_date: '',
-                    quota: ''
+                    quota: '500iB'
+                },
+                {
+                    name: `{user:my ${SERVER_PASS}@news.example.test} and \`user2:my ${SERVER_PASS}@news2.example.test:563.\` and user:my ${SERVER_PASS} @news3.example.test`,
+                    displayname: `Error from user:my ${SERVER_PASS}@news.example.test: refused; user:p@${SERVER_PASS} foo:bar tail@news2.example.test; Aborted - https://sabnzbd.org/not-complete reported by Backup@news3.example.test`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 13,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: '500 GiB'
                 }
             ]
         });
@@ -900,15 +928,31 @@ describe('get_client_settings', () => {
         expect(servers[11]!.displayname).toBe(
             '<<untrusted:sabnzbd.server.displayname>>Failed at 12:30 from Backup@news.example.test; localhost (EU); [2001:db8::1]:563<</>>'
         );
+        // Years 0001-0099 validate without Date.UTC remapping; incomplete quota units like `1i` / `500iB` return null.
+        expect(servers[11]!.expire_date).toBe('0001-01-01');
+        expect(servers[11]!.quota).toBeNull();
+        expect(servers[12]!.quota).toBeNull();
+        // Spaced URL userinfo with internal `@` and second URL after `host:port` both scrub secrets and API keys.
+        expect(String(servers[12]!.name)).not.toContain('word');
+        expect(String(servers[12]!.displayname)).toContain('http://news1.example.test:563');
+        // Braces, backticks, space before `@`, trailing `:`/`.`, intermediate colon after `user:p@ss`, and kept sabnzbd.org URL.
+        expect(servers[13]!.name).toBe(
+            '<<untrusted:sabnzbd.server.name>>{news.example.test} and `news2.example.test:563.` and news3.example.test<</>>'
+        );
+        expect(servers[13]!.displayname).toBe(
+            '<<untrusted:sabnzbd.server.displayname>>Error from news.example.test: refused; news2.example.test; Aborted - https://sabnzbd.org/... reported by Backup@news3.example.test<</>>'
+        );
+        expect(servers[13]!.quota).toBe('500 GiB');
     });
 
-    it('scrubs repeated ordinary `@` labels in linear time without quadratic slowdown', async () => {
+    it('scrubs repeated ordinary `@` labels and trailing-punctuation runs in linear time without quadratic slowdown', async () => {
         const manyOrdinaryLabels = Array.from({ length: 6_000 }, () => 'a@1.1').join(' ');
+        const punctStorm = `a@b ${','.repeat(12_000)}z@news.example.test ${'.'.repeat(12_000)}x`;
         const h = harness({
             servers: [
                 {
                     name: manyOrdinaryLabels,
-                    displayname: manyOrdinaryLabels,
+                    displayname: punctStorm,
                     host: 'news.example.test',
                     port: 563,
                     ssl: 1,

@@ -55,25 +55,26 @@ const SinceSchema = z
  * get_media_details. Both trimmed below `full`.
  */
 /**
- * Page-level emitted UTF-8 byte cap for optional `downloadLog` lines across
+ * Page-level emitted UTF-8 byte caps for optional failure diagnostics across
  * both `structuredContent` and `content[0].text` (`historyLine`). Keeps a full
- * 100-row `detail: "full"` response inside the 40,000-token budget even under
- * many short lines or `<`/`>` fence-escape expansion.
+ * 100-row response inside the 40,000-token budget even under long failure
+ * reasons, many short stage lines, or `<`/`>` fence-escape expansion.
  */
 const MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES = 72_000;
+const MAX_PAGE_FAILURE_REASON_EMITTED_BYTES = 40_000;
 
 const FENCED_STAGE_LINE = /^(<<untrusted:[^>]*>>)([\s\S]*)(<<\/>>)$/;
 
-/** Upper bound on UTF-8 bytes one fenced `downloadLog` line contributes to both JSON representations. */
-const emittedDownloadLogLineBytes = (fenced: string): number =>
+/** Upper bound on UTF-8 bytes one fenced string contributes to both JSON representations. */
+const emittedFencedLineBytes = (fenced: string): number =>
     2 * Buffer.byteLength(JSON.stringify(fenced), 'utf8') + 4;
 
-/** Surrogate- and fence-escape-safe trim of a fenced `downloadLog` line to fit `maxEmittedBytes`. */
-function trimFencedDownloadLogLine(
+/** Surrogate- and fence-escape-safe trim of a fenced string to fit `maxEmittedBytes`. */
+function trimFencedLine(
     fenced: string,
     maxEmittedBytes: number
 ): { line: string; emittedBytes: number } | null {
-    const fullBytes = emittedDownloadLogLineBytes(fenced);
+    const fullBytes = emittedFencedLineBytes(fenced);
     if (fullBytes <= maxEmittedBytes) return { line: fenced, emittedBytes: fullBytes };
     const match = FENCED_STAGE_LINE.exec(fenced);
     if (match === null) return null;
@@ -82,7 +83,7 @@ function trimFencedDownloadLogLine(
     const close = match[3]!;
     const suffix = '…[truncated]';
     const minLine = `${open}${suffix}${close}`;
-    const minBytes = emittedDownloadLogLineBytes(minLine);
+    const minBytes = emittedFencedLineBytes(minLine);
     if (minBytes > maxEmittedBytes) return null;
 
     let lo = 0;
@@ -98,7 +99,7 @@ function trimFencedDownloadLogLine(
         }
         const safeSlice = body.slice(0, cutIdx).replace(/\\(?:u(?:0(?:03?)?)?)?$/, '').trimEnd();
         const candidate = `${open}${safeSlice}${suffix}${close}`;
-        const bytes = emittedDownloadLogLineBytes(candidate);
+        const bytes = emittedFencedLineBytes(candidate);
         if (bytes <= maxEmittedBytes) {
             best = candidate;
             bestBytes = bytes;
@@ -110,38 +111,66 @@ function trimFencedDownloadLogLine(
     return { line: best, emittedBytes: bestBytes };
 }
 
-function budgetPageDownloadLogs(items: HistoryEntry[]): HistoryEntry[] {
-    let remainingRows = items.reduce(
-        (n, item) => n + (item.downloadLog !== undefined && item.downloadLog.length > 0 ? 1 : 0),
-        0
-    );
-    if (remainingRows === 0) return items;
-    let remainingPageBytes = MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES;
+const hasDownloadClientFailureReason = (item: HistoryEntry): boolean =>
+    item.event === 'failed' &&
+    item.reason !== undefined &&
+    item.reason !== '' &&
+    DOWNLOAD_CLIENT_HISTORY_SERVICES.has(item.service.split('/')[0] ?? '');
+
+function budgetPageFailureDiagnostics(items: HistoryEntry[], detail: DetailLevel): HistoryEntry[] {
+    let remainingReasonRows = items.reduce((n, item) => n + (hasDownloadClientFailureReason(item) ? 1 : 0), 0);
+    let remainingLogRows =
+        detail === 'full'
+            ? items.reduce((n, item) => n + (item.downloadLog !== undefined && item.downloadLog.length > 0 ? 1 : 0), 0)
+            : 0;
+    if (remainingReasonRows === 0 && remainingLogRows === 0) return items;
+
+    let remainingReasonBytes = MAX_PAGE_FAILURE_REASON_EMITTED_BYTES;
+    let remainingLogBytes = MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES;
+
     return items.map(item => {
-        if (item.downloadLog === undefined || item.downloadLog.length === 0) return item;
-        const rowBudget = Math.floor(remainingPageBytes / remainingRows);
-        remainingRows -= 1;
-        let rowRemaining = rowBudget;
-        const kept: string[] = [];
-        let rowUsed = 0;
-        for (const line of item.downloadLog) {
-            if (rowRemaining <= 0) break;
-            const fitted = trimFencedDownloadLogLine(line, rowRemaining);
-            if (fitted === null) break;
-            kept.push(fitted.line);
-            rowUsed += fitted.emittedBytes;
-            rowRemaining -= fitted.emittedBytes;
-            if (fitted.line !== line) break;
+        let updated = item;
+
+        if (hasDownloadClientFailureReason(updated) && remainingReasonRows > 0) {
+            const reasonBudget = Math.floor(remainingReasonBytes / remainingReasonRows);
+            remainingReasonRows -= 1;
+            const fitted = trimFencedLine(updated.reason!, reasonBudget);
+            if (fitted === null) {
+                const { reason: _dropped, ...rest } = updated;
+                updated = rest;
+            } else {
+                remainingReasonBytes = Math.max(0, remainingReasonBytes - fitted.emittedBytes);
+                if (fitted.line !== updated.reason) {
+                    updated = { ...updated, reason: fitted.line };
+                }
+            }
         }
-        remainingPageBytes = Math.max(0, remainingPageBytes - rowUsed);
-        if (kept.length === item.downloadLog.length && kept.every((l, idx) => l === item.downloadLog![idx])) {
-            return item;
+
+        if (detail === 'full' && updated.downloadLog !== undefined && updated.downloadLog.length > 0 && remainingLogRows > 0) {
+            const rowBudget = Math.floor(remainingLogBytes / remainingLogRows);
+            remainingLogRows -= 1;
+            let rowRemaining = rowBudget;
+            const kept: string[] = [];
+            let rowUsed = 0;
+            for (const line of updated.downloadLog) {
+                if (rowRemaining <= 0) break;
+                const fitted = trimFencedLine(line, rowRemaining);
+                if (fitted === null) break;
+                kept.push(fitted.line);
+                rowUsed += fitted.emittedBytes;
+                rowRemaining -= fitted.emittedBytes;
+                if (fitted.line !== line) break;
+            }
+            remainingLogBytes = Math.max(0, remainingLogBytes - rowUsed);
+            if (kept.length === 0) {
+                const { downloadLog: _dropped, ...rest } = updated;
+                updated = rest;
+            } else if (kept.length !== updated.downloadLog.length || kept.some((l, idx) => l !== updated.downloadLog![idx])) {
+                updated = { ...updated, downloadLog: kept };
+            }
         }
-        if (kept.length === 0) {
-            const { downloadLog: _dropped, ...rest } = item;
-            return rest;
-        }
-        return { ...item, downloadLog: kept };
+
+        return updated;
     });
 }
 
@@ -289,7 +318,7 @@ export async function buildGetHistory(
     const projected = shaped.items.map(i => project(i, opts.detail));
     return {
         ...shaped,
-        items: opts.detail === 'full' ? budgetPageDownloadLogs(projected) : projected,
+        items: budgetPageFailureDiagnostics(projected, opts.detail),
         degraded,
         counts,
         ...(atMost ? { totalIsUpperBound: true as const } : {})

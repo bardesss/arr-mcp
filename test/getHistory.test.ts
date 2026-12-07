@@ -533,6 +533,7 @@ describe('SABnzbd history', () => {
         const commaSecret = 'comma-secret-pw-9999';
         const semiLabelSecret = 'semi-label-pw-1234';
         const schemeSpaceSecret = 'scheme-space-pw-5678';
+        const sizeSplitSecret = 'size-split-pw-2468';
         const slots = {
             history: {
                 slots: [
@@ -558,6 +559,12 @@ describe('SABnzbd history', () => {
                                     `user:${labelSecret}@news1.example.test=250 MB, user:a=${eqSecret}@news2.example.test=120 MB, user:p,${commaSecret}@news3.example.test=80 MB, user:q`,
                                     `${semiLabelSecret}@news4.example.test=40 MB, :${labelSecret}@news5.example.test=10 MB, News@EU=50 MB, trailing_ambiguous_fragment`
                                 ]
+                            },
+                            {
+                                name: 'Servers',
+                                actions: [
+                                    `user1:part=1 MB, ${sizeSplitSecret}@server=250 MB, Backup=2 MB<br/>user:p@ss=10 MB, ${sizeSplitSecret}@news6.example.test=250 MB`
+                                ]
                             }
                         ]
                     }
@@ -579,11 +586,14 @@ describe('SABnzbd history', () => {
             eqSecret,
             commaSecret,
             semiLabelSecret,
-            schemeSpaceSecret
+            schemeSpaceSecret,
+            sizeSplitSecret
         ]) {
             expect(serialized).not.toContain(secret);
         }
         expect(serialized).not.toContain('trailing_ambiguous_fragment');
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('server=250 MB, Backup=2 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news6.example.test=250 MB'))).toBe(true);
         // Multi-line Download stage preserves earlier lines and clock timestamps alongside `@` lines.
         expect(full.items[0]?.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Age: 142d<</>>');
         expect(full.items[0]?.downloadLog?.[1]).toBe('<<untrusted:sabnzbd.stage_log>>Failed at 12:30 from Backup@news.example.test<</>>');
@@ -599,7 +609,7 @@ describe('SABnzbd history', () => {
         expect(line).not.toContain(labelSecret);
     });
 
-    it('budgets downloadLog across the full registered tool response (text + structuredContent) even for 100 rows with 50 short lines or `<` escaping', async () => {
+    it('budgets downloadLog and failure reasons across the full registered tool response and avoids broken escapes or quadratic Servers scans', async () => {
         const callTool = async (adapter: ServiceAdapter, args: Record<string, unknown>) => {
             let handler:
                 | ((a: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[]; structuredContent: unknown }>)
@@ -635,14 +645,77 @@ describe('SABnzbd history', () => {
         const bigServersLine = Array.from({ length: 60 }, (_, i) => `news${i + 1}.example.test=250 MB`).join(', ');
         const fiftyShortLines = Array.from({ length: 50 }, (_, i) => `l${i}`).join('<br/>');
         const angleBracketStorm = `${'<'.repeat(800)}😀`;
+        const longReason = 'Missing archive data. '.repeat(45);
 
-        for (const stage_log of [
-            [
-                { name: 'Download', actions: ['Downloaded in 10 seconds<br/>400 articles were malformed'] },
-                { name: 'Servers', actions: [bigServersLine] }
-            ],
-            [{ name: 'Download', actions: [fiftyShortLines] }],
-            [{ name: 'Download', actions: [angleBracketStorm] }]
+        // Single-row page with 800 `<` characters must never emit a partial `\u…[truncated]<</>>` escape.
+        const singleAngleResponse = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: [
+                            {
+                                nzo_id: 'SABnzbd_nzo_angle_single',
+                                name: 'Angle.Single',
+                                status: 'Failed',
+                                fail_message: angleBracketStorm,
+                                completed: 1_788_000_400,
+                                stage_log: [{ name: 'Download', actions: [angleBracketStorm] }]
+                            }
+                        ]
+                    }
+                })
+            ),
+            { detail: 'full', limit: 10 }
+        );
+        const singleItem = (
+            singleAngleResponse.structuredContent as { items: Array<{ reason?: string; downloadLog?: string[] }> }
+        ).items[0]!;
+        expect(singleItem.reason).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
+        expect(singleItem.downloadLog?.[0]).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
+        expect(singleAngleResponse.content[0]?.text).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>/);
+
+        // Adversarial `@` storm in Servers stage after a colon prefix must complete in linear time.
+        const serversAtStorm = `user:a=10 MB, ${'@'.repeat(20_000)}=250 MB`;
+        const stormStart = performance.now();
+        await new SabnzbdAdapter(
+            sabConfig,
+            answering({
+                history: {
+                    slots: [
+                        {
+                            nzo_id: 'SABnzbd_nzo_at_storm',
+                            name: 'At.Storm',
+                            status: 'Failed',
+                            completed: 1_788_000_450,
+                            stage_log: [{ name: 'Servers', actions: [serversAtStorm] }]
+                        }
+                    ]
+                }
+            })
+        ).readHistory({});
+        expect(performance.now() - stormStart).toBeLessThan(1_000);
+
+        for (const scenario of [
+            {
+                fail_message: 'Aborted, cannot be completed',
+                stage_log: [
+                    { name: 'Download', actions: ['Downloaded in 10 seconds<br/>400 articles were malformed'] },
+                    { name: 'Servers', actions: [bigServersLine] }
+                ]
+            },
+            {
+                fail_message: 'Aborted, cannot be completed',
+                stage_log: [{ name: 'Download', actions: [fiftyShortLines] }]
+            },
+            {
+                fail_message: 'Aborted, cannot be completed',
+                stage_log: [{ name: 'Download', actions: [angleBracketStorm] }]
+            },
+            {
+                fail_message: longReason,
+                stage_log: [{ name: 'Download', actions: ['Downloaded in 10 seconds'] }]
+            }
         ]) {
             const hundredFailed = {
                 history: {
@@ -650,9 +723,9 @@ describe('SABnzbd history', () => {
                         nzo_id: `SABnzbd_nzo_${i}`,
                         name: `Release.Number.${i}.1080p.WEB-DL`,
                         status: 'Failed',
-                        fail_message: 'Aborted, cannot be completed',
+                        fail_message: scenario.fail_message,
                         completed: 1_788_000_000 + i,
-                        stage_log
+                        stage_log: scenario.stage_log
                     }))
                 }
             };
@@ -660,11 +733,16 @@ describe('SABnzbd history', () => {
                 detail: 'full',
                 limit: 100
             });
-            const structured = response.structuredContent as { items: Array<{ downloadLog?: string[] }> };
+            const structured = response.structuredContent as { items: Array<{ reason?: string; downloadLog?: string[] }> };
             expect(structured.items).toHaveLength(100);
             expectWithinBudget(response, 40_000);
-            // Every kept downloadLog line must stay a well-formed closed fence with no half-escape.
+            // Every kept reason and downloadLog line must stay a well-formed closed fence with no half-escape.
             for (const item of structured.items) {
+                if (item.reason !== undefined) {
+                    expect(item.reason.startsWith('<<untrusted:sabnzbd.fail_message>>')).toBe(true);
+                    expect(item.reason.endsWith('<</>>')).toBe(true);
+                    expect(item.reason).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
+                }
                 for (const line of item.downloadLog ?? []) {
                     expect(line.startsWith('<<untrusted:sabnzbd.stage_log>>')).toBe(true);
                     expect(line.endsWith('<</>>')).toBe(true);
