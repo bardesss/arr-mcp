@@ -944,6 +944,8 @@ export type HistoryEntry = {
     /** Internal: structured quality metadata from *arr history for downgrade detection. Never returned by get_history. */
     qualityInfo?: { id?: number; name?: string; source?: string; resolution?: number; modifier?: string };
     reason?: string; // fenced
+    /** SABnzbd only: fenced and URL-scrubbed Download/Servers stage lines from `stage_log`. Trimmed below `detail: full`. */
+    downloadLog?: string[];
     /** `grabbed` only. Not fenced: an opaque id, not prose, and future
      *  release-grab tooling needs it verbatim. */
     guid?: string;
@@ -1295,6 +1297,8 @@ export type BlocklistEntry = {
     indexer?: string; // fenced
     at: string; // ISO
     reason?: string; // fenced
+    /** SABnzbd only: fenced and URL-scrubbed Download/Servers stage lines from `stage_log`. Trimmed below `detail: full`. */
+    downloadLog?: string[];
     protocol?: string;
     /** The movie, series or artist it belongs to: hand it to
      *  get_media_details. Never the episode, on Sonarr, for the same reason
@@ -2421,6 +2425,7 @@ export type NzbSource = { kind: 'url'; url: string } | { kind: 'file'; bytes: Bu
 /** SABnzbd's own keywords, and the only settings `update_client_settings` can reach. */
 export type SabClientSettings = {
     fail_hopeless_jobs: boolean | null;
+    pre_check: boolean | null;
     unwanted_extensions: string[] | null;
     action_on_unwanted_extensions: 'off' | 'pause' | 'abort' | null;
     cleanup_list: string[] | null;
@@ -2433,10 +2438,50 @@ export type SabClientSettingsRead = SabClientSettings & { unwanted_extensions_mo
 
 export type SabSettingChange = { [K in keyof SabClientSettings]?: NonNullable<SabClientSettings[K]> };
 
+/** Aggregated article counters summed from SABnzbd's per-day YYYY-MM-DD maps. */
+export type SabArticleWindowStats = {
+    total: number;
+    last_30_days: number;
+    last_7_days: number;
+};
+
+/** Compact per-server usage from `mode=server_stats` (never raw per-day maps). */
+export type SabServerStats = {
+    total: number | null;
+    month: number | null;
+    week: number | null;
+    day: number | null;
+    articles_tried?: SabArticleWindowStats;
+    articles_success?: SabArticleWindowStats;
+};
+
+/** Allowlisted non-secret server configuration from `mode=get_config&section=servers`, joined with compact stats. */
+export type SabServerConfig = {
+    name: string;
+    displayname: string | null;
+    host: string | null;
+    port: number | null;
+    ssl: boolean | null;
+    enable: boolean | null;
+    priority: number | null;
+    connections: number | null;
+    optional: boolean | null;
+    retention: number | null;
+    expire_date: string | null;
+    quota: string | null;
+    stats?: SabServerStats;
+};
+
+export type SabClientServersResult = {
+    servers: SabServerConfig[];
+    statsUnavailable?: true;
+};
+
 export interface NzbAddCapable {
     nzbCategories(): Promise<string[]>;
     addNzb(source: NzbSource, opts: { category?: string }): Promise<{ ids: string[] }>;
     getClientSettings(): Promise<SabClientSettingsRead>;
+    getClientServers(): Promise<SabClientServersResult>;
     updateClientSettings(changes: SabSettingChange): Promise<void>;
 }
 

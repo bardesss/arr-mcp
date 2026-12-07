@@ -570,8 +570,9 @@ exercise. Where the tool has its own section, the same path carries an
 | `set_torrent_category` | `qbittorrent` | Changing a category, and reading whether the change relocates the torrent | Written from the WebUI API source; not yet run against a live 5.3 |
 | `reannounce_torrent` | `qbittorrent` | The reannounce | Written from the WebUI API source; not yet run against a live 5.3 |
 | `add_nzb` | `sabnzbd` | Adding from a URL and from an uploaded file | Written from SABnzbd's source; not yet run against a live instance |
-| `get_client_settings` | `sabnzbd` | Reading these settings | Written from SABnzbd's source; not yet run against a live instance |
-| `update_client_settings` | `sabnzbd` | Writing these settings and reading them back | Written from SABnzbd's source; not yet run against a live instance |
+| `get_client_settings` | `sabnzbd` | Reading `misc` settings (`pre_check` included) and allowlisted server config from `section=servers` | Written from SABnzbd's source; not yet run against a live instance (`mode=server_stats` is covered by a recorded fixture) |
+| `update_client_settings` | `sabnzbd` | Writing allowlisted `misc` settings (`pre_check` included) and reading them back | Written from SABnzbd's source; not yet run against a live instance |
+| `get_history` | `sabnzbd` | The `downloadLog` breakdown from `stage_log` | Built from SABnzbd's source and unit mocks; no live history fixture captured yet |
 | `get_queue` | `qbittorrent` | The torrent list, the seed limits and `by_tracker`; only login and health have met a real server | No qBittorrent on the maintainer's stack; the fixtures were written from the WebUI API description |
 | `get_queue` | `deluge` | The `error` and `moving` states, a torrent Deluge's queue holds back under a session pause, and a ratio limit in `seeding`, such as the one the *arrs set with a "Stop seed at ratio" of 1 | None came up on the test Deluges: their default ratio limit is off, and the one *arr that uses them, a test Radarr, has grabbed nothing; read from Deluge's and the *arrs' source |
 | `get_history` | `maintainerr` | The `protected` row, from an exclusion added to a collection | The captured log held no exclusion; tested on a constructed log line |

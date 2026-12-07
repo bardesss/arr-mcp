@@ -1037,7 +1037,8 @@ const CONTRACTS: Record<string, ServiceContract> = {
             // body is `status` itself — SABnzbd answers a *failure* with HTTP
             // 200 and `status: false`, so this is the field that tells a pause
             // that happened from one that did not.
-            { fixture: 'test/fixtures/sabnzbd/pause.json', fields: ['status'] }
+            { fixture: 'test/fixtures/sabnzbd/pause.json', fields: ['status'] },
+            { fixture: 'test/fixtures/sabnzbd/server-stats.json', fields: ['total', 'month', 'week', 'day', 'servers'] }
         ]
     },
     // Captured live from NZBGet 26.3. JSON-RPC with no published schema.

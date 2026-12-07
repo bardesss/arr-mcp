@@ -5,7 +5,8 @@ import { queryParamKey } from '../core/auth.ts';
 import { SHORT_READ_TTL_MS, cached } from '../core/cache.ts';
 import { ServiceError } from '../core/errors.ts';
 import { ServiceHttp } from '../core/http.ts';
-import { fenceText } from '../core/fence.ts';
+import { fenceText, stripDangerous } from '../core/fence.ts';
+import { scrubUrls } from '../core/pastedUrl.ts';
 import {
     diagnoseConnection,
     RESUME_HELD_QUEUE,
@@ -31,7 +32,11 @@ import {
     type RetryMethod,
     type RetryOutcome,
     type RetryTarget,
+    type SabArticleWindowStats,
+    type SabClientServersResult,
     type SabClientSettingsRead,
+    type SabServerConfig,
+    type SabServerStats,
     type SabSettingChange,
     type ServiceAdapter,
     type SpeedLimit,
@@ -75,6 +80,7 @@ type RawHistorySlot = {
     name?: string;
     status?: string;
     fail_message?: string;
+    stage_log?: unknown;
     /** Unix seconds. */
     completed?: number;
     /** The job SABnzbd's post-processor is working on now (`pp_active`), which sets the wait as it starts. */
@@ -240,6 +246,7 @@ const UNWANTED_ACTIONS = ['off', 'pause', 'abort'] as const;
 /** The only keywords this adapter reads or writes through `get_config` and `set_config`, all in `misc`. */
 const SETTING_KEYWORDS = [
     'fail_hopeless_jobs',
+    'pre_check',
     'unwanted_extensions',
     'unwanted_extensions_mode',
     'action_on_unwanted_extensions',
@@ -286,6 +293,185 @@ const sameSetting = (keyword: string, sent: unknown, read: unknown): boolean => 
     if (keyword === 'action_on_unwanted_extensions') return numberSetting(read) === UNWANTED_ACTIONS.indexOf(sent as (typeof UNWANTED_ACTIONS)[number]);
     return String(read) === String(sent);
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const nonNegativeNumber = (value: unknown): number | null => {
+    const parsed = numberSetting(value);
+    return parsed !== null && parsed >= 0 ? parsed : null;
+};
+
+const DAY_MS = 86_400_000;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const PLAIN_SERVER_HOST = /^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[?[0-9A-Fa-f:]+\]?)$/;
+const PLAIN_QUOTA = /^\d+(?:\.\d+)?\s*[KMGTPE]?B?$/i;
+const ALLOWED_STAGE_NAMES = new Set(['download', 'servers']);
+const MAX_DOWNLOAD_LOG_LINES = 50;
+
+const parseIsoDateUtcMs = (key: string): number | null => {
+    const match = ISO_DATE.exec(key);
+    if (match === null) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const ms = Date.UTC(year, month - 1, day);
+    const date = new Date(ms);
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return ms;
+};
+
+/**
+ * Sums a SABnzbd `YYYY-MM-DD -> count` article map into total, 30-day and
+ * 7-day counters so multi-year daily maps never enter model context. Allows
+ * up to one calendar day ahead of UTC to cover SABnzbd hosts in east-of-UTC
+ * timezones.
+ */
+function aggregateArticleCounters(raw: unknown, nowMs: number): SabArticleWindowStats | undefined {
+    if (!isRecord(raw)) return undefined;
+    const entries = Object.entries(raw);
+    if (entries.length === 0) return { total: 0, last_30_days: 0, last_7_days: 0 };
+
+    const now = new Date(nowMs);
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const upperBound = todayUtcMs + DAY_MS;
+    const cutoff30 = todayUtcMs - 29 * DAY_MS;
+    const cutoff7 = todayUtcMs - 6 * DAY_MS;
+
+    let total = 0;
+    let last30 = 0;
+    let last7 = 0;
+    let sawValid = false;
+
+    for (const [key, value] of entries) {
+        const dateMs = parseIsoDateUtcMs(key);
+        if (dateMs === null) continue;
+        const count = nonNegativeNumber(value);
+        if (count === null) continue;
+        sawValid = true;
+        total += count;
+        if (dateMs <= upperBound) {
+            if (dateMs >= cutoff30) last30 += count;
+            if (dateMs >= cutoff7) last7 += count;
+        }
+    }
+
+    return sawValid ? { total, last_30_days: last30, last_7_days: last7 } : undefined;
+}
+
+function summarizeServerStats(raw: unknown, nowMs: number): SabServerStats | undefined {
+    if (!isRecord(raw)) return undefined;
+    const total = nonNegativeNumber(raw.total);
+    const month = nonNegativeNumber(raw.month);
+    const week = nonNegativeNumber(raw.week);
+    const day = nonNegativeNumber(raw.day);
+    const articles_tried = aggregateArticleCounters(raw.articles_tried, nowMs);
+    const articles_success = aggregateArticleCounters(raw.articles_success, nowMs);
+    if (
+        total === null &&
+        month === null &&
+        week === null &&
+        day === null &&
+        articles_tried === undefined &&
+        articles_success === undefined
+    ) {
+        return undefined;
+    }
+    return {
+        total,
+        month,
+        week,
+        day,
+        ...(articles_tried === undefined ? {} : { articles_tried }),
+        ...(articles_success === undefined ? {} : { articles_success })
+    };
+}
+
+function sanitizeServerHost(raw: unknown, service: string): string | null {
+    if (typeof raw !== 'string') return null;
+    const trimmed = stripDangerous(raw).trim();
+    if (trimmed === '') return null;
+    if (PLAIN_SERVER_HOST.test(trimmed)) return trimmed;
+    const scrubbed = scrubUrls(trimmed).replace(/[^\s/@]+@/g, '');
+    return fenceText(scrubbed, { service, field: 'server.host' });
+}
+
+function sanitizeExpireDate(raw: unknown, service: string): string | null {
+    if (typeof raw !== 'string') return null;
+    const trimmed = stripDangerous(raw).trim();
+    if (trimmed === '') return null;
+    if (ISO_DATE.test(trimmed)) return trimmed;
+    return fenceText(scrubUrls(trimmed), { service, field: 'server.expire_date' });
+}
+
+function sanitizeQuota(raw: unknown, service: string): string | null {
+    if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+    if (typeof raw !== 'string') return null;
+    const trimmed = stripDangerous(raw).trim();
+    if (trimmed === '') return null;
+    if (PLAIN_QUOTA.test(trimmed)) return trimmed;
+    return fenceText(scrubUrls(trimmed), { service, field: 'server.quota' });
+}
+
+/**
+ * Projects one SABnzbd server config object strictly through the 12-field
+ * non-secret allowlist. Credentials (`username`, `password`), `notes`, and any
+ * unrecognised keys are never read or copied.
+ */
+function projectServerConfig(
+    entry: Record<string, unknown>,
+    fallbackName: string,
+    service: string,
+    statsMap: Record<string, unknown> | undefined,
+    nowMs: number
+): SabServerConfig {
+    const rawName = typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : fallbackName;
+    const rawDisplay = typeof entry.displayname === 'string' ? entry.displayname.trim() : '';
+    const rawStats = rawName !== '' && statsMap !== undefined && Object.hasOwn(statsMap, rawName) ? statsMap[rawName] : undefined;
+    const stats = summarizeServerStats(rawStats, nowMs);
+    return {
+        name: rawName === '' ? '' : fenceText(scrubUrls(rawName), { service, field: 'server.name' }),
+        displayname: rawDisplay === '' ? null : fenceText(scrubUrls(rawDisplay), { service, field: 'server.displayname' }),
+        host: sanitizeServerHost(entry.host, service),
+        port: numberSetting(entry.port),
+        ssl: boolSetting(entry.ssl),
+        enable: boolSetting(entry.enable),
+        priority: numberSetting(entry.priority),
+        connections: numberSetting(entry.connections),
+        optional: boolSetting(entry.optional),
+        retention: numberSetting(entry.retention),
+        expire_date: sanitizeExpireDate(entry.expire_date, service),
+        quota: sanitizeQuota(entry.quota, service),
+        ...(stats === undefined ? {} : { stats })
+    };
+}
+
+/**
+ * Extracts only the `Download` and `Servers` stages from SABnzbd's history
+ * `stage_log`, dropping `Source` (which often holds indexer URLs with API keys)
+ * and post-processing stages. Each line is URL-scrubbed and fenced.
+ */
+function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
+    if (!Array.isArray(stageLog)) return undefined;
+    const lines: string[] = [];
+    for (const stage of stageLog) {
+        if (!isRecord(stage)) continue;
+        const name = typeof stage.name === 'string' ? stage.name.trim().toLowerCase() : '';
+        if (!ALLOWED_STAGE_NAMES.has(name)) continue;
+        if (!Array.isArray(stage.actions)) continue;
+        for (const action of stage.actions) {
+            if (typeof action !== 'string') continue;
+            for (const part of action.split(/<br\s*\/?>|\r?\n/i)) {
+                const trimmed = part.trim();
+                if (trimmed === '') continue;
+                const fenced = fenceText(scrubUrls(trimmed), { service, field: 'stage_log' });
+                if (fenced !== '') lines.push(fenced);
+                if (lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
+            }
+        }
+    }
+    return lines.length > 0 ? lines : undefined;
+}
 
 export class SabnzbdAdapter
     implements
@@ -478,8 +664,8 @@ export class SabnzbdAdapter
     }
 
     /**
-     * One keyword per request, so a response can never carry anything beyond the
-     * whitelist: no server, password or API key is ever in what this reads.
+     * One keyword per request, so the `misc` read never returns API keys or
+     * passwords outside the allowlisted keywords.
      */
     async getClientSettings(): Promise<SabClientSettingsRead> {
         const values = await Promise.all(SETTING_KEYWORDS.map(keyword => this.#setting(keyword)));
@@ -489,6 +675,7 @@ export class SabnzbdAdapter
         const option = of('history_retention_option');
         return {
             fail_hopeless_jobs: boolSetting(of('fail_hopeless_jobs')),
+            pre_check: boolSetting(of('pre_check')),
             unwanted_extensions: listSetting(of('unwanted_extensions')),
             unwanted_extensions_mode: mode === 0 ? 'blacklist' : mode === 1 ? 'whitelist' : null,
             action_on_unwanted_extensions: action === null ? null : (UNWANTED_ACTIONS[action] ?? null),
@@ -496,6 +683,81 @@ export class SabnzbdAdapter
             history_retention_option: typeof option === 'string' && option !== '' ? option : null,
             history_retention_number: numberSetting(of('history_retention_number'))
         };
+    }
+
+    /**
+     * Reads `mode=get_config&section=servers` and merges compact per-server
+     * usage from `mode=server_stats` (joined by SABnzbd's raw server `name`).
+     *
+     * Security boundary: `get_config&section=servers` returns plaintext server
+     * usernames and passwords in SABnzbd's HTTP response. This method projects
+     * every entry immediately through the 12-field allowlist in memory, never
+     * logs raw payloads, and drops upstream body text and causes on error paths.
+     */
+    async getClientServers(): Promise<SabClientServersResult> {
+        const [rawServers, statsMap] = await Promise.all([this.#readServerConfigRaw(), this.#readServerStatsSafe()]);
+        const nowMs = Date.now();
+        const servers = rawServers.map(([fallbackName, entry]) =>
+            projectServerConfig(entry, fallbackName, this.id, statsMap, nowMs)
+        );
+        return {
+            servers,
+            ...(statsMap === undefined ? { statsUnavailable: true as const } : {})
+        };
+    }
+
+    async #readServerConfigRaw(): Promise<[string, Record<string, unknown>][]> {
+        let body: unknown;
+        try {
+            body = await this.#http.get<unknown>('/api?mode=get_config&section=servers&output=json');
+        } catch (err) {
+            if (err instanceof ServiceError) {
+                throw new ServiceError(
+                    err.kind,
+                    this.id,
+                    `SABnzbd did not return server settings (${err.status === undefined ? err.kind : `HTTP ${err.status}`})`,
+                    {
+                        remedy:
+                            err.kind === 'AuthFailed' && err.remedy !== undefined
+                                ? err.remedy
+                                : 'Check that SABnzbd is running and reachable, then try again.',
+                        ...(err.status === undefined ? {} : { status: err.status })
+                    }
+                );
+            }
+            throw new ServiceError('UpstreamError', this.id, 'SABnzbd did not return server settings', {
+                remedy: 'Check that SABnzbd is running and reachable, then try again.'
+            });
+        }
+        if (!isRecord(body) || body.status === false) {
+            throw new ServiceError('UpstreamError', this.id, 'mode=get_config&section=servers was refused', {
+                remedy: 'Check the API key and that SABnzbd is running.'
+            });
+        }
+        const config = body.config;
+        if (!isRecord(config)) {
+            throw new ServiceError('UpstreamError', this.id, 'mode=get_config&section=servers returned no config object');
+        }
+        const raw = config.servers;
+        if (Array.isArray(raw)) {
+            return raw.filter(isRecord).map(entry => ['', entry]);
+        }
+        if (isRecord(raw)) {
+            return Object.entries(raw)
+                .filter((pair): pair is [string, Record<string, unknown>] => isRecord(pair[1]))
+                .map(([key, entry]) => [key.trim(), entry]);
+        }
+        throw new ServiceError('UpstreamError', this.id, 'mode=get_config&section=servers returned no servers list');
+    }
+
+    async #readServerStatsSafe(): Promise<Record<string, unknown> | undefined> {
+        try {
+            const body = await this.#read<unknown>('/api?mode=server_stats&output=json');
+            if (!isRecord(body) || !isRecord(body.servers)) return undefined;
+            return body.servers;
+        } catch {
+            return undefined;
+        }
     }
 
     async #setting(keyword: SettingKeyword): Promise<unknown> {
@@ -696,6 +958,11 @@ export class SabnzbdAdapter
                 if (opts.since !== undefined && instantOf(at) < instantOf(opts.since)) return [];
 
                 const status = (s.status ?? '').toLowerCase();
+                const reason =
+                    typeof s.fail_message === 'string' && s.fail_message !== ''
+                        ? fenceText(scrubUrls(s.fail_message), { service: this.id, field: 'fail_message' })
+                        : undefined;
+                const downloadLog = extractDownloadLog(s.stage_log, this.id);
                 return [
                     {
                         service: this.id,
@@ -704,9 +971,8 @@ export class SabnzbdAdapter
                         event: status === 'completed' ? 'imported' : status === 'failed' ? 'failed' : 'unknown',
                         rawEvent: s.status ?? 'unknown',
                         title: fenceText(s.name ?? '', { service: this.id, field: 'name' }),
-                        ...(s.fail_message
-                            ? { reason: fenceText(s.fail_message, { service: this.id, field: 'fail_message' }) }
-                            : {})
+                        ...(reason === undefined ? {} : { reason }),
+                        ...(downloadLog === undefined ? {} : { downloadLog })
                     }
                 ];
             });

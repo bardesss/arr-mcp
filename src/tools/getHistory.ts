@@ -67,12 +67,15 @@ const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
     }
     const { qualityInfo: _qualityInfo, ...publicEntry } = h;
     if (detail === 'full') return publicEntry;
-    const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, ...rest } = publicEntry;
+    const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, downloadLog: _downloadLog, ...rest } = publicEntry;
     return rest;
 };
 
 /** Services whose live history row ids can be passed to `mark_history_failed`. */
 const ARR_HISTORY_SERVICES = new Set(['radarr', 'sonarr', 'whisparr', 'lidarr']);
+
+/** Download clients whose failed history rows carry a failure message worth surfacing in text lines. */
+const DOWNLOAD_CLIENT_HISTORY_SERVICES = new Set(['sabnzbd', 'nzbget', 'shelfmark']);
 
 /**
  * One history row as a line, led by its timestamp for the reason the calendar
@@ -87,8 +90,9 @@ export function historyLine(entry: HistoryEntry, opts: { includeHistoryId?: bool
     const facts: string[] = [entry.event === 'unknown' && entry.rawEvent !== undefined ? entry.rawEvent : entry.event];
     if (entry.mediaId !== undefined) facts.push(`${entry.service}:${entry.mediaId}`);
     else facts.push(entry.service);
+    const serviceType = entry.service.split('/')[0] ?? '';
     const showHistoryId = opts.includeHistoryId ?? entry.externalIds === undefined;
-    if (showHistoryId && entry.id !== '' && ARR_HISTORY_SERVICES.has(entry.service.split('/')[0] ?? '')) {
+    if (showHistoryId && entry.id !== '' && ARR_HISTORY_SERVICES.has(serviceType)) {
         facts.push(`history #${entry.id}`);
     }
     if (entry.quality !== undefined && entry.quality !== '') facts.push(entry.quality);
@@ -102,7 +106,21 @@ export function historyLine(entry: HistoryEntry, opts: { includeHistoryId?: bool
 
     if (entry.strikeCount !== undefined) facts.push(`${entry.strikeCount} strike${entry.strikeCount === 1 ? '' : 's'}`);
     // `externalIds` only a stored event has, and its reason is why a file or title went.
-    if (entry.reason !== undefined && (entry.service === 'cleanuparr' || entry.service === 'reclaimerr' || entry.service === 'maintainerr' || entry.service === 'suggestarr' || entry.externalIds !== undefined)) facts.push(entry.reason);
+    if (
+        entry.reason !== undefined &&
+        entry.reason !== '' &&
+        (entry.service === 'cleanuparr' ||
+            entry.service === 'reclaimerr' ||
+            entry.service === 'maintainerr' ||
+            entry.service === 'suggestarr' ||
+            entry.externalIds !== undefined ||
+            (entry.event === 'failed' && DOWNLOAD_CLIENT_HISTORY_SERVICES.has(serviceType)))
+    ) {
+        facts.push(entry.reason);
+    }
+    if (entry.downloadLog !== undefined && entry.downloadLog.length > 0) {
+        facts.push(`download: ${entry.downloadLog.join('; ')}`);
+    }
     if (entry.oldCategory !== undefined || entry.newCategory !== undefined) facts.push(`${entry.oldCategory ?? '(none)'} → ${entry.newCategory ?? '(none)'}`);
     if (entry.downloadClient !== undefined) facts.push(`on ${entry.downloadClient}`);
     if (entry.clientRemoved === true) facts.push('on a client since deleted from Cleanuparr');

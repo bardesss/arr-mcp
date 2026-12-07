@@ -1918,11 +1918,11 @@ the services below add (`subtitle`, `strike`, `protected` and the rest), and
 **Unverified live** (Whisparr): its history rows, inherited from Sonarr's spec, not captured.
 **Unverified live** (Radarr): `customFormats` and `customFormatScore` on history rows, written from the OpenAPI spec and unit tests.
 **Unverified live** (Sonarr): `customFormats` and `customFormatScore` on history rows, written from the OpenAPI spec and unit tests.
+**Unverified live** (SABnzbd): the `downloadLog` breakdown from `stage_log`, built from SABnzbd's source and unit tests.
 
 On a Radarr that ignores the `eventType` parameter (Radarr 4), the filter is applied here and `total` is an upper bound once the read stops early.
 
-A failure's `reason` comes straight from the download client, fenced and
-untranslated.
+A failure's `reason` comes straight from the download client, URL-scrubbed on SABnzbd, fenced and untranslated, and appears in the text line for failed download-client entries. At `detail: "full"`, SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL-scrubbed and fenced, leaving out `Source` and post-processing stages).
 
 **Lidarr** history is merged too, with its own event names mapped onto the
 same vocabulary. It has three imports: `artistFolderImported`,
@@ -4015,19 +4015,33 @@ repeated and the token binds its SHA-256.
 
 ## `get_client_settings` and `update_client_settings`
 
-A fixed list of settings and nothing else: `fail_hopeless_jobs`,
-`unwanted_extensions`, `action_on_unwanted_extensions`, `cleanup_list`,
-`history_retention_option` and `history_retention_number`.
-A `cleanup_list` entry is refused when `..` is still in it after the outer dots
-SABnzbd strips from an entry with no folder are gone (`..srt` is stored as `srt`
-and accepted), since SABnzbd stores such an entry but never cleans up with it.
-`unwanted_extensions_mode` is read beside them, because it decides whether the
-list blocks or allows, and is never written. Each setting is read on its own
-request, so no answer can hold a server, a password or an API key. An update needs
-`destructive`, since these settings decide which files and jobs SABnzbd deletes,
-and each value is read back after it is written.
+`get_client_settings` reads allowlisted `misc` settings (`fail_hopeless_jobs`,
+`pre_check`, `unwanted_extensions`, `unwanted_extensions_mode`,
+`action_on_unwanted_extensions`, `cleanup_list`, `history_retention_option` and
+`history_retention_number`), plus an allowlisted `servers` array from
+`mode=get_config&section=servers` (`name`, `displayname`, `host`, `port`, `ssl`,
+`enable`, `priority`, `connections`, `optional`, `retention`, `expire_date`,
+`quota`) merged by raw server `name` with compact per-server usage from
+`mode=server_stats` (byte totals `total`, `month`, `week`, `day`, plus aggregated
+`articles_tried` and `articles_success` over `total`, `last_30_days` and
+`last_7_days`, never raw per-day maps). Credentials (`username`, `password`),
+`notes` and any unrecognised keys are dropped in the adapter, and upstream error
+bodies are dropped on `section=servers`. Free-text fields (`name`, `displayname`)
+are fenced. If `server_stats` cannot be read, `servers` still returns with
+`degraded: ["server_stats"]`.
 
-**Unverified live** (SABnzbd): reading and writing these settings.
+`update_client_settings` changes only the allowlisted `misc` keywords
+(`fail_hopeless_jobs`, `pre_check`, `unwanted_extensions`,
+`action_on_unwanted_extensions`, `cleanup_list`, `history_retention_option` and
+`history_retention_number`); `unwanted_extensions_mode` and server config are
+read only here. A `cleanup_list` entry is refused when `..` is still in it after
+the outer dots SABnzbd strips from an entry with no folder are gone (`..srt` is
+stored as `srt` and accepted), since SABnzbd stores such an entry but never
+cleans up with it. An update needs `destructive`, since these settings decide
+which files and jobs SABnzbd deletes, and each value is read back after it is
+written.
+
+**Unverified live** (SABnzbd): reading `misc` settings (`pre_check` included) and `section=servers`, and writing `misc` settings (`mode=server_stats` is covered by a recorded fixture).
 
 ## Prompts and resources
 

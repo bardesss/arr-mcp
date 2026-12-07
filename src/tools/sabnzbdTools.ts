@@ -2,19 +2,31 @@ import { createHash } from 'node:crypto';
 import { constants, gunzipSync } from 'node:zlib';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
+import { humanBytes } from '../core/disks.ts';
 import { ServiceError } from '../core/errors.ts';
 import { fenceText } from '../core/fence.ts';
 import { READ_ONLY, toolInput } from '../core/shape.ts';
 import { downloadHost } from '../core/torrentGuards.ts';
-import { hasNzbAdd, type NzbAddCapable, type NzbSource, type SabClientSettings, type SabClientSettingsRead, type SabSettingChange, type ServiceAdapter } from '../services/types.ts';
+import {
+    hasNzbAdd,
+    type NzbAddCapable,
+    type NzbSource,
+    type SabClientSettings,
+    type SabClientSettingsRead,
+    type SabServerConfig,
+    type SabSettingChange,
+    type ServiceAdapter
+} from '../services/types.ts';
 import { INSTANCE_PARAM_DESCRIPTION, resolveInstance } from './resolveInstance.ts';
 import { categoryWatchers } from './watchedCategory.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
 
 /**
- * SABnzbd's routine chores. `update_client_settings` reaches a fixed list of
- * `misc` keywords and nothing else: servers, credentials and API keys are not
- * representable in its input, and no response it reads can contain them.
+ * SABnzbd's routine chores. `get_client_settings` reads allowlisted `misc`
+ * keywords plus allowlisted non-secret server fields and compact server stats
+ * (dropping credentials and notes in the adapter). `update_client_settings`
+ * reaches a fixed list of `misc` keywords and nothing else: servers,
+ * credentials and API keys are not representable in its input.
  */
 
 type Client = ServiceAdapter & NzbAddCapable;
@@ -117,6 +129,7 @@ const cleanupList = z
 
 const SettingsShape = {
     fail_hopeless_jobs: z.boolean().optional().describe('Abort a job once too much of it is missing to complete.'),
+    pre_check: z.boolean().optional().describe('Check article availability on Usenet servers before downloading.'),
     unwanted_extensions: extensionList.optional().describe('The file extensions SABnzbd treats as unwanted.'),
     action_on_unwanted_extensions: z.enum(['off', 'pause', 'abort']).optional().describe('What SABnzbd does with a job holding an unwanted extension.'),
     cleanup_list: cleanupList.optional().describe('Extensions, file names or patterns deleted after a download completes.'),
@@ -139,7 +152,54 @@ const unwantedMeaning = (mode: SabClientSettingsRead['unwanted_extensions_mode']
     return 'SABnzbd did not say whether this list blocks these extensions or allows only these.';
 };
 
-const SettingsOutput = z.looseObject({ service: z.string(), settings: z.looseObject({}) });
+const SettingsOutput = z.looseObject({
+    service: z.string(),
+    settings: z.looseObject({}),
+    servers: z.array(z.looseObject({})),
+    degraded: z.array(z.string()).optional()
+});
+
+function serverLine(server: SabServerConfig): string {
+    const label = server.displayname ?? (server.name !== '' ? server.name : '(unnamed)');
+    const nameNote =
+        server.displayname !== null && server.name !== '' && server.displayname !== server.name
+            ? ` (name ${server.name})`
+            : '';
+    const endpoint =
+        server.host === null ? 'no host' : server.port === null ? server.host : `${server.host}:${server.port}`;
+    const facts: string[] = [
+        endpoint,
+        server.ssl === true ? 'ssl' : server.ssl === false ? 'plain' : 'ssl unknown',
+        server.enable === true ? 'enabled' : server.enable === false ? 'disabled' : 'enable unknown',
+        ...(server.priority === null ? [] : [`priority ${server.priority}`]),
+        ...(server.connections === null ? [] : [`${server.connections} conn`]),
+        ...(server.optional === true ? ['optional'] : []),
+        ...(server.retention === null ? [] : [`retention ${server.retention}d`]),
+        ...(server.expire_date === null ? [] : [`expires ${server.expire_date}`]),
+        ...(server.quota === null ? [] : [`quota ${server.quota}`])
+    ];
+    if (server.stats !== undefined) {
+        const byteParts = [
+            server.stats.total === null ? undefined : `total ${humanBytes(server.stats.total)}`,
+            server.stats.month === null ? undefined : `month ${humanBytes(server.stats.month)}`,
+            server.stats.week === null ? undefined : `week ${humanBytes(server.stats.week)}`,
+            server.stats.day === null ? undefined : `day ${humanBytes(server.stats.day)}`
+        ].filter((p): p is string => p !== undefined);
+        if (byteParts.length > 0) facts.push(`bytes: ${byteParts.join(', ')}`);
+        const tried = server.stats.articles_tried;
+        const succ = server.stats.articles_success;
+        if (tried !== undefined && succ !== undefined) {
+            facts.push(
+                `articles (ok/tried): 7d ${succ.last_7_days}/${tried.last_7_days}, 30d ${succ.last_30_days}/${tried.last_30_days}, total ${succ.total}/${tried.total}`
+            );
+        } else if (tried !== undefined) {
+            facts.push(`articles tried: 7d ${tried.last_7_days}, 30d ${tried.last_30_days}, total ${tried.total}`);
+        } else if (succ !== undefined) {
+            facts.push(`articles ok: 7d ${succ.last_7_days}, 30d ${succ.last_30_days}, total ${succ.total}`);
+        }
+    }
+    return `- ${label}${nameNote}: ${facts.join(', ')}`;
+}
 
 export function registerSabnzbdTools(server: McpServer, context: WriteContext, adapters: readonly ServiceAdapter[]): void {
     registerWriteTool(server, context, {
@@ -190,17 +250,27 @@ export function registerSabnzbdTools(server: McpServer, context: WriteContext, a
             title: 'Download client settings',
             annotations: READ_ONLY,
             description:
-                'The SABnzbd settings update_client_settings can change: aborting hopeless jobs, unwanted extensions and what happens to them, the cleanup list and history retention. Servers and credentials are never read. Field reference: arr://docs/get_client_settings.',
+                'Reads SABnzbd settings (aborting hopeless jobs, pre_check, unwanted extensions and what happens to them, cleanup list, history retention) plus allowlisted non-secret Usenet server config and compact server stats. Credentials and notes are dropped before returning. Field reference: arr://docs/get_client_settings.',
             inputSchema: toolInput({ instance: instanceField }),
             outputSchema: SettingsOutput
         },
         async ({ instance }) => {
             const client = clientOf(adapters, instance);
-            const settings = await client.getClientSettings();
+            const [settings, serverRead] = await Promise.all([client.getClientSettings(), client.getClientServers()]);
             const lines = Object.entries(settings).map(([key, value]) => `${key}: ${shown(value)}`);
+            const serverSection =
+                serverRead.servers.length === 0
+                    ? 'Servers: none'
+                    : `Servers:\n${serverRead.servers.map(serverLine).join('\n')}`;
+            const degradedNote = serverRead.statsUnavailable ? '\nNote: server stats could not be read.' : '';
             return {
-                content: [{ type: 'text', text: `${client.id} settings:\n${lines.join('\n')}` }],
-                structuredContent: { service: client.id, settings }
+                content: [{ type: 'text', text: `${client.id} settings:\n${lines.join('\n')}\n\n${serverSection}${degradedNote}` }],
+                structuredContent: {
+                    service: client.id,
+                    settings,
+                    servers: serverRead.servers,
+                    ...(serverRead.statsUnavailable ? { degraded: ['server_stats'] } : {})
+                }
             };
         }
     );
@@ -209,7 +279,7 @@ export function registerSabnzbdTools(server: McpServer, context: WriteContext, a
         name: 'update_client_settings',
         title: 'Update download client settings',
         description:
-            'Changes the SABnzbd settings get_client_settings lists, and only those: aborting hopeless jobs, unwanted extensions and the action on them, the cleanup list, and history retention. Destructive tier, because these decide which files and jobs SABnzbd deletes. The preview lists each old and new value. Previews first; confirm to apply. Field reference: arr://docs/update_client_settings.',
+            'Changes allowlisted SABnzbd misc settings: aborting hopeless jobs, pre_check, unwanted extensions and the action on them, the cleanup list, and history retention. Server config and credentials cannot be edited here. Destructive tier, because these decide which files and jobs SABnzbd deletes. Previews first; confirm to apply. Field reference: arr://docs/update_client_settings.',
         inputSchema: UpdateSettingsInput,
         service: ({ instance }) => clientOf(adapters, instance).id,
         operation: 'update_client_settings',

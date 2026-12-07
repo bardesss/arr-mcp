@@ -439,6 +439,139 @@ describe('SABnzbd history', () => {
         const rows = await new SabnzbdAdapter(sabConfig, answering(SLOTS)).readHistory({});
         expect(rows[0]?.title).toMatch(/untrusted/);
     });
+
+    it('scrubs URLs in fail_message and extracts only Download/Servers stage_log lines at detail: full', async () => {
+        const secretKey = 'indexer-secret-key-9999';
+        const slotsWithStages = {
+            history: {
+                slots: [
+                    {
+                        nzo_id: 'SABnzbd_nzo_fail',
+                        name: 'Missing.Articles.Release',
+                        status: 'Failed',
+                        fail_message: `Aborted, missing articles from https://indexer.example.test/api?t=get&apikey=${secretKey}`,
+                        completed: 1_788_000_200,
+                        stage_log: [
+                            {
+                                name: 'Source',
+                                actions: [`https://indexer.example.test/api?t=get&id=42&apikey=${secretKey}`]
+                            },
+                            {
+                                name: 'Download',
+                                actions: [
+                                    `Downloaded in 8 seconds<br/>news1.example.test: 100/500 (20%)<br/>news2.example.test: 50/400 (12%)<br/>See https://indexer.example.test/dl?apikey=${secretKey}`
+                                ]
+                            },
+                            {
+                                name: 'Servers',
+                                actions: ['news1.example.test=250 MB, news2.example.test=120 MB']
+                            },
+                            {
+                                name: 'Unpack',
+                                actions: ['Skipped unpacking to /private/downloads/Missing.Articles.Release']
+                            }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        const adapter = new SabnzbdAdapter(sabConfig, answering(slotsWithStages));
+        const full = await buildGetHistory([adapter], { detail: 'full', limit: 10 });
+        const standard = await buildGetHistory([adapter], { detail: 'standard', limit: 10 });
+        const minimal = await buildGetHistory([adapter], { detail: 'minimal', limit: 10 });
+
+        expect(full.items[0]?.reason).toContain('<<untrusted:sabnzbd.fail_message>>');
+        expect(full.items[0]?.reason).not.toContain(secretKey);
+        expect(full.items[0]?.downloadLog).toHaveLength(5);
+        expect(full.items[0]?.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Downloaded in 8 seconds<</>>');
+        expect(full.items[0]?.downloadLog?.[1]).toContain('news1.example.test: 100/500 (20%)');
+        expect(full.items[0]?.downloadLog?.[2]).toContain('news2.example.test: 50/400 (12%)');
+        expect(full.items[0]?.downloadLog?.[4]).toContain('news1.example.test=250 MB, news2.example.test=120 MB');
+
+        const serializedFull = JSON.stringify(full);
+        expect(serializedFull).not.toContain(secretKey);
+        expect(serializedFull).not.toContain('/private/downloads');
+
+        expect(standard.items[0]?.downloadLog).toBeUndefined();
+        expect(minimal.items[0]?.downloadLog).toBeUndefined();
+
+        // Text output carries reason on failed download-client rows and downloadLog at full detail.
+        const fullLine = historyLine(full.items[0]!);
+        expect(fullLine).toContain('Aborted, missing articles');
+        expect(fullLine).toContain('download:');
+        expect(fullLine).toContain('news1.example.test: 100/500');
+        expect(fullLine).not.toContain(secretKey);
+
+        const standardLine = historyLine(standard.items[0]!);
+        expect(standardLine).toContain('Aborted, missing articles');
+        expect(standardLine).not.toContain('download:');
+    });
+
+    it('caps stage_log lines per history slot', async () => {
+        const manyLines = Array.from({ length: 80 }, (_, i) => `line ${i + 1}`).join('<br/>');
+        const rows = await new SabnzbdAdapter(
+            sabConfig,
+            answering({
+                history: {
+                    slots: [
+                        {
+                            nzo_id: 'SABnzbd_nzo_many',
+                            name: 'Many.Lines',
+                            status: 'Failed',
+                            completed: 1_788_000_300,
+                            stage_log: [{ name: 'Download', actions: [manyLines] }]
+                        }
+                    ]
+                }
+            })
+        ).readHistory({});
+        expect(rows[0]?.downloadLog).toHaveLength(50);
+    });
+});
+
+describe('historyLine for failed download-client rows', () => {
+    it('includes reason for failed sabnzbd (including named instances), nzbget, and shelfmark rows, and omits it when not failed', () => {
+        const sabFailed = historyLine({
+            service: 'sabnzbd/usenet',
+            id: 'nzo_1',
+            at: '2026-10-09T10:00:00Z',
+            event: 'failed',
+            title: 'Broken.Release',
+            reason: '<<untrusted:sabnzbd/usenet.fail_message>>Aborted, cannot be completed<</>>'
+        });
+        expect(sabFailed).toContain('Aborted, cannot be completed');
+
+        const nzbgetFailed = historyLine({
+            service: 'nzbget',
+            id: '4',
+            at: '2026-10-09T10:00:00Z',
+            event: 'failed',
+            title: 'Broken.Release',
+            reason: '<<untrusted:nzbget.Status>>FAILURE/UNPACK<</>>'
+        });
+        expect(nzbgetFailed).toContain('FAILURE/UNPACK');
+
+        const shelfmarkFailed = historyLine({
+            service: 'shelfmark',
+            id: 'abc',
+            at: '2026-10-09T10:00:00Z',
+            event: 'failed',
+            title: 'Broken.Book',
+            reason: '<<untrusted:shelfmark.reason>>Download timed out<</>>'
+        });
+        expect(shelfmarkFailed).toContain('Download timed out');
+
+        const sabImported = historyLine({
+            service: 'sabnzbd',
+            id: 'nzo_2',
+            at: '2026-10-09T10:00:00Z',
+            event: 'imported',
+            title: 'Good.Release',
+            reason: 'should not print on imported'
+        });
+        expect(sabImported).not.toContain('should not print on imported');
+    });
 });
 
 describe('historyLine for Cleanuparr rows', () => {

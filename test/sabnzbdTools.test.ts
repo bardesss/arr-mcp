@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { KeyedServiceConfig } from '../src/config/schema.ts';
 import { SabnzbdAdapter } from '../src/services/sabnzbd.ts';
 import { MAX_BODY_BYTES } from '../src/app.ts';
@@ -16,6 +18,7 @@ const config = (over: Record<string, unknown> = {}) =>
 
 const SETTINGS: Record<string, unknown> = {
     fail_hopeless_jobs: 1,
+    pre_check: 0,
     unwanted_extensions: ['exe'],
     unwanted_extensions_mode: 0,
     action_on_unwanted_extensions: 1,
@@ -24,7 +27,90 @@ const SETTINGS: Record<string, unknown> = {
     history_retention_number: 1
 };
 
-function harness(opts: { stores?: boolean; refuses?: string; breaksOn?: string; addStatus?: boolean; addRefusal?: string; extra?: ServiceAdapter[]; over?: Record<string, unknown> } = {}) {
+const SERVER_USER = 'usenet-secret-user';
+const SERVER_PASS = 'usenet-secret-password-9876';
+const SERVER_NOTES = 'private-billing-note-do-not-leak';
+
+const DEFAULT_SERVERS = [
+    {
+        name: 'news1.example.test',
+        displayname: 'Primary Provider',
+        host: 'news.shared.example.test',
+        port: 563,
+        ssl: 1,
+        enable: 1,
+        priority: 0,
+        connections: 20,
+        optional: 0,
+        retention: 3000,
+        expire_date: '2027-01-15',
+        quota: '',
+        username: SERVER_USER,
+        password: SERVER_PASS,
+        notes: SERVER_NOTES,
+        extra_secret: 'should-be-dropped'
+    },
+    {
+        name: 'block-backup',
+        displayname: 'Block Backup',
+        host: 'news.shared.example.test',
+        port: 563,
+        ssl: true,
+        enable: true,
+        priority: 10,
+        connections: 8,
+        optional: true,
+        retention: 4000,
+        expire_date: '',
+        quota: '500G',
+        username: `${SERVER_USER}-2`,
+        password: `${SERVER_PASS}-2`,
+        notes: `${SERVER_NOTES}-2`
+    }
+];
+
+const DEFAULT_SERVER_STATS = {
+    total: 15_000_000_000,
+    month: 3_000_000_000,
+    week: 1_000_000_000,
+    day: 250_000_000,
+    servers: {
+        'news1.example.test': {
+            total: 12_000_000_000,
+            month: 2_500_000_000,
+            week: 800_000_000,
+            day: 200_000_000,
+            daily: { '2026-12-07': 200_000_000, '2026-11-01': 1_000_000_000 },
+            articles_tried: { '2026-12-07': 1000, '2026-12-02': 500, '2026-11-20': 200, '2025-01-01': 9000 },
+            articles_success: { '2026-12-07': 950, '2026-12-02': 480, '2026-11-20': 190, '2025-01-01': 8500 }
+        },
+        'block-backup': {
+            total: 3_000_000_000,
+            month: 500_000_000,
+            week: 200_000_000,
+            day: 50_000_000,
+            daily: { '2026-12-07': 50_000_000 },
+            articles_tried: { '2026-12-07': 50, '2026-11-20': 10 },
+            articles_success: { '2026-12-07': 45, '2026-11-20': 8 }
+        }
+    }
+};
+
+function harness(
+    opts: {
+        stores?: boolean;
+        refuses?: string;
+        breaksOn?: string;
+        addStatus?: boolean;
+        addRefusal?: string;
+        extra?: ServiceAdapter[];
+        over?: Record<string, unknown>;
+        servers?: unknown;
+        serversResponse?: () => Response;
+        serverStats?: unknown;
+        serverStatsResponse?: () => Response;
+    } = {}
+) {
     const settings = { ...SETTINGS };
     const requests: URL[] = [];
     const addresses: string[] = [];
@@ -36,13 +122,21 @@ function harness(opts: { stores?: boolean; refuses?: string; breaksOn?: string; 
         if (init?.body instanceof FormData) uploadHeaders.push(new Headers(init.headers));
         if (typeof init?.body === 'string') for (const [key, value] of new URLSearchParams(init.body)) url.searchParams.set(key, value);
         requests.push(url);
+        const section = url.searchParams.get('section') ?? '';
         const keyword = url.searchParams.get('keyword') ?? '';
         if (keyword === opts.breaksOn && url.searchParams.get('mode') === 'set_config') return jsonResponse({ error: 'broken' }, 500);
         switch (url.searchParams.get('mode')) {
             case 'get_cats':
                 return jsonResponse({ categories: ['*', 'movies', 'tv'] });
             case 'get_config':
+                if (section === 'servers') {
+                    if (opts.serversResponse !== undefined) return opts.serversResponse();
+                    return jsonResponse({ config: { servers: opts.servers ?? DEFAULT_SERVERS } });
+                }
                 return jsonResponse({ config: { misc: { [keyword]: settings[keyword] } } });
+            case 'server_stats':
+                if (opts.serverStatsResponse !== undefined) return opts.serverStatsResponse();
+                return jsonResponse(opts.serverStats ?? DEFAULT_SERVER_STATS);
             case 'set_config': {
                 const value = url.searchParams.get('value') ?? '';
                 if (opts.stores !== false && keyword !== opts.refuses) settings[keyword] = keyword === 'unwanted_extensions' || keyword === 'cleanup_list' ? value.split(',').filter(v => v !== '') : value;
@@ -190,28 +284,214 @@ describe('add_nzb', () => {
 });
 
 describe('get_client_settings', () => {
-    it('reads the listed settings and nothing else', async () => {
-        const h = harness();
-        const { structuredContent } = await h.call('get_client_settings', {});
-        expect((structuredContent as unknown as { settings: unknown }).settings).toEqual({
-            fail_hopeless_jobs: true,
-            unwanted_extensions: ['exe'],
-            unwanted_extensions_mode: 'blacklist',
-            action_on_unwanted_extensions: 'pause',
-            cleanup_list: ['nfo'],
-            history_retention_option: 'all',
-            history_retention_number: 1
-        });
+    it('reads allowlisted misc settings (including pre_check), allowlisted server config, and compact stats without leaking secrets', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-12-07T12:00:00Z'));
+            const h = harness();
+            const result = await h.call('get_client_settings', {});
+            const sc = result.structuredContent as unknown as {
+                settings: unknown;
+                servers: Record<string, unknown>[];
+            };
+            expect(sc.settings).toEqual({
+                fail_hopeless_jobs: true,
+                pre_check: false,
+                unwanted_extensions: ['exe'],
+                unwanted_extensions_mode: 'blacklist',
+                action_on_unwanted_extensions: 'pause',
+                cleanup_list: ['nfo'],
+                history_retention_option: 'all',
+                history_retention_number: 1
+            });
+
+            // Two servers share the same host, yet each joins its own stats by raw server name.
+            expect(sc.servers).toHaveLength(2);
+            expect(sc.servers[0]).toEqual({
+                name: '<<untrusted:sabnzbd.server.name>>news1.example.test<</>>',
+                displayname: '<<untrusted:sabnzbd.server.displayname>>Primary Provider<</>>',
+                host: 'news.shared.example.test',
+                port: 563,
+                ssl: true,
+                enable: true,
+                priority: 0,
+                connections: 20,
+                optional: false,
+                retention: 3000,
+                expire_date: '2027-01-15',
+                quota: null,
+                stats: {
+                    total: 12_000_000_000,
+                    month: 2_500_000_000,
+                    week: 800_000_000,
+                    day: 200_000_000,
+                    articles_tried: { total: 10_700, last_30_days: 1_700, last_7_days: 1_500 },
+                    articles_success: { total: 10_120, last_30_days: 1_620, last_7_days: 1_430 }
+                }
+            });
+            expect(sc.servers[1]).toEqual({
+                name: '<<untrusted:sabnzbd.server.name>>block-backup<</>>',
+                displayname: '<<untrusted:sabnzbd.server.displayname>>Block Backup<</>>',
+                host: 'news.shared.example.test',
+                port: 563,
+                ssl: true,
+                enable: true,
+                priority: 10,
+                connections: 8,
+                optional: true,
+                retention: 4000,
+                expire_date: null,
+                quota: '500G',
+                stats: {
+                    total: 3_000_000_000,
+                    month: 500_000_000,
+                    week: 200_000_000,
+                    day: 50_000_000,
+                    articles_tried: { total: 60, last_30_days: 60, last_7_days: 50 },
+                    articles_success: { total: 53, last_30_days: 53, last_7_days: 45 }
+                }
+            });
+
+            // Secrets, notes, extra fields, and raw daily maps must never survive.
+            const serialized = JSON.stringify(result);
+            expect(serialized).not.toContain(SERVER_USER);
+            expect(serialized).not.toContain(SERVER_PASS);
+            expect(serialized).not.toContain(SERVER_NOTES);
+            expect(serialized).not.toContain('should-be-dropped');
+            expect(serialized).not.toContain('"daily"');
+            expect(serialized).not.toContain('2026-12-02');
+            expect(serialized).not.toContain(API_KEY);
+            expect(result.content[0]?.text).toContain('Primary Provider');
+            expect(result.content[0]?.text).toContain('priority 10');
+            expect(result.content[0]?.text).toContain('quota 500G');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
-    it('asks only for misc keywords, one at a time', async () => {
+    it('asks only for allowlisted misc keywords one at a time, plus section=servers and server_stats', async () => {
         const h = harness();
         await h.call('get_client_settings', {});
-        for (const request of h.sent('get_config')) {
-            expect(request.searchParams.get('section')).toBe('misc');
-            expect(Object.keys(SETTINGS)).toContain(request.searchParams.get('keyword'));
+        const miscCalls = h.sent('get_config').filter(r => r.searchParams.get('section') === 'misc');
+        const serverCalls = h.sent('get_config').filter(r => r.searchParams.get('section') === 'servers');
+        expect(miscCalls.map(r => r.searchParams.get('keyword')).sort()).toEqual(Object.keys(SETTINGS).sort());
+        expect(serverCalls).toHaveLength(1);
+        expect(serverCalls[0]!.searchParams.get('keyword')).toBeNull();
+        expect(h.sent('get_config')).toHaveLength(Object.keys(SETTINGS).length + 1);
+        expect(h.sent('server_stats')).toHaveLength(1);
+    });
+
+    it('aggregates the recorded multi-year server-stats fixture into compact counters without raw daily maps', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-08-05T12:00:00Z'));
+            const fixtureStats = JSON.parse(
+                readFileSync(join(import.meta.dirname, 'fixtures/sabnzbd/server-stats.json'), 'utf8')
+            ) as unknown;
+            const h = harness({
+                servers: [
+                    { name: 'news1.example.test', displayname: 'News 1', host: 'news1.example.test', port: 563, ssl: 1, enable: 1, priority: 0, connections: 20, optional: 0, retention: 0, expire_date: '', quota: '' },
+                    { name: 'news2.example.test', displayname: 'News 2', host: 'news2.example.test', port: 563, ssl: 1, enable: 1, priority: 1, connections: 10, optional: 1, retention: 0, expire_date: '', quota: '' }
+                ],
+                serverStats: fixtureStats
+            });
+            const result = await h.call('get_client_settings', {});
+            const sc = result.structuredContent as unknown as {
+                servers: { stats?: { total: number; articles_tried?: { total: number; last_30_days: number; last_7_days: number }; articles_success?: { total: number; last_30_days: number; last_7_days: number } } }[];
+            };
+            expect(sc.servers[0]?.stats?.total).toBe(70_990_898_739_451);
+            expect(sc.servers[0]?.stats?.articles_tried?.total).toBe(92_028_717);
+            expect(sc.servers[0]?.stats?.articles_success?.total).toBe(5_688_554);
+            expect(sc.servers[0]?.stats?.articles_tried?.last_7_days).toBeGreaterThan(0);
+            expect(sc.servers[0]?.stats?.articles_tried?.last_30_days).toBeGreaterThanOrEqual(
+                sc.servers[0]?.stats?.articles_tried?.last_7_days ?? 0
+            );
+            expect(sc.servers[1]?.stats?.articles_tried?.total).toBe(11_670_762);
+            expect(sc.servers[1]?.stats?.articles_success?.total).toBe(4_606_340);
+            // Compact: the 342 KB multi-year fixture compresses to a couple KB.
+            expect(JSON.stringify(result).length).toBeLessThan(4_000);
+            expect(JSON.stringify(result)).not.toContain('2020-07-09');
+        } finally {
+            vi.useRealTimers();
         }
-        expect(h.sent('get_config')).toHaveLength(Object.keys(SETTINGS).length);
+    });
+
+    it('accepts object-shaped config.servers and degrades gracefully when server_stats fails', async () => {
+        const h = harness({
+            servers: {
+                'primary-usenet': {
+                    displayname: 'Primary',
+                    host: 'news1.example.test',
+                    port: '563',
+                    ssl: 1,
+                    enable: 1,
+                    priority: 0,
+                    connections: 12,
+                    optional: 0,
+                    retention: 1500,
+                    expire_date: '',
+                    quota: '',
+                    username: SERVER_USER,
+                    password: SERVER_PASS
+                }
+            },
+            serverStatsResponse: () => jsonResponse({ status: false, error: 'unavailable' }, 500)
+        });
+        const result = await h.call('get_client_settings', {});
+        const sc = result.structuredContent as unknown as {
+            servers: { name: string; port: number; stats?: unknown }[];
+            degraded?: string[];
+        };
+        expect(sc.servers).toHaveLength(1);
+        expect(sc.servers[0]?.name).toBe('<<untrusted:sabnzbd.server.name>>primary-usenet<</>>');
+        expect(sc.servers[0]?.port).toBe(563);
+        expect(sc.servers[0]?.stats).toBeUndefined();
+        expect(sc.degraded).toEqual(['server_stats']);
+        expect(result.content[0]?.text).toContain('server stats could not be read');
+        expect(JSON.stringify(result)).not.toContain(SERVER_PASS);
+    });
+
+    it('scrubs and fences misconfigured host, expire_date, quota, name, and displayname values', async () => {
+        const h = harness({
+            servers: [
+                {
+                    name: `https://user:${SERVER_PASS}@news.example.test/path?apikey=${PASSKEY}`,
+                    displayname: 'Provider <script>alert(1)</script>',
+                    host: `user:${SERVER_PASS}@news.example.test`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 0,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: `never https://billing.example.test/?token=${PASSKEY}`,
+                    quota: `unlimited https://billing.example.test/?apikey=${PASSKEY}`
+                }
+            ]
+        });
+        const result = await h.call('get_client_settings', {});
+        const serialized = JSON.stringify(result);
+        expect(serialized).not.toContain(SERVER_PASS);
+        expect(serialized).not.toContain(PASSKEY);
+        const server = (result.structuredContent as unknown as { servers: Record<string, unknown>[] }).servers[0]!;
+        expect(String(server.host)).toContain('<<untrusted:sabnzbd.server.host>>');
+        expect(String(server.expire_date)).toContain('<<untrusted:sabnzbd.server.expire_date>>');
+        expect(String(server.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+    });
+
+    it.each([
+        ['HTTP 400 validation body', () => jsonResponse([{ errorMessage: `password=${SERVER_PASS}` }], 400)],
+        ['HTTP 500 body', () => new Response(`{"password":"${SERVER_PASS}"}`, { status: 500 })],
+        ['malformed JSON body', () => new Response(`{"password":"${SERVER_PASS}"`, { status: 200, headers: { 'content-type': 'application/json' } })],
+        ['status: false refusal body', () => jsonResponse({ status: false, error: `denied for ${SERVER_USER}:${SERVER_PASS}` })]
+    ])('drops upstream error body text on section=servers (%s)', async (_why, serversResponse) => {
+        const h = harness({ serversResponse });
+        const err = await h.call('get_client_settings', {}).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(Error);
+        const text = `${String(err)} ${JSON.stringify(err)}`;
+        expect(text).not.toContain(SERVER_PASS);
+        expect(text).not.toContain(SERVER_USER);
     });
 });
 
@@ -494,5 +774,23 @@ describe('update_client_settings', () => {
     it('never puts the API key in a preview', async () => {
         const preview = await harness().call('update_client_settings', { fail_hopeless_jobs: false });
         expect(JSON.stringify(preview)).not.toContain(API_KEY);
+    });
+
+    it('previews and updates pre_check without touching section=servers', async () => {
+        const h = harness();
+        const preview = await h.call('update_client_settings', { pre_check: true });
+        expect(preview.structuredContent.effects[0]).toBe('pre_check: false becomes true.');
+        expect(h.sent('set_config')).toEqual([]);
+
+        const applied = await h.call('update_client_settings', {
+            pre_check: true,
+            confirm: preview.structuredContent.confirm_token
+        });
+        expect(applied.structuredContent.applied).toBe(true);
+        expect(h.sent('set_config').map(r => [r.searchParams.get('keyword'), r.searchParams.get('value')])).toEqual([
+            ['pre_check', '1']
+        ]);
+        expect(h.sent('get_config').some(r => r.searchParams.get('section') === 'servers')).toBe(false);
+        expect(h.sent('server_stats')).toEqual([]);
     });
 });
