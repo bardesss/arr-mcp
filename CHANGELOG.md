@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.8.0](https://github.com/bardesss/arr-mcp/compare/v2.7.4...v2.8.0) (2026-12-07)
+
+
+### Features
+
+* **plex:** expose the user's own userRating ([#754](https://github.com/bardesss/arr-mcp/issues/754)) ([a55e2d9](https://github.com/bardesss/arr-mcp/commit/a55e2d9a87ec96bbf3d7c65683f29833671801be))
+
+
+### Bug Fixes
+
+* **ui:** say why an add was refused, in the dialog it is about ([#759](https://github.com/bardesss/arr-mcp/issues/759)) ([d860cd0](https://github.com/bardesss/arr-mcp/commit/d860cd0b14c10a4043b894f6a1ad86e5d674d116))
+
 ## [2.7.4](https://github.com/bardesss/arr-mcp/compare/v2.7.3...v2.7.4) (2026-12-04)
 
 
