@@ -59,14 +59,18 @@ const SinceSchema = z
 /**
  * Page-level emitted UTF-8 byte caps for optional failure diagnostics across
  * both `structuredContent` and `content[0].text` (`historyLine`). Measures the
- * page's actual baseline (titles, metadata, and envelope) and allocates the
- * remaining room up to 152,000 bytes (~38,000 tokens, safely inside the
- * 40,000-token response budget) across failed download-client reasons and
- * `downloadLog`, emitting `…[truncated]` whenever lines or text are omitted.
+ * page's actual baseline (titles, metadata, and full MCP response envelope) and
+ * allocates only the remaining room inside the 40,000-token (160,000-byte)
+ * response budget, accounting for fixed per-row field overhead and the omission
+ * `note`.
  */
-const MAX_HISTORY_RESPONSE_EMITTED_BYTES = 152_000;
+const MAX_HISTORY_RESPONSE_EMITTED_BYTES = 159_000;
 const MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES = 72_000;
 const MAX_PAGE_FAILURE_REASON_EMITTED_BYTES = 40_000;
+/** Fixed UTF-8 bytes added per row by `,"reason":` in JSON + `, ` in `historyLine`. */
+const REASON_ROW_FIXED_OVERHEAD = 14;
+/** Fixed UTF-8 bytes added per row by `,"downloadLog":[]` in JSON + `, download: ` in `historyLine`. */
+const DOWNLOAD_LOG_ROW_FIXED_OVERHEAD = 32;
 
 const FENCED_STAGE_LINE = /^(<<untrusted:[^>]*>>)([\s\S]*)(<<\/>>)$/;
 
@@ -170,11 +174,36 @@ const hasDownloadClientFailureReason = (item: HistoryEntry): boolean =>
     DOWNLOAD_CLIENT_HISTORY_SERVICES.has(item.service.split('/')[0] ?? '');
 
 const DIAGNOSTICS_OMITTED_NOTE =
-    'Some failure reasons or download logs were omitted to stay within the response size budget; pass a smaller `limit` to inspect them.';
+    'Some failure details omitted for response size; use a smaller limit.';
+/** Worst-case UTF-8 bytes `DIAGNOSTICS_OMITTED_NOTE` adds across `structuredContent.note` and `content[0].text`. */
+const NOTE_EMITTED_OVERHEAD = 2 * Buffer.byteLength(JSON.stringify(DIAGNOSTICS_OMITTED_NOTE), 'utf8') + 16;
+
+function formatHistorySummary(result: {
+    returned: number;
+    total: number;
+    totalIsUpperBound?: true;
+    degraded: string[];
+    note?: string;
+}): string {
+    return (
+        `${result.returned} of ${result.totalIsUpperBound ? 'at most ' : ''}${result.total} history entr${result.returned === 1 ? 'y' : 'ies'}` +
+        unreachableTail(result.degraded) +
+        (result.note === undefined ? '' : ` ${result.note}`)
+    );
+}
 
 function budgetPageFailureDiagnostics(
     items: HistoryEntry[],
-    detail: DetailLevel
+    detail: DetailLevel,
+    envelope: {
+        total: number;
+        returned: number;
+        offset: number;
+        truncated: boolean;
+        degraded: string[];
+        counts: Record<string, number>;
+        totalIsUpperBound?: true;
+    }
 ): { items: HistoryEntry[]; note?: string } {
     let remainingReasonRows = items.reduce((n, item) => n + (hasDownloadClientFailureReason(item) ? 1 : 0), 0);
     let remainingLogRows =
@@ -183,8 +212,8 @@ function budgetPageFailureDiagnostics(
             : 0;
     if (remainingReasonRows === 0 && remainingLogRows === 0) return { items };
 
-    // Measure actual page baseline (titles, timestamps, metadata, envelope) across both
-    // `structuredContent` and `content[0].text` so diagnostics only consume remaining room.
+    // Measure the exact serialized baseline of the full MCP tool response without
+    // optional diagnostics (including counts, degraded, summary, and JSON framing).
     const baseItems = items.map(item => {
         const { downloadLog: _log, ...withoutLog } = item;
         if (hasDownloadClientFailureReason(withoutLog)) {
@@ -193,11 +222,17 @@ function budgetPageFailureDiagnostics(
         }
         return withoutLog;
     });
-    const baselineBytes =
-        Buffer.byteLength(JSON.stringify(baseItems), 'utf8') +
-        Buffer.byteLength(JSON.stringify(baseItems.map(i => historyLine(i)).join('\n')), 'utf8') +
-        1_024;
-    const availableDiagnosticBytes = Math.max(0, MAX_HISTORY_RESPONSE_EMITTED_BYTES - baselineBytes);
+    const baseStructured = { ...envelope, items: baseItems };
+    const baseSummary = formatHistorySummary(envelope);
+    const basePayload = {
+        content: [{ type: 'text', text: listText(baseSummary, baseItems, historyLine) }],
+        structuredContent: baseStructured
+    };
+    const baselineBytes = Buffer.byteLength(JSON.stringify(basePayload), 'utf8');
+    const availableDiagnosticBytes = Math.max(
+        0,
+        MAX_HISTORY_RESPONSE_EMITTED_BYTES - baselineBytes - NOTE_EMITTED_OVERHEAD
+    );
 
     let remainingReasonBytes =
         remainingReasonRows === 0
@@ -206,21 +241,24 @@ function budgetPageFailureDiagnostics(
               ? Math.min(MAX_PAGE_FAILURE_REASON_EMITTED_BYTES, availableDiagnosticBytes)
               : Math.min(MAX_PAGE_FAILURE_REASON_EMITTED_BYTES, Math.floor(availableDiagnosticBytes * 0.36));
 
-    // Pass 1: budget failure reasons and carry any unused bytes forward to `downloadLog`.
+    // Pass 1: budget failure reasons (including per-row key/label overhead) and carry
+    // unused bytes forward to `downloadLog`.
     let totalReasonUsed = 0;
     let omittedAnyDiagnostic = false;
     const afterReasons = items.map(item => {
         if (!hasDownloadClientFailureReason(item) || remainingReasonRows <= 0) return item;
         const reasonBudget = Math.floor(remainingReasonBytes / remainingReasonRows);
         remainingReasonRows -= 1;
-        const fitted = trimFencedLine(item.reason!, reasonBudget);
+        const bodyBudget = reasonBudget - REASON_ROW_FIXED_OVERHEAD;
+        const fitted = bodyBudget > 0 ? trimFencedLine(item.reason!, bodyBudget) : null;
         if (fitted === null) {
             omittedAnyDiagnostic = true;
             const { reason: _dropped, ...rest } = item;
             return rest;
         }
-        totalReasonUsed += fitted.emittedBytes;
-        remainingReasonBytes = Math.max(0, remainingReasonBytes - fitted.emittedBytes);
+        const rowCost = fitted.emittedBytes + REASON_ROW_FIXED_OVERHEAD;
+        totalReasonUsed += rowCost;
+        remainingReasonBytes = Math.max(0, remainingReasonBytes - rowCost);
         return fitted.line === item.reason ? item : { ...item, reason: fitted.line };
     });
 
@@ -228,8 +266,8 @@ function budgetPageFailureDiagnostics(
         return { items: afterReasons, ...(omittedAnyDiagnostic ? { note: DIAGNOSTICS_OMITTED_NOTE } : {}) };
     }
 
-    // Pass 2: budget `downloadLog` across the remaining room and preserve a truncation marker
-    // whenever the page cap stops before the row's last stage line.
+    // Pass 2: budget `downloadLog` across remaining room (including per-row field/label
+    // overhead) and preserve a `…[truncated]` marker whenever lines are omitted.
     let remainingLogBytes = Math.min(
         MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES,
         Math.max(0, availableDiagnosticBytes - totalReasonUsed)
@@ -238,7 +276,7 @@ function budgetPageFailureDiagnostics(
         if (item.downloadLog === undefined || item.downloadLog.length === 0 || remainingLogRows <= 0) return item;
         const rowBudget = Math.floor(remainingLogBytes / remainingLogRows);
         remainingLogRows -= 1;
-        let rowRemaining = rowBudget;
+        let rowRemaining = rowBudget - DOWNLOAD_LOG_ROW_FIXED_OVERHEAD;
         const kept: string[] = [];
         const keptBytes: number[] = [];
         let rowUsed = 0;
@@ -276,12 +314,12 @@ function budgetPageFailureDiagnostics(
                 rowRemaining += removedBytes;
             }
         }
-        remainingLogBytes = Math.max(0, remainingLogBytes - rowUsed);
         if (kept.length === 0) {
             omittedAnyDiagnostic = true;
             const { downloadLog: _dropped, ...rest } = item;
             return rest;
         }
+        remainingLogBytes = Math.max(0, remainingLogBytes - (rowUsed + DOWNLOAD_LOG_ROW_FIXED_OVERHEAD));
         if (kept.length === item.downloadLog.length && kept.every((l, idx) => l === item.downloadLog![idx])) {
             return item;
         }
@@ -432,7 +470,16 @@ export async function buildGetHistory(
     const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
     const shaped = applyLimit(items, opts.limit, opts.offset, total);
     const projected = shaped.items.map(i => project(i, opts.detail));
-    const budgeted = budgetPageFailureDiagnostics(projected, opts.detail);
+    const envelope = {
+        total: shaped.total,
+        returned: shaped.returned,
+        offset: shaped.offset,
+        truncated: shaped.truncated,
+        degraded,
+        counts,
+        ...(atMost ? { totalIsUpperBound: true as const } : {})
+    };
+    const budgeted = budgetPageFailureDiagnostics(projected, opts.detail, envelope);
     return {
         ...shaped,
         items: budgeted.items,
@@ -551,7 +598,12 @@ const GetHistoryInput = toolInput({
 });
 
 const GetHistoryOutput = PagedOutputSchema.extend({
-    note: z.string().optional().describe('Why a `source: "webhooks"` answer may be empty: the log is off, or nothing has arrived.')
+    note: z
+        .string()
+        .optional()
+        .describe(
+            'Why a `source: "webhooks"` answer may be empty (the log is off, or nothing has arrived), or why failure details were omitted on a large `source: "services"` page to stay within the response size budget.'
+        )
 });
 
 export function registerGetHistory(server: McpServer, adapters: readonly ServiceAdapter[], eventLog?: EventLog): void {
@@ -589,10 +641,7 @@ export function registerGetHistory(server: McpServer, adapters: readonly Service
             }
 
             const result = await buildGetHistory(adapters, opts);
-            const summary =
-                `${result.returned} of ${result.totalIsUpperBound ? 'at most ' : ''}${result.total} history entr${result.returned === 1 ? 'y' : 'ies'}` +
-                unreachableTail(result.degraded) +
-                (result.note === undefined ? '' : ` ${result.note}`);
+            const summary = formatHistorySummary(result);
 
             return { content: [{ type: 'text', text: listText(summary, result.items, historyLine) }], structuredContent: result };
         }

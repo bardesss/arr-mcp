@@ -817,6 +817,20 @@ describe('get_client_settings', () => {
                     retention: 0,
                     expire_date: `user:${SERVER_PASS}@news.example.test`,
                     quota: `user:${SERVER_PASS}@news.example.test`
+                },
+                {
+                    name: 'overlong-dns-label',
+                    displayname: '\u200b',
+                    host: `${'a'.repeat(64)}.example.test`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 10,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
                 }
             ]
         });
@@ -862,6 +876,9 @@ describe('get_client_settings', () => {
         expect(servers[9]!.host).toBeNull();
         expect(servers[9]!.expire_date).toBeNull();
         expect(servers[9]!.quota).toBeNull();
+        // RFC 1035 overlong DNS label returns null, and invisible-only displayname normalizes to null.
+        expect(servers[10]!.host).toBeNull();
+        expect(servers[10]!.displayname).toBeNull();
     });
 
     it.each([

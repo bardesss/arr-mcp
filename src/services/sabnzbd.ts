@@ -312,9 +312,18 @@ const ALLOWED_STAGE_NAMES = new Set(['download', 'servers']);
 const MAX_DOWNLOAD_LOG_LINES = 50;
 /** Per-slot fenced JSON byte cap for `downloadLog` (further bounded across the page in `get_history`). */
 const MAX_DOWNLOAD_LOG_SLOT_BYTES = 4_096;
+/** Reserved bytes for the `Servers` stage when both `Download` and `Servers` are present. */
+const SERVERS_STAGE_RESERVE_BYTES = 1_024;
+
+function isValidDnsHostname(value: string): boolean {
+    if (!PLAIN_HOSTNAME.test(value)) return false;
+    const bare = value.endsWith('.') ? value.slice(0, -1) : value;
+    if (bare.length === 0 || bare.length > 253) return false;
+    return bare.split('.').every(label => label.length >= 1 && label.length <= 63);
+}
 
 function isValidServerHost(value: string): boolean {
-    if (isIP(value) !== 0 || PLAIN_HOSTNAME.test(value)) return true;
+    if (isIP(value) !== 0 || isValidDnsHostname(value)) return true;
     const bracketed = /^\[([^\]]+)\](?::(\d{1,5}))?$/.exec(value);
     if (bracketed !== null) {
         const port = bracketed[2] === undefined ? 1 : Number(bracketed[2]);
@@ -323,7 +332,7 @@ function isValidServerHost(value: string): boolean {
     const hostPort = /^([^:]+):(\d{1,5})$/.exec(value);
     if (hostPort !== null) {
         const port = Number(hostPort[2]);
-        return (isIP(hostPort[1]!) === 4 || PLAIN_HOSTNAME.test(hostPort[1]!)) && port >= 1 && port <= 65535;
+        return (isIP(hostPort[1]!) === 4 || isValidDnsHostname(hostPort[1]!)) && port >= 1 && port <= 65535;
     }
     return false;
 }
@@ -556,11 +565,12 @@ function projectServerConfig(entry: Record<string, unknown>, fallbackName: strin
     const lookupName =
         typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name : fallbackName;
     const rawDisplay = typeof entry.displayname === 'string' ? entry.displayname.trim() : '';
+    const fencedDisplay = rawDisplay === '' ? '' : sanitizeServerLabel(rawDisplay, service, 'server.displayname');
     return {
         lookupName,
         config: {
             name: lookupName === '' ? '' : sanitizeServerLabel(lookupName, service, 'server.name'),
-            displayname: rawDisplay === '' ? null : sanitizeServerLabel(rawDisplay, service, 'server.displayname'),
+            displayname: fencedDisplay === '' ? null : fencedDisplay,
             host: sanitizeServerHost(entry.host),
             port: numberSetting(entry.port),
             ssl: boolSetting(entry.ssl),
@@ -651,20 +661,7 @@ function fenceLineWithinBytes(
  */
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
-    const lines: string[] = [];
-    const marker = fenceText('…[truncated]', { service, field: 'stage_log' });
-    const markerBytes = Buffer.byteLength(JSON.stringify(marker), 'utf8') + 1;
-    let remainingBytes = MAX_DOWNLOAD_LOG_SLOT_BYTES;
-    const appendOmissionMarker = (): string[] => {
-        if (lines.length === 0) return [marker];
-        if (lines[lines.length - 1]!.endsWith('…[truncated]<</>>')) return lines;
-        if (lines.length < MAX_DOWNLOAD_LOG_LINES && remainingBytes >= markerBytes) {
-            lines.push(marker);
-            return lines;
-        }
-        lines[lines.length - 1] = marker;
-        return lines;
-    };
+    const stages: Array<{ name: string; parts: string[] }> = [];
     for (const stage of stageLog) {
         if (!isRecord(stage)) continue;
         const name = typeof stage.name === 'string' ? stage.name.trim().toLowerCase() : '';
@@ -673,18 +670,85 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         const rawActions = stage.actions.filter((a): a is string => typeof a === 'string');
         if (rawActions.length === 0) continue;
         const reconstructed = stripDangerous(rawActions.join(';')).replace(/<br\s*\/?>/gi, '\n');
-        const scrubbed = scrubUrls(reconstructed);
-        for (const part of scrubbed.split(/[;\n]+/)) {
-            const cleaned = part.trim();
-            if (cleaned === '') continue;
-            if (lines.length >= MAX_DOWNLOAD_LOG_LINES || remainingBytes <= 0) {
-                return appendOmissionMarker();
+        const parts = scrubUrls(reconstructed)
+            .split(/[;\n]+/)
+            .map(p => p.trim())
+            .filter(p => p !== '');
+        if (parts.length > 0) stages.push({ name, parts });
+    }
+    if (stages.length === 0) return undefined;
+
+    const hasServersStage = stages.some(s => s.name === 'servers');
+    const lines: string[] = [];
+    const lineBytes: number[] = [];
+    const marker = fenceText('…[truncated]', { service, field: 'stage_log' });
+    const markerJsonBytes = Buffer.byteLength(JSON.stringify(marker), 'utf8');
+    // Start at 2 bytes for JSON array brackets `[]`.
+    let usedBytes = 2;
+
+    const appendOmissionMarker = (budgetLimit: number, maxLines: number): void => {
+        if (lines.length === 0) {
+            if (2 + markerJsonBytes <= budgetLimit) {
+                lines.push(marker);
+                lineBytes.push(markerJsonBytes);
+                usedBytes = 2 + markerJsonBytes;
             }
-            const fitted = fenceLineWithinBytes(cleaned, service, 'stage_log', remainingBytes);
-            if (fitted === null) return appendOmissionMarker();
-            lines.push(fitted.fenced);
-            remainingBytes -= fitted.jsonBytes + 1;
+            return;
         }
+        if (lines[lines.length - 1]!.endsWith('…[truncated]<</>>')) return;
+        const addCost = markerJsonBytes + 1;
+        if (lines.length < maxLines && usedBytes + addCost <= budgetLimit) {
+            lines.push(marker);
+            lineBytes.push(markerJsonBytes);
+            usedBytes += addCost;
+            return;
+        }
+        while (lines.length > 0) {
+            const removed = lineBytes.pop()!;
+            lines.pop();
+            usedBytes -= removed + (lines.length > 0 ? 1 : 0);
+            const replaceCost = markerJsonBytes + (lines.length > 0 ? 1 : 0);
+            if (usedBytes + replaceCost <= budgetLimit) {
+                lines.push(marker);
+                lineBytes.push(markerJsonBytes);
+                usedBytes += replaceCost;
+                return;
+            }
+        }
+    };
+
+    // Reserve room for at least one `Servers` stage entry (and 1 line slot) whenever
+    // both `Download` and `Servers` are present, so a multibyte `Download` line cannot
+    // starve the per-server breakdown.
+    let remainingServersStages = stages.filter(s => s.name === 'servers').length;
+    for (const stage of stages) {
+        const reserveForLaterServers = stage.name === 'download' && hasServersStage && remainingServersStages > 0;
+        if (stage.name === 'servers') remainingServersStages -= 1;
+        const stageByteLimit = reserveForLaterServers
+            ? MAX_DOWNLOAD_LOG_SLOT_BYTES - SERVERS_STAGE_RESERVE_BYTES
+            : MAX_DOWNLOAD_LOG_SLOT_BYTES;
+        const stageLineLimit = reserveForLaterServers ? MAX_DOWNLOAD_LOG_LINES - 1 : MAX_DOWNLOAD_LOG_LINES;
+
+        let hitStageLimit = false;
+        for (const cleaned of stage.parts) {
+            const comma = lines.length > 0 ? 1 : 0;
+            const available = stageByteLimit - usedBytes - comma;
+            if (lines.length >= stageLineLimit || available <= 0) {
+                appendOmissionMarker(stageByteLimit, stageLineLimit);
+                hitStageLimit = true;
+                break;
+            }
+            const fitted = fenceLineWithinBytes(cleaned, service, 'stage_log', available);
+            if (fitted === null) {
+                appendOmissionMarker(stageByteLimit, stageLineLimit);
+                hitStageLimit = true;
+                break;
+            }
+            lines.push(fitted.fenced);
+            lineBytes.push(fitted.jsonBytes);
+            usedBytes += fitted.jsonBytes + comma;
+        }
+        if (hitStageLimit && !reserveForLaterServers) break;
     }
     return lines.length > 0 ? lines : undefined;
 }

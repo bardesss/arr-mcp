@@ -477,7 +477,7 @@ describe('SABnzbd history', () => {
                             },
                             {
                                 name: 'Unpack',
-                                actions: ['Skipped unpacking to /private/downloads/Missing.Articles.Release']
+                                actions: ['Skipped unpacking to /media/downloads/Missing.Articles.Release']
                             }
                         ]
                     }
@@ -504,7 +504,7 @@ describe('SABnzbd history', () => {
 
         const serializedFull = JSON.stringify(full);
         expect(serializedFull).not.toContain('source-secret-9999');
-        expect(serializedFull).not.toContain('/private/downloads');
+        expect(serializedFull).not.toContain('/media/downloads');
 
         const failedStandard = standard.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
         const failedMinimal = minimal.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
@@ -652,20 +652,31 @@ describe('SABnzbd history', () => {
         expect(singleItem.downloadLog?.[0]).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
         expect(singleAngleResponse.content[0]?.text).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>/);
 
-        // A single `Download` line exceeding `FENCE_MAX_LENGTH` must still leave room for `Servers` stage.
+        // Both ASCII and multibyte `Download` lines exceeding `FENCE_MAX_LENGTH` must leave room for `Servers`
+        // while keeping the serialized `downloadLog` array strictly within the 4,096-byte slot cap.
         const longDownloadWithServers = await new SabnzbdAdapter(
             sabConfig,
             answering({
                 history: {
                     slots: [
                         {
-                            nzo_id: 'SABnzbd_nzo_long_dl',
-                            name: 'Long.Download.Stage',
+                            nzo_id: 'SABnzbd_nzo_long_dl_ascii',
+                            name: 'Long.Download.Stage.Ascii',
                             status: 'Failed',
-                            completed: 1_788_000_460,
+                            completed: 1_788_000_461,
                             stage_log: [
                                 { name: 'Download', actions: ['x'.repeat(2_500)] },
                                 { name: 'Servers', actions: ['news1.example.test=250 MB'] }
+                            ]
+                        },
+                        {
+                            nzo_id: 'SABnzbd_nzo_long_dl_cjk',
+                            name: 'Long.Download.Stage.Cjk',
+                            status: 'Failed',
+                            completed: 1_788_000_460,
+                            stage_log: [
+                                { name: 'Download', actions: ['映'.repeat(2_500)] },
+                                { name: 'Servers', actions: ['news.example.test=250 MB'] }
                             ]
                         }
                     ]
@@ -674,6 +685,66 @@ describe('SABnzbd history', () => {
         ).readHistory({});
         expect(longDownloadWithServers[0]?.downloadLog).toHaveLength(2);
         expect(longDownloadWithServers[0]?.downloadLog?.[1]).toBe('<<untrusted:sabnzbd.stage_log>>news1.example.test=250 MB<</>>');
+        expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[0]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+        expect(longDownloadWithServers[1]?.downloadLog).toHaveLength(2);
+        expect(longDownloadWithServers[1]?.downloadLog?.[1]).toBe('<<untrusted:sabnzbd.stage_log>>news.example.test=250 MB<</>>');
+        expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[1]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+
+        // Maximum page size (500 rows across 5 named SABnzbd instances) stays within 40,000 tokens
+        // for both short-title diagnostic rows and near-ceiling rows that emit the omission `note`.
+        const callToolMulti = async (adapters: ServiceAdapter[], args: Record<string, unknown>) => {
+            let handler:
+                | ((a: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[]; structuredContent: unknown }>)
+                | undefined;
+            const server = {
+                registerTool(_name: string, _config: unknown, h: typeof handler) {
+                    handler = h;
+                }
+            };
+            registerGetHistory(server as never, adapters);
+            return await handler!({ source: 'services', detail: 'full', limit: 500, ...args });
+        };
+
+        const fiveAdaptersShort = Array.from({ length: 5 }, (_, inst) =>
+            new SabnzbdAdapter(
+                { ...sabConfig, name: `sab${inst + 1}` },
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: String(inst * 100 + i),
+                            name: '',
+                            status: 'Failed',
+                            fail_message: 'R',
+                            completed: 1_788_000_000 + inst * 100 + i,
+                            stage_log: [{ name: 'Servers', actions: ['AAAAA'] }]
+                        }))
+                    }
+                })
+            )
+        );
+        const fiveHundredShort = await callToolMulti(fiveAdaptersShort, { detail: 'full', limit: 500 });
+        expectWithinBudget(fiveHundredShort, 40_000);
+
+        const fiveAdaptersNearCeiling = Array.from({ length: 5 }, (_, inst) =>
+            new SabnzbdAdapter(
+                { ...sabConfig, name: `sab${inst + 1}` },
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_${inst}_${i}`,
+                            name: `${'T'.repeat(28)}_${i}`,
+                            status: 'Failed',
+                            fail_message: 'Aborted, cannot be completed',
+                            completed: 1_788_000_000 + inst * 100 + i,
+                            stage_log: [{ name: 'Servers', actions: ['news.example.test=250 MB'] }]
+                        }))
+                    }
+                })
+            )
+        );
+        const fiveHundredNearCeiling = await callToolMulti(fiveAdaptersNearCeiling, { detail: 'full', limit: 500 });
+        expectWithinBudget(fiveHundredNearCeiling, 40_000);
+        expect((fiveHundredNearCeiling.structuredContent as { note?: string }).note).toContain('omitted');
 
         // When baseline titles exhaust the page budget, omitted diagnostics set a top-level `note`.
         const cjkHeavyPage = await callTool(
