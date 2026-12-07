@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { instanceId } from '../config/instances.ts';
 import { instantOf } from '../core/instant.ts';
 import type { ConfigByService, ServiceId } from '../config/schema.ts';
@@ -305,10 +306,25 @@ const nonNegativeNumber = (value: unknown): number | null => {
 
 const DAY_MS = 86_400_000;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const PLAIN_SERVER_HOST = /^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[?[0-9A-Fa-f:]+\]?)$/;
-const PLAIN_QUOTA = /^\d+(?:\.\d+)?\s*[KMGTPE]?B?$/i;
+const PLAIN_HOSTNAME = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/;
+const PLAIN_QUOTA = /^\d+(?:\.\d+)?[ \t]*[KMGTPE]?B?$/i;
 const ALLOWED_STAGE_NAMES = new Set(['download', 'servers']);
 const MAX_DOWNLOAD_LOG_LINES = 50;
+
+function isValidServerHost(value: string): boolean {
+    if (isIP(value) !== 0 || PLAIN_HOSTNAME.test(value)) return true;
+    const bracketed = /^\[([^\]]+)\](?::(\d{1,5}))?$/.exec(value);
+    if (bracketed !== null) {
+        const port = bracketed[2] === undefined ? 1 : Number(bracketed[2]);
+        return isIP(bracketed[1]!) === 6 && port >= 1 && port <= 65535;
+    }
+    const hostPort = /^([^:]+):(\d{1,5})$/.exec(value);
+    if (hostPort !== null) {
+        const port = Number(hostPort[2]);
+        return (isIP(hostPort[1]!) === 4 || PLAIN_HOSTNAME.test(hostPort[1]!)) && port >= 1 && port <= 65535;
+    }
+    return false;
+}
 
 const parseIsoDateUtcMs = (key: string): number | null => {
     const match = ISO_DATE.exec(key);
@@ -362,6 +378,27 @@ function aggregateArticleCounters(raw: unknown, endDateMs: number): SabArticleWi
 }
 
 /**
+ * Resolves one shared `endDateMs` anchor for an entire `mode=server_stats`
+ * response (today UTC, or tomorrow UTC when any server on this SABnzbd host
+ * already logged tomorrow's local date), so every provider on one instance
+ * shares the exact same 7-day and 30-day calendar windows.
+ */
+function resolveStatsEndDateMs(statsMap: Record<string, unknown>, nowMs: number): number {
+    const now = new Date(nowMs);
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const tomorrowUtcMs = todayUtcMs + DAY_MS;
+    const tomorrowKey = formatIsoDateUtc(tomorrowUtcMs);
+    for (const raw of Object.values(statsMap)) {
+        if (!isRecord(raw)) continue;
+        const rawFailed = raw.articles_failed !== undefined ? raw.articles_failed : raw.articles_success;
+        if (hasValidDateEntry(raw.articles_tried, tomorrowKey) || hasValidDateEntry(rawFailed, tomorrowKey)) {
+            return tomorrowUtcMs;
+        }
+    }
+    return todayUtcMs;
+}
+
+/**
  * Summarizes one server's `mode=server_stats` entry.
  *
  * SABnzbd API quirk: before 5.2.0, `mode=server_stats` reported **failed**
@@ -370,24 +407,13 @@ function aggregateArticleCounters(raw: unknown, endDateMs: number): SabArticleWi
  * failure counts, and `articles_success` is derived as `tried - failed` over
  * the exact same windows.
  */
-function summarizeServerStats(raw: unknown, nowMs: number): SabServerStats | undefined {
+function summarizeServerStats(raw: unknown, endDateMs: number): SabServerStats | undefined {
     if (!isRecord(raw)) return undefined;
     const total = nonNegativeNumber(raw.total);
     const month = nonNegativeNumber(raw.month);
     const week = nonNegativeNumber(raw.week);
     const day = nonNegativeNumber(raw.day);
     const rawFailed = raw.articles_failed !== undefined ? raw.articles_failed : raw.articles_success;
-
-    const now = new Date(nowMs);
-    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    const tomorrowUtcMs = todayUtcMs + DAY_MS;
-    const tomorrowKey = formatIsoDateUtc(tomorrowUtcMs);
-    // Anchor on tomorrow only when the SABnzbd host (east of UTC) already logged it,
-    // keeping every window at exactly 7 and 30 calendar dates across both maps.
-    const endDateMs =
-        hasValidDateEntry(raw.articles_tried, tomorrowKey) || hasValidDateEntry(rawFailed, tomorrowKey)
-            ? tomorrowUtcMs
-            : todayUtcMs;
 
     const articles_tried = aggregateArticleCounters(raw.articles_tried, endDateMs);
     const articles_failed = aggregateArticleCounters(rawFailed, endDateMs);
@@ -421,18 +447,21 @@ function summarizeServerStats(raw: unknown, nowMs: number): SabServerStats | und
     };
 }
 
-function sanitizeServerHost(raw: unknown, service: string): string | null {
+/**
+ * Normalizes and strictly validates a Usenet server host. A misconfigured host
+ * with scheme or `user:pass@` has its userinfo dropped and is accepted only if
+ * the remaining value is a valid hostname/IP (with optional `:port`); anything
+ * else returns `null` so credentials, paths, or query text can never survive.
+ */
+function sanitizeServerHost(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;
     const trimmed = stripDangerous(raw).trim();
     if (trimmed === '') return null;
-    if (PLAIN_SERVER_HOST.test(trimmed)) return trimmed;
+    if (isValidServerHost(trimmed)) return trimmed;
     const scrubbed = scrubUrls(trimmed);
-    // A Usenet hostname never contains `@`; drop anything up to the last `@`
-    // so schemeless `user:pa/ss@host` or `user:my pass@host` never leaks userinfo.
     const at = scrubbed.lastIndexOf('@');
     const hostOnly = (at === -1 ? scrubbed : scrubbed.slice(at + 1)).trim();
-    if (hostOnly === '') return null;
-    return fenceText(hostOnly, { service, field: 'server.host' });
+    return isValidServerHost(hostOnly) ? hostOnly : null;
 }
 
 function sanitizeExpireDate(raw: unknown, service: string): string | null {
@@ -452,47 +481,44 @@ function sanitizeQuota(raw: unknown, service: string): string | null {
     return fenceText(scrubUrls(trimmed), { service, field: 'server.quota' });
 }
 
+type ProjectedServer = { lookupName: string; config: SabServerConfig };
+
 /**
  * Projects one SABnzbd server config object strictly through the 12-field
  * non-secret allowlist. Credentials (`username`, `password`), `notes`, and any
  * unrecognised keys are never read or copied.
  */
-function projectServerConfig(
-    entry: Record<string, unknown>,
-    fallbackName: string,
-    service: string,
-    statsMap: Record<string, unknown> | undefined,
-    nowMs: number
-): SabServerConfig {
-    // Preserve the exact upstream server name for `server_stats` lookup; trim only for display.
-    const lookupName = typeof entry.name === 'string' && entry.name !== '' ? entry.name : fallbackName;
-    const displayNameKey = lookupName.trim();
+function projectServerConfig(entry: Record<string, unknown>, fallbackName: string, service: string): ProjectedServer {
+    // Preserve the exact untrimmed upstream server name for `server_stats` lookup
+    // and structured output, falling back to `fallbackName` when blank.
+    const lookupName =
+        typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name : fallbackName;
     const rawDisplay = typeof entry.displayname === 'string' ? entry.displayname.trim() : '';
-    const rawStats =
-        lookupName !== '' && statsMap !== undefined && Object.hasOwn(statsMap, lookupName) ? statsMap[lookupName] : undefined;
-    const stats = summarizeServerStats(rawStats, nowMs);
     return {
-        name: displayNameKey === '' ? '' : fenceText(scrubUrls(displayNameKey), { service, field: 'server.name' }),
-        displayname: rawDisplay === '' ? null : fenceText(scrubUrls(rawDisplay), { service, field: 'server.displayname' }),
-        host: sanitizeServerHost(entry.host, service),
-        port: numberSetting(entry.port),
-        ssl: boolSetting(entry.ssl),
-        enable: boolSetting(entry.enable),
-        priority: numberSetting(entry.priority),
-        connections: numberSetting(entry.connections),
-        optional: boolSetting(entry.optional),
-        retention: numberSetting(entry.retention),
-        expire_date: sanitizeExpireDate(entry.expire_date, service),
-        quota: sanitizeQuota(entry.quota, service),
-        ...(stats === undefined ? {} : { stats })
+        lookupName,
+        config: {
+            name: lookupName === '' ? '' : fenceText(scrubUrls(lookupName), { service, field: 'server.name' }),
+            displayname: rawDisplay === '' ? null : fenceText(scrubUrls(rawDisplay), { service, field: 'server.displayname' }),
+            host: sanitizeServerHost(entry.host),
+            port: numberSetting(entry.port),
+            ssl: boolSetting(entry.ssl),
+            enable: boolSetting(entry.enable),
+            priority: numberSetting(entry.priority),
+            connections: numberSetting(entry.connections),
+            optional: boolSetting(entry.optional),
+            retention: numberSetting(entry.retention),
+            expire_date: sanitizeExpireDate(entry.expire_date, service),
+            quota: sanitizeQuota(entry.quota, service)
+        }
     };
 }
 
 /**
  * Extracts only the `Download` and `Servers` stages from SABnzbd's history
  * `stage_log`, dropping `Source` (which often holds indexer URLs with API keys)
- * and post-processing stages. Scrubs each full action before splitting so URLs
- * wrapped across newlines cannot leak credentials across lines, then fences each line.
+ * and post-processing stages. Normalizes `<br>` breaks to newlines before
+ * `scrubUrls` so URLs wrapped across `<br/>` or `\n` cannot leak credentials
+ * across lines, then fences each line.
  */
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
@@ -504,8 +530,8 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         if (!Array.isArray(stage.actions)) continue;
         for (const action of stage.actions) {
             if (typeof action !== 'string') continue;
-            const scrubbed = scrubUrls(action);
-            for (const part of scrubbed.split(/<br\s*\/?>|\r?\n/i)) {
+            const scrubbed = scrubUrls(action.replace(/<br\s*\/?>/gi, '\n'));
+            for (const part of scrubbed.split(/\r?\n/)) {
                 const trimmed = part.trim();
                 if (trimmed === '') continue;
                 const fenced = fenceText(trimmed, { service, field: 'stage_log' });
@@ -739,18 +765,28 @@ export class SabnzbdAdapter
      * logs raw payloads, and drops upstream body text and causes on error paths.
      */
     async getClientServers(): Promise<SabClientServersResult> {
-        const [rawServers, statsMap] = await Promise.all([this.#readServerConfigRaw(), this.#readServerStatsSafe()]);
-        const nowMs = Date.now();
-        const servers = rawServers.map(([fallbackName, entry]) =>
-            projectServerConfig(entry, fallbackName, this.id, statsMap, nowMs)
-        );
+        const [projected, statsMap] = await Promise.all([this.#readProjectedServers(), this.#readServerStatsSafe()]);
+        const endDateMs = statsMap === undefined ? undefined : resolveStatsEndDateMs(statsMap, Date.now());
+        const servers = projected.map(({ lookupName, config }) => {
+            const rawStats =
+                lookupName !== '' && statsMap !== undefined && Object.hasOwn(statsMap, lookupName)
+                    ? statsMap[lookupName]
+                    : undefined;
+            const stats = endDateMs === undefined ? undefined : summarizeServerStats(rawStats, endDateMs);
+            return stats === undefined ? config : { ...config, stats };
+        });
         return {
             servers,
             ...(statsMap === undefined ? { statsUnavailable: true as const } : {})
         };
     }
 
-    async #readServerConfigRaw(): Promise<[string, Record<string, unknown>][]> {
+    /**
+     * Reads `mode=get_config&section=servers` and projects every entry through
+     * the 12-field allowlist immediately before returning, so raw credential
+     * payloads never outlive this method even while `server_stats` is in flight.
+     */
+    async #readProjectedServers(): Promise<ProjectedServer[]> {
         let body: unknown;
         try {
             body = await this.#http.get<unknown>('/api?mode=get_config&section=servers&output=json');
@@ -786,10 +822,12 @@ export class SabnzbdAdapter
         // A fresh SABnzbd with no configured servers returns `{"config": {}}`.
         if (raw === undefined) return [];
         if (Array.isArray(raw)) {
-            return raw.filter(isRecord).map(entry => ['', entry]);
+            return raw.filter(isRecord).map(entry => projectServerConfig(entry, '', this.id));
         }
         if (isRecord(raw)) {
-            return Object.entries(raw).filter((pair): pair is [string, Record<string, unknown>] => isRecord(pair[1]));
+            return Object.entries(raw)
+                .filter((pair): pair is [string, Record<string, unknown>] => isRecord(pair[1]))
+                .map(([key, entry]) => projectServerConfig(entry, key, this.id));
         }
         throw new ServiceError('UpstreamError', this.id, 'mode=get_config&section=servers returned no servers list');
     }

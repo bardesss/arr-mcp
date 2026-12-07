@@ -162,7 +162,7 @@ const SettingsOutput = z.looseObject({
 function serverLine(server: SabServerConfig): string {
     const label = server.displayname ?? (server.name !== '' ? server.name : '(unnamed)');
     const nameNote =
-        server.displayname !== null && server.name !== '' && unfence(server.displayname) !== unfence(server.name)
+        server.displayname !== null && server.name !== '' && unfence(server.displayname).trim() !== unfence(server.name).trim()
             ? ` (name ${server.name})`
             : '';
     const endpoint =

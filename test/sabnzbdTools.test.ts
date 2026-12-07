@@ -431,14 +431,17 @@ describe('get_client_settings', () => {
         }
     });
 
-    it('keeps recent article windows to exactly 7 and 30 calendar dates, including east-of-UTC hosts', async () => {
+    it('keeps recent article windows to exactly 7 and 30 calendar dates across all providers on one east-of-UTC instance', async () => {
         vi.useFakeTimers();
         try {
             vi.setSystemTime(new Date('2026-12-07T23:00:00Z'));
-            // Host is already on 2026-12-08 locally: 7-day window is Dec 2..Dec 8 (excludes Dec 1),
-            // 30-day window is Nov 9..Dec 8 (excludes Nov 8).
+            // Host is already on 2026-12-08 locally: primary logged 2026-12-08 while backup only has
+            // older history. Both providers must share the Dec 2..Dec 8 (7d) and Nov 9..Dec 8 (30d) windows.
             const h = harness({
-                servers: [{ name: 'east', displayname: 'east', host: 'news.example.test', port: 563, ssl: 1, enable: 1, priority: 0, connections: 8, optional: 0, retention: 0, expire_date: '', quota: '' }],
+                servers: [
+                    { name: 'east', displayname: 'east', host: 'news.example.test', port: 563, ssl: 1, enable: 1, priority: 0, connections: 8, optional: 0, retention: 0, expire_date: '', quota: '' },
+                    { name: 'east-backup', displayname: 'East Backup', host: 'news2.example.test', port: 563, ssl: 1, enable: 0, priority: 10, connections: 4, optional: 1, retention: 0, expire_date: '', quota: '' }
+                ],
                 serverStats: {
                     servers: {
                         east: {
@@ -460,17 +463,44 @@ describe('get_client_settings', () => {
                                 '2026-11-09': 3,
                                 '2026-11-08': 20
                             }
+                        },
+                        'east-backup': {
+                            total: 500,
+                            month: 50,
+                            week: 0,
+                            day: 0,
+                            articles_tried: {
+                                '2026-12-02': 15,
+                                '2026-12-01': 40,
+                                '2026-11-09': 5,
+                                '2026-11-08': 80
+                            },
+                            articles_failed: {
+                                '2026-12-02': 3,
+                                '2026-12-01': 4,
+                                '2026-11-09': 1,
+                                '2026-11-08': 8
+                            }
                         }
                     }
                 }
             });
             const result = await h.call('get_client_settings', {});
-            const server = (result.structuredContent as unknown as { servers: { stats?: { articles_tried?: unknown; articles_failed?: unknown; articles_success?: unknown } }[] }).servers[0]!;
-            expect(server.stats?.articles_tried).toEqual({ total: 360, last_30_days: 160, last_7_days: 30 });
-            expect(server.stats?.articles_failed).toEqual({ total: 36, last_30_days: 16, last_7_days: 3 });
-            expect(server.stats?.articles_success).toEqual({ total: 324, last_30_days: 144, last_7_days: 27 });
-            // `displayname === name` must not print a redundant `(name ...)` suffix.
-            expect(result.content[0]?.text).not.toContain('(name ');
+            const servers = (result.structuredContent as unknown as { servers: { stats?: { articles_tried?: unknown; articles_failed?: unknown; articles_success?: unknown } }[] }).servers;
+            expect(servers[0]!.stats?.articles_tried).toEqual({ total: 360, last_30_days: 160, last_7_days: 30 });
+            expect(servers[0]!.stats?.articles_failed).toEqual({ total: 36, last_30_days: 16, last_7_days: 3 });
+            expect(servers[0]!.stats?.articles_success).toEqual({ total: 324, last_30_days: 144, last_7_days: 27 });
+            // Backup without a Dec 8 entry uses the same instance anchor and excludes Dec 1 from 7d and Nov 8 from 30d.
+            expect(servers[1]!.stats?.articles_tried).toEqual({ total: 140, last_30_days: 60, last_7_days: 15 });
+            expect(servers[1]!.stats?.articles_failed).toEqual({ total: 16, last_30_days: 8, last_7_days: 3 });
+            expect(servers[1]!.stats?.articles_success).toEqual({ total: 124, last_30_days: 52, last_7_days: 12 });
+            // `displayname === name` must not print a redundant `(name ...)` suffix for `east`,
+            // while `east-backup` has a distinct displayname so it prints `(name ...)`.
+            const lines = (result.content[0]?.text ?? '').split('\n');
+            const eastLine = lines.find(l => l.includes('east>>') || l.includes('>east<'));
+            const backupLine = lines.find(l => l.includes('East Backup'));
+            expect(eastLine).not.toContain('(name ');
+            expect(backupLine).toContain('(name <<untrusted:sabnzbd.server.name>>east-backup<</>>)');
         } finally {
             vi.useRealTimers();
         }
@@ -487,7 +517,7 @@ describe('get_client_settings', () => {
         }
     });
 
-    it('joins server_stats by the exact untrimmed server name rather than trimmed display text', async () => {
+    it('joins server_stats by the exact untrimmed server name and keeps distinct names distinct in output', async () => {
         const h = harness({
             servers: [
                 { name: 'Server 1', displayname: 'Server One', host: 'news.example.test', port: 563, ssl: 1, enable: 1, priority: 0, connections: 4, optional: 0, retention: 0, expire_date: '', quota: '' },
@@ -501,7 +531,9 @@ describe('get_client_settings', () => {
             }
         });
         const result = await h.call('get_client_settings', {});
-        const sc = result.structuredContent as unknown as { servers: { stats?: { total: number } }[] };
+        const sc = result.structuredContent as unknown as { servers: { name: string; stats?: { total: number } }[] };
+        expect(sc.servers[0]?.name).toBe('<<untrusted:sabnzbd.server.name>>Server 1<</>>');
+        expect(sc.servers[1]?.name).toBe('<<untrusted:sabnzbd.server.name>> Server 1 <</>>');
         expect(sc.servers[0]?.stats?.total).toBe(111);
         expect(sc.servers[1]?.stats?.total).toBe(222);
     });
@@ -541,7 +573,7 @@ describe('get_client_settings', () => {
         expect(JSON.stringify(result)).not.toContain(SERVER_PASS);
     });
 
-    it('scrubs and fences misconfigured host (including slash/space passwords), expire_date, quota, name, and displayname, and rejects non-numeric coercions', async () => {
+    it('validates and strips misconfigured host values, fences hostile text fields, and rejects non-numeric coercions', async () => {
         const h = harness({
             servers: [
                 {
@@ -557,6 +589,48 @@ describe('get_client_settings', () => {
                     retention: true,
                     expire_date: `never https://billing.example.test/?token=${PASSKEY}`,
                     quota: `unlimited https://billing.example.test/?apikey=${PASSKEY}`
+                },
+                {
+                    name: 'bad-host-spaces',
+                    displayname: 'Bad Host 1',
+                    host: `user:${SERVER_PASS} news.example.test`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 1,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: '500\nGB'
+                },
+                {
+                    name: 'bad-host-encoded',
+                    displayname: 'Bad Host 2',
+                    host: `user%3A${SERVER_PASS}%40news.example.test`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 2,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'bad-host-path',
+                    displayname: 'Bad Host 3',
+                    host: `news.example.test/api?apikey=${PASSKEY}`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 3,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
                 }
             ]
         });
@@ -565,14 +639,19 @@ describe('get_client_settings', () => {
         expect(serialized).not.toContain(SERVER_PASS);
         expect(serialized).not.toContain(PASSKEY);
         expect(serialized).not.toContain('pa/ss');
-        const server = (result.structuredContent as unknown as { servers: Record<string, unknown>[] }).servers[0]!;
-        expect(server.host).toBe('<<untrusted:sabnzbd.server.host>>news.example.test<</>>');
-        expect(server.port).toBeNull();
-        expect(server.priority).toBeNull();
-        expect(server.connections).toBeNull();
-        expect(server.retention).toBeNull();
-        expect(String(server.expire_date)).toContain('<<untrusted:sabnzbd.server.expire_date>>');
-        expect(String(server.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+        const servers = (result.structuredContent as unknown as { servers: Record<string, unknown>[] }).servers;
+        expect(servers[0]!.host).toBe('news.example.test');
+        expect(servers[0]!.port).toBeNull();
+        expect(servers[0]!.priority).toBeNull();
+        expect(servers[0]!.connections).toBeNull();
+        expect(servers[0]!.retention).toBeNull();
+        expect(String(servers[0]!.expire_date)).toContain('<<untrusted:sabnzbd.server.expire_date>>');
+        expect(String(servers[0]!.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+        // Unparseable hosts return null instead of echoing credential-bearing fragments.
+        expect(servers[1]!.host).toBeNull();
+        expect(String(servers[1]!.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+        expect(servers[2]!.host).toBeNull();
+        expect(servers[3]!.host).toBeNull();
     });
 
     it.each([

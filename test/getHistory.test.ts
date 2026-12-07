@@ -440,9 +440,10 @@ describe('SABnzbd history', () => {
         expect(rows[0]?.title).toMatch(/untrusted/);
     });
 
-    it('scrubs URLs (including wrapped multi-line URLs) in fail_message and stage_log, extracts Download/Servers only on failed jobs at detail: full', async () => {
+    it('scrubs URLs (including newline and <br/> wrapped URLs) in fail_message and stage_log, extracts Download/Servers only on failed jobs at detail: full', async () => {
         const secretKey = 'indexer-secret-key-9999';
         const wrappedSecret = 'wrapped-secret-key-4321';
+        const brWrappedSecret = 'br-wrapped-secret-8765';
         const slotsWithStages = {
             history: {
                 slots: [
@@ -470,7 +471,7 @@ describe('SABnzbd history', () => {
                             {
                                 name: 'Download',
                                 actions: [
-                                    `Downloaded in 8 seconds<br/>news1.example.test: 100/500 (20%)<br/>news2.example.test: 50/400 (12%)<br/>See https://indexer.example.test/dl?id=1&\napikey=${wrappedSecret}`
+                                    `Downloaded in 8 seconds<br/>news1.example.test: 100/500 (20%)<br/>news2.example.test: 50/400 (12%)<br/>See https://indexer.example.test/dl?id=1&\napikey=${wrappedSecret}<br/>Retry https://indexer.example.test/get?id=2<br/>&apikey=${brWrappedSecret}`
                                 ]
                             },
                             {
@@ -498,15 +499,16 @@ describe('SABnzbd history', () => {
 
         expect(failedFull.reason).toContain('<<untrusted:sabnzbd.fail_message>>');
         expect(failedFull.reason).not.toContain(secretKey);
-        expect(failedFull.downloadLog).toHaveLength(5);
+        expect(failedFull.downloadLog).toHaveLength(6);
         expect(failedFull.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Downloaded in 8 seconds<</>>');
         expect(failedFull.downloadLog?.[1]).toContain('news1.example.test: 100/500 (20%)');
         expect(failedFull.downloadLog?.[2]).toContain('news2.example.test: 50/400 (12%)');
-        expect(failedFull.downloadLog?.[4]).toContain('news1.example.test=250 MB, news2.example.test=120 MB');
+        expect(failedFull.downloadLog?.[5]).toContain('news1.example.test=250 MB, news2.example.test=120 MB');
 
         const serializedFull = JSON.stringify(full);
         expect(serializedFull).not.toContain(secretKey);
         expect(serializedFull).not.toContain(wrappedSecret);
+        expect(serializedFull).not.toContain(brWrappedSecret);
         expect(serializedFull).not.toContain('/private/downloads');
 
         const failedStandard = standard.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
@@ -521,6 +523,7 @@ describe('SABnzbd history', () => {
         expect(fullLine).toContain('news1.example.test: 100/500');
         expect(fullLine).not.toContain(secretKey);
         expect(fullLine).not.toContain(wrappedSecret);
+        expect(fullLine).not.toContain(brWrappedSecret);
 
         const standardLine = historyLine(failedStandard);
         expect(standardLine).toContain('Aborted, missing articles');
