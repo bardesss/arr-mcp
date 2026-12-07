@@ -222,10 +222,21 @@ export class PlayHistory {
             if (opts.replace === true) this.#db.prepare('DELETE FROM plays WHERE server = ? AND user_id = ?').run(server, user.id);
             for (const seen of plays) {
                 let key = playKey(seen.entry);
+                let sighting = seen;
                 let row = this.#select.get(server, user.id, key) as { item_key: string; record: string } | undefined;
-                if (row === undefined) {
+                // A sighting with no title is keyed on its numbering alone, so
+                // a store already holding such a row beside the one the item
+                // had keeps the play twice: the twin lookup runs on a key that
+                // matched too, or that pair never collapses.
+                if (row === undefined || seen.entry.title === '') {
                     const twin = this.#findTwin(server, user.id, key, seen);
                     if (twin !== undefined) {
+                        if (row !== undefined) {
+                            // Fold the row the key matched into the sighting
+                            // and drop it: the twin is the row to keep.
+                            sighting = merge(JSON.parse(row.record) as PlayRecord, sighting);
+                            this.#delete.run(server, user.id, key);
+                        }
                         // The item id is the better key while it lasts: keep
                         // the row under it, or move a title row onto it.
                         if (seen.entry.itemId === '') key = twin.item_key;
@@ -233,7 +244,7 @@ export class PlayHistory {
                         row = twin;
                     }
                 }
-                const next = row === undefined ? seen : merge(JSON.parse(row.record) as PlayRecord, seen);
+                const next = row === undefined ? sighting : merge(JSON.parse(row.record) as PlayRecord, sighting);
                 this.#upsert.run(
                     server,
                     user.id,
