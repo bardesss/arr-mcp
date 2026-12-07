@@ -251,6 +251,23 @@ describe('PlayHistory across a deletion', () => {
         expect(keys(store)).toEqual(['9']);
     });
 
+    it('folds a title-less row the store already kept beside the row the episode had', () => {
+        const store = PlayHistory.ephemeral();
+        // Two rows for one play: the title-less sighting's own row, and the
+        // row the episode got when it was back in the library.
+        store.record('plex', user, [record({ ...episode('', '2026-01-01T00:00:00.000Z'), title: '' })]);
+        store.record('plex', user, [record(episode('7', '2026-02-01T00:00:00.000Z'))]);
+        expect(keys(store)).toHaveLength(2);
+
+        // The next title-less sighting keys straight onto the title row, so
+        // the fold has to run on a key that matched.
+        const kept = store.record('plex', user, [record({ ...episode('', '2026-03-01T00:00:00.000Z'), title: '' })]);
+        expect(kept.map(k => k.key)).toEqual(['7']);
+        const rows = store.read('plex', 'u1');
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.entry).toMatchObject({ title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-03-01T00:00:00.000Z' });
+    });
+
     it("does not fold a title-less episode into another series' episode with the same numbers", () => {
         const store = PlayHistory.ephemeral();
         store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
