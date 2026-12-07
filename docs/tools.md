@@ -1612,15 +1612,16 @@ series' ids, so they can still be matched once the item is gone. A Plex film
 deleted before it was stored keeps the release year its history row carries. A
 play stored while its item existed and seen again after its deletion stays one
 row: a film matched on title and a year either side, an episode on series,
-title, season and episode, or on series, season and episode alone when its row
-has lost its title. A film deleted before any year was stored for it is the
-exception: its history row carries only a title, which cannot tell a remake
-from its original, so the play is kept as a row of its own and history returns
-it twice. The hourly sync leaves Plex music plays out. When the server and
-the store both have an item, the server's row is the one returned, with the
-stored title if the server's row has lost it. With the Jellyfin Webhook plugin
-or a Plex webhook pointed at arr-mcp, a play is also stored the moment the
-server counts it watched, and a song too if you opt in
+title, season and episode, or on series, season and episode alone when either
+side has no title, so a play first seen after the episode was deleted joins the
+row the episode gets when it is added back. A film deleted before any year was
+stored for it is the exception: its history row carries only a title, which
+cannot tell a remake from its original, so the play is kept as a row of its own
+and history returns it twice. The hourly sync leaves Plex music plays out. When
+the server and the store both have an item, the server's row is the one
+returned, with the stored title if the server's row has lost it. With the
+Jellyfin Webhook plugin or a Plex webhook pointed at arr-mcp, a play is also
+stored the moment the server counts it watched, and a song too if you opt in
 ([Jellyfin](configuration.md#plays-from-jellyfin),
 [Plex](configuration.md#plays-from-plex)). A store that fails costs only the
 stored rows. The Plays tab on the Logs page of the config UI shows how many

@@ -1,3 +1,4 @@
+import Database from 'better-sqlite3';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -251,21 +252,118 @@ describe('PlayHistory across a deletion', () => {
         expect(keys(store)).toEqual(['9']);
     });
 
-    it('folds a title-less row the store already kept beside the row the episode had', () => {
+    it('folds a titled sighting onto a row stored before the episode had a title', () => {
         const store = PlayHistory.ephemeral();
-        // Two rows for one play: the title-less sighting's own row, and the
-        // row the episode got when it was back in the library.
         store.record('plex', user, [record({ ...episode('', '2026-01-01T00:00:00.000Z'), title: '' })]);
-        store.record('plex', user, [record(episode('7', '2026-02-01T00:00:00.000Z'))]);
-        expect(keys(store)).toHaveLength(2);
-
-        // The next title-less sighting keys straight onto the title row, so
-        // the fold has to run on a key that matched.
-        const kept = store.record('plex', user, [record({ ...episode('', '2026-03-01T00:00:00.000Z'), title: '' })]);
+        const kept = store.record('plex', user, [record(episode('7', '2026-02-01T00:00:00.000Z'))]);
         expect(kept.map(k => k.key)).toEqual(['7']);
         const rows = store.read('plex', 'u1');
         expect(rows).toHaveLength(1);
-        expect(rows[0]?.entry).toMatchObject({ title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-03-01T00:00:00.000Z' });
+        expect(rows[0]?.entry).toMatchObject({ title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-02-01T00:00:00.000Z' });
+    });
+
+    it('keeps a titled sighting apart from a title-less row with other numbers', () => {
+        const store = PlayHistory.ephemeral();
+        store.record('plex', user, [record({ ...episode('', '2026-01-01T00:00:00.000Z'), title: '' })]);
+        store.record('plex', user, [record({ ...episode('7', '2026-02-01T00:00:00.000Z'), episode: 2 })]);
+        expect(keys(store)).toHaveLength(2);
+    });
+
+    // A row as a version before these folds wrote it: a title-less sighting's
+    // own row, keyed on its numbering, beside the row the episode already had.
+    // `record` no longer leaves that pair behind, so the store it is read from
+    // has to be written by hand.
+    const seedTitleRow = (dir: string, entry: PlaybackEntry): void => {
+        const db = new Database(join(dir, 'plays.db'));
+        try {
+            db.prepare(
+                `INSERT INTO plays
+                    (server, user_id, item_key, user_name, kind, title, series_title, year, tmdb, tvdb, imdb, last_played, record)
+                 VALUES (?, ?, ?, ?, 'episode', '', ?, NULL, NULL, NULL, NULL, ?, ?)`
+            ).run(
+                'plex',
+                'u1',
+                `title:${entry.seriesTitle ?? ''}||${entry.season ?? ''}|${entry.episode ?? ''}`,
+                entry.user,
+                entry.seriesTitle ?? null,
+                entry.lastPlayed ?? null,
+                JSON.stringify({ entry, kind: 'episode' })
+            );
+        } finally {
+            db.close();
+        }
+    };
+
+    it('folds a title-less row an older store kept beside the row the episode had', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'plays-'));
+        const store = PlayHistory.open(dir);
+        try {
+            store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+            seedTitleRow(dir, { ...episode('', '2026-02-01T00:00:00.000Z'), title: '' });
+            expect(store.read('plex', 'u1')).toHaveLength(2);
+
+            // The next title-less sighting keys straight onto the seeded row,
+            // so the fold has to run on a key that matched.
+            const kept = store.record('plex', user, [record({ ...episode('', '2026-03-01T00:00:00.000Z'), title: '' })]);
+            expect(kept.map(k => k.key)).toEqual(['7']);
+            const rows = store.read('plex', 'u1');
+            expect(rows).toHaveLength(1);
+            expect(rows[0]?.entry).toMatchObject({ title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-03-01T00:00:00.000Z' });
+        } finally {
+            store.close();
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('folds a pair an older store left behind, when that store is opened', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'plays-'));
+        let store = PlayHistory.open(dir);
+        try {
+            store.record('plex', user, [record(episode('7', '2026-01-01T00:00:00.000Z'))]);
+            seedTitleRow(dir, { ...episode('', '2026-02-01T00:00:00.000Z'), title: '' });
+            store.close();
+
+            store = PlayHistory.open(dir);
+            const rows = store.read('plex', 'u1');
+            expect(rows).toHaveLength(1);
+            expect(rows[0]?.entry).toMatchObject({ itemId: '7', title: 'Pilot', seriesTitle: 'A Show', season: 1, episode: 1, lastPlayed: '2026-02-01T00:00:00.000Z' });
+        } finally {
+            store.close();
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('leaves a title-less row with no row to fold into alone', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'plays-'));
+        let store = PlayHistory.open(dir);
+        try {
+            seedTitleRow(dir, { ...episode('', '2026-02-01T00:00:00.000Z'), title: '' });
+            store.close();
+
+            store = PlayHistory.open(dir);
+            const rows = store.read('plex', 'u1');
+            expect(rows).toHaveLength(1);
+            expect(rows[0]?.entry).toMatchObject({ itemId: '', title: '', season: 1, episode: 1 });
+        } finally {
+            store.close();
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('leaves a pair with other numbers alone when the store is opened', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'plays-'));
+        let store = PlayHistory.open(dir);
+        try {
+            store.record('plex', user, [record({ ...episode('7', '2026-01-01T00:00:00.000Z'), episode: 2 })]);
+            seedTitleRow(dir, { ...episode('', '2026-02-01T00:00:00.000Z'), title: '' });
+            store.close();
+
+            store = PlayHistory.open(dir);
+            expect(store.read('plex', 'u1')).toHaveLength(2);
+        } finally {
+            store.close();
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it("does not fold a title-less episode into another series' episode with the same numbers", () => {
