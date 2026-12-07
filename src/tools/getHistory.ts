@@ -199,10 +199,6 @@ function appendMarkerWithoutCutting(
     fenced: string,
     maxEmittedBytes: number
 ): { line: string; emittedBytes: number } | null {
-    if (fenced.endsWith('…[truncated]<</>>')) {
-        const bytes = emittedFencedLineBytes(fenced);
-        return bytes <= maxEmittedBytes ? { line: fenced, emittedBytes: bytes } : null;
-    }
     const match = FENCED_STAGE_LINE.exec(fenced);
     if (match === null) return null;
     const withMarker = `${match[1]!}${match[2]!}…[truncated]${match[3]!}`;
@@ -210,20 +206,73 @@ function appendMarkerWithoutCutting(
     return emittedBytes <= maxEmittedBytes ? { line: withMarker, emittedBytes } : null;
 }
 
+/**
+ * Fits the longest leading comma-separated prefix of a single `Servers` fenced line
+ * (SABnzbd joins providers as `host1=1.0 MB, host2=1.0 MB` in one action) without
+ * chopping a provider mid-entry. Prefers an inline `…[truncated]` suffix when it fits,
+ * and falls back to an intact prefix plus `unmarkedOmission` so the page `note` fires.
+ */
+function fitCommaSeparatedServerLine(
+    fenced: string,
+    maxEmittedBytes: number
+): { line: string; emittedBytes: number; unmarkedOmission: boolean } | null {
+    const match = FENCED_STAGE_LINE.exec(fenced);
+    if (match === null) return null;
+    const open = match[1]!;
+    const body = match[2]!;
+    const close = match[3]!;
+    const segments = body.split(', ');
+    if (segments.length < 2) return null;
+
+    let bestMarked: { line: string; emittedBytes: number } | null = null;
+    let bestUnmarked: { line: string; emittedBytes: number } | null = null;
+    let prefix = '';
+    for (let i = 0; i < segments.length - 1; i += 1) {
+        prefix = i === 0 ? segments[0]! : `${prefix}, ${segments[i]!}`;
+        const unmarkedLine = `${open}${prefix}${close}`;
+        const unmarkedBytes = emittedFencedLineBytes(unmarkedLine);
+        if (unmarkedBytes > maxEmittedBytes) break;
+        bestUnmarked = { line: unmarkedLine, emittedBytes: unmarkedBytes };
+        const markedLine = `${open}${prefix}…[truncated]${close}`;
+        const markedBytes = emittedFencedLineBytes(markedLine);
+        if (markedBytes <= maxEmittedBytes) {
+            bestMarked = { line: markedLine, emittedBytes: markedBytes };
+        }
+    }
+    if (bestMarked !== null) return { ...bestMarked, unmarkedOmission: false };
+    if (bestUnmarked !== null) return { ...bestUnmarked, unmarkedOmission: true };
+    return null;
+}
+
 function fitLogLines(
     stageLines: readonly string[],
-    budget: number
+    budget: number,
+    opts: { preserveCommaSegment?: boolean } = {}
 ): { kept: string[]; usedBytes: number; unmarkedOmission: boolean } {
     const kept: string[] = [];
     const keptBytes: number[] = [];
     let remaining = budget;
     let usedBytes = 0;
     let omitted = false;
+    let unmarkedOmission = false;
     for (let idx = 0; idx < stageLines.length; idx += 1) {
         const line = stageLines[idx]!;
         if (remaining <= 0) {
             omitted = true;
             break;
+        }
+        const fullBytes = emittedFencedLineBytes(line);
+        if (fullBytes > remaining && idx === 0 && opts.preserveCommaSegment) {
+            const commaFit = fitCommaSeparatedServerLine(line, remaining);
+            if (commaFit !== null) {
+                kept.push(commaFit.line);
+                keptBytes.push(commaFit.emittedBytes);
+                usedBytes += commaFit.emittedBytes;
+                remaining -= commaFit.emittedBytes;
+                if (commaFit.unmarkedOmission) unmarkedOmission = true;
+                if (idx < stageLines.length - 1) omitted = true;
+                break;
+            }
         }
         const fitted = trimFencedLine(line, remaining);
         if (fitted === null) {
@@ -239,7 +288,6 @@ function fitLogLines(
             break;
         }
     }
-    let unmarkedOmission = false;
     if (omitted && kept.length > 0 && !kept[kept.length - 1]!.endsWith('…[truncated]<</>>')) {
         while (kept.length > 0) {
             const lastIdx = kept.length - 1;
@@ -407,7 +455,9 @@ function budgetPageFailureDiagnostics(
                     Math.max(Math.floor(rowRemaining / 2), Math.min(firstServerBytes, rowRemaining))
                 );
                 const dlFit = fitLogLines(downloadLines, rowRemaining - serverReserve);
-                const srvFit = fitLogLines(serverLines, rowRemaining - dlFit.usedBytes);
+                const srvFit = fitLogLines(serverLines, rowRemaining - dlFit.usedBytes, {
+                    preserveCommaSegment: true
+                });
                 if (
                     (downloadLines.length > 0 && dlFit.kept.length === 0) ||
                     (serverLines.length > 0 && srvFit.kept.length === 0) ||
@@ -420,7 +470,9 @@ function budgetPageFailureDiagnostics(
                 rowUsed = dlFit.usedBytes + srvFit.usedBytes;
             }
         } else {
-            const fit = fitLogLines(item.downloadLog, rowRemaining);
+            const fit = fitLogLines(item.downloadLog, rowRemaining, {
+                preserveCommaSegment: serversStart === 0
+            });
             if (fit.unmarkedOmission) omittedAnyDiagnostic = true;
             kept = fit.kept;
             rowUsed = fit.usedBytes;

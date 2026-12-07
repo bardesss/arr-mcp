@@ -829,6 +829,39 @@ describe('SABnzbd history', () => {
         expect(tightTwoStructured.note).toContain('omitted');
         expect(tightTwoProviders.content[0]?.text).toContain('omitted');
 
+        // Same tight budget with SABnzbd's real comma-joined `Servers` action shape
+        // (`news=1.0 MB, backup=1.0 MB` in one action): preserve the complete first provider
+        // entry on all 100 rows and signal omission via the page `note` or inline marker.
+        const tightCommaProviders = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_tight_csv_${i}`,
+                            name: `${'T'.repeat(601)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_000_750 + i,
+                            stage_log: [{ name: 'Servers', actions: ['news=1.0 MB, backup=1.0 MB'] }]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightCommaProviders, 40_000);
+        const tightCommaStructured = tightCommaProviders.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightCommaStructured.items).toHaveLength(100);
+        expect(tightCommaStructured.items[0]?.downloadLog).toEqual(['<<untrusted:sabnzbd.stage_log>>news=1.0 MB<</>>']);
+        for (const item of tightCommaStructured.items) {
+            expect(item.downloadLog?.some(l => l.includes('news=1.0 MB'))).toBe(true);
+        }
+        expect(tightCommaStructured.note).toContain('omitted');
+        expect(tightCommaProviders.content[0]?.text).toContain('omitted');
+
         // Tight page budget where `Servers` reservation leaves no room for `Download`: keep
         // `Servers` on every row and report the dropped `Download` stage via the page `note`.
         const tightDropDownload = await callTool(
@@ -857,8 +890,10 @@ describe('SABnzbd history', () => {
             note?: string;
         };
         expect(tightDropStructured.items).toHaveLength(100);
+        expect(tightDropStructured.items[0]?.downloadLog).toEqual([
+            '<<untrusted:sabnzbd.stage_log>>s99.example.test=1 MB<</>>'
+        ]);
         expect(tightDropStructured.items.every(item => item.downloadLog?.some(l => /s\d+\.example\.test=1 MB/.test(l)))).toBe(true);
-        expect(tightDropStructured.items.some(item => item.downloadLog?.length === 1)).toBe(true);
         expect(tightDropStructured.note).toContain('omitted');
         expect(tightDropDownload.content[0]?.text).toContain('omitted');
 
