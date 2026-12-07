@@ -963,11 +963,21 @@ describe('SABnzbd history', () => {
         expect(tightDisplayStructured.note).toContain('omitted');
 
         // Display names containing `=<digits>` or `=<digits>TB` before a comma (`Plan=2, West`
-        // or `Plan=2TB, West`) must not split mid-name; only SABnzbd's spaced byte-count suffix
-        // (`=<number> [KMGTPE]?B`) closes a provider entry.
-        for (const actions of [
-            ['Main=1.0 MB, Plan=2, West=1.0 MB, Backup=1.0 MB'],
-            ['Main=1.0 MB, Plan=2TB, West=1.0 MB, Backup=1.0 MB']
+        // or `Plan=2TB, West`) must not split mid-name, while SABnzbd's unspaced integer byte
+        // count (`42B`) and spaced prefixed units (`1.0 MB`) both close a provider entry.
+        for (const { actions, expectedFirst } of [
+            {
+                actions: ['Main=1.0 MB, Plan=2, West=1.0 MB, Backup=1.0 MB'],
+                expectedFirst: '<<untrusted:sabnzbd.stage_log>>Main=1.0 MB<</>>'
+            },
+            {
+                actions: ['Main=1.0 MB, Plan=2TB, West=1.0 MB, Backup=1.0 MB'],
+                expectedFirst: '<<untrusted:sabnzbd.stage_log>>Main=1.0 MB<</>>'
+            },
+            {
+                actions: ['Main=42B, Backup=1.0 MB'],
+                expectedFirst: '<<untrusted:sabnzbd.stage_log>>Main=42B<</>>'
+            }
         ]) {
             const tightDisplayEqComma = await callTool(
                 new SabnzbdAdapter(
@@ -991,9 +1001,7 @@ describe('SABnzbd history', () => {
                 items: Array<{ downloadLog?: string[] }>;
                 note?: string;
             };
-            expect(tightDisplayEqStructured.items[0]?.downloadLog).toEqual([
-                '<<untrusted:sabnzbd.stage_log>>Main=1.0 MB<</>>'
-            ]);
+            expect(tightDisplayEqStructured.items[0]?.downloadLog).toEqual([expectedFirst]);
             expect(tightDisplayEqStructured.note).toContain('omitted');
         }
 
