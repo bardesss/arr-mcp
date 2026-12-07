@@ -688,6 +688,32 @@ describe('SABnzbd history', () => {
                                 { name: 'Download', actions: Array.from({ length: 49 }, (_, i) => `d${i + 1}`) },
                                 { name: 'Servers', actions: ['news1.example.test=250 MB', 'news2.example.test=120 MB', 'news3.example.test=60 MB'] }
                             ]
+                        },
+                        {
+                            nzo_id: 'SABnzbd_nzo_long_first_srv',
+                            name: 'Long.Download.And.Long.First.Server',
+                            status: 'Failed',
+                            completed: 1_788_000_458,
+                            stage_log: [
+                                { name: 'Download', actions: ['映'.repeat(2500), ...Array.from({ length: 48 }, (_, i) => `d${i + 1}`)] },
+                                {
+                                    name: 'Servers',
+                                    actions: [`${'N'.repeat(974)}=1 MB`, 'news.example.test=1 MB', 'backup.example.test=1 MB']
+                                }
+                            ]
+                        },
+                        {
+                            nzo_id: 'SABnzbd_nzo_two_tight_srv',
+                            name: 'Long.Download.And.Two.Tight.Servers',
+                            status: 'Failed',
+                            completed: 1_788_000_457,
+                            stage_log: [
+                                { name: 'Download', actions: ['映'.repeat(2500)] },
+                                {
+                                    name: 'Servers',
+                                    actions: [`${'M'.repeat(932)}=1 MB`, 's2.example.test=1 MB', 's3.example.test=1 MB']
+                                }
+                            ]
                         }
                     ]
                 }
@@ -704,6 +730,15 @@ describe('SABnzbd history', () => {
         expect(longDownloadWithServers[2]?.downloadLog?.some(l => l.includes('news1.example.test=250 MB'))).toBe(true);
         expect(longDownloadWithServers[2]?.downloadLog?.[49]).toBe('<<untrusted:sabnzbd.stage_log>>…[truncated]<</>>');
         expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[2]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+        // A long first Servers line that fills the reserved block is shortened in place instead of wiped.
+        expect(longDownloadWithServers[3]?.downloadLog).toHaveLength(2);
+        expect(longDownloadWithServers[3]?.downloadLog?.[1]).toContain('NNNN');
+        expect(longDownloadWithServers[3]?.downloadLog?.[1]).toMatch(/…\[truncated\]<<\/>>$/);
+        expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[3]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+        // Two Servers lines whose combined length leaves no room for a standalone marker still keep the first provider.
+        expect(longDownloadWithServers[4]?.downloadLog?.some(l => l.includes('MMMM'))).toBe(true);
+        expect(longDownloadWithServers[4]?.downloadLog?.at(-1)).toMatch(/…\[truncated\]<<\/>>$/);
+        expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[4]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
 
         // Maximum page size (500 rows across 5 named SABnzbd instances) stays within 40,000 tokens
         // for both short-title diagnostic rows and near-ceiling rows that emit the omission `note`.
@@ -761,27 +796,57 @@ describe('SABnzbd history', () => {
         expectWithinBudget(fiveHundredNearCeiling, 40_000);
         expect((fiveHundredNearCeiling.structuredContent as { note?: string }).note).toContain('omitted');
 
-        // Tight baseline (~159,900 bytes, within 100 bytes of the 160,000-byte cap) must never be pushed
-        // over budget by the omission `note` itself.
-        const fiveAdaptersTightCeiling = Array.from({ length: 5 }, (_, inst) =>
-            new SabnzbdAdapter(
-                { ...sabConfig, name: `sab${inst + 1}` },
-                answering({
-                    history: {
-                        slots: Array.from({ length: 100 }, (_, i) => ({
-                            nzo_id: `SABnzbd_nzo_${inst}_${i}`,
-                            name: `${'T'.repeat(30)}_${i}`,
-                            status: 'Failed',
-                            fail_message: 'Aborted, cannot be completed',
-                            completed: 1_788_000_000 + inst * 100 + i,
-                            stage_log: [{ name: 'Servers', actions: ['news.example.test=250 MB'] }]
-                        }))
-                    }
-                })
-            )
-        );
-        const fiveHundredTightCeiling = await callToolMulti(fiveAdaptersTightCeiling, { detail: 'full', limit: 500 });
-        expectWithinBudget(fiveHundredTightCeiling, 40_000);
+        // Tight baselines near the 160,000-byte ceiling exercise both fallback branches of the
+        // omission `note`: first shortening to `"Details omitted."`, then dropping `note` entirely
+        // when even the short note would cross 160,000 bytes.
+        const makeTightCeilingAdapters = (paddedRows: number, includeDiagnostics: boolean) =>
+            Array.from({ length: 5 }, (_, inst) =>
+                new SabnzbdAdapter(
+                    { ...sabConfig, name: `sab${inst + 1}` },
+                    answering({
+                        history: {
+                            slots: Array.from({ length: 100 }, (_, i) => {
+                                const rowIndex = inst * 100 + i;
+                                const titleLen = rowIndex < paddedRows ? 31 : 30;
+                                return {
+                                    nzo_id: `SABnzbd_nzo_${inst}_${i}`,
+                                    name: `${'T'.repeat(titleLen)}_${i}`,
+                                    status: 'Failed',
+                                    ...(includeDiagnostics
+                                        ? {
+                                              fail_message: 'Aborted, cannot be completed',
+                                              stage_log: [{ name: 'Servers', actions: ['news.example.test=250 MB'] }]
+                                          }
+                                        : {}),
+                                    completed: 1_788_000_000 + rowIndex
+                                };
+                            })
+                        }
+                    })
+                )
+            );
+        const payloadBytes = (res: { content: { type: string; text: string }[]; structuredContent: unknown }) =>
+            Buffer.byteLength(JSON.stringify(res), 'utf8');
+
+        // 138 rows padded by 1 ASCII char (+276 bytes across text + structuredContent): baseline
+        // sits at 159,900 bytes, where the full note would exceed 160,000 but the short note fits.
+        const shortNoteBaseline = await callToolMulti(makeTightCeilingAdapters(138, false), { detail: 'full', limit: 500 });
+        expect(payloadBytes(shortNoteBaseline)).toBe(159_900);
+        const shortNoteResult = await callToolMulti(makeTightCeilingAdapters(138, true), { detail: 'full', limit: 500 });
+        expect(payloadBytes(shortNoteResult)).toBeLessThanOrEqual(160_000);
+        expectWithinBudget(shortNoteResult, 40_000);
+        expect((shortNoteResult.structuredContent as { note?: string }).note).toBe('Details omitted.');
+        expect(shortNoteResult.content[0]?.text).toContain('Details omitted.');
+
+        // 178 rows padded by 1 ASCII char (+356 bytes): baseline sits at 159,980 bytes, where even
+        // the short note would exceed 160,000 bytes, so `note` is omitted to stay within cap.
+        const noNoteBaseline = await callToolMulti(makeTightCeilingAdapters(178, false), { detail: 'full', limit: 500 });
+        expect(payloadBytes(noNoteBaseline)).toBe(159_980);
+        const noNoteResult = await callToolMulti(makeTightCeilingAdapters(178, true), { detail: 'full', limit: 500 });
+        expect(payloadBytes(noNoteResult)).toBeLessThanOrEqual(160_000);
+        expectWithinBudget(noNoteResult, 40_000);
+        expect((noNoteResult.structuredContent as { note?: string }).note).toBeUndefined();
+        expect(noNoteResult.content[0]?.text).not.toContain('omitted');
 
         // When baseline titles exhaust the page budget, omitted diagnostics set a top-level `note`.
         const cjkHeavyPage = await callTool(

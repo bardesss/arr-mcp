@@ -680,16 +680,18 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
     const hasServersStage = stages.some(s => s.name === 'servers');
     const lines: string[] = [];
     const lineBytes: number[] = [];
+    const lineRaw: string[] = [];
     const marker = fenceText('…[truncated]', { service, field: 'stage_log' });
     const markerJsonBytes = Buffer.byteLength(JSON.stringify(marker), 'utf8');
     // Start at 2 bytes for JSON array brackets `[]`.
     let usedBytes = 2;
 
-    const appendOmissionMarker = (budgetLimit: number, maxLines: number): void => {
+    const appendOmissionMarker = (budgetLimit: number, maxLines: number, stageStartIndex: number): void => {
         if (lines.length === 0) {
             if (2 + markerJsonBytes <= budgetLimit) {
                 lines.push(marker);
                 lineBytes.push(markerJsonBytes);
+                lineRaw.push('');
                 usedBytes = 2 + markerJsonBytes;
             }
             return;
@@ -699,17 +701,35 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         if (lines.length < maxLines && usedBytes + addCost <= budgetLimit) {
             lines.push(marker);
             lineBytes.push(markerJsonBytes);
+            lineRaw.push('');
             usedBytes += addCost;
             return;
         }
         while (lines.length > 0) {
+            if (lines[lines.length - 1]!.endsWith('…[truncated]<</>>')) return;
+            // Before popping the sole remaining line of the current stage (for example,
+            // a long first `Servers` entry that filled the reserved block), shorten it
+            // in place so its provider prefix and truncation marker both survive.
+            if (lines.length === stageStartIndex + 1) {
+                const lastIdx = lines.length - 1;
+                const lastBytes = lineBytes[lastIdx]!;
+                const shortened = fenceLineWithinBytes(lineRaw[lastIdx]!, service, 'stage_log', lastBytes - 1);
+                if (shortened !== null) {
+                    lines[lastIdx] = shortened.fenced;
+                    lineBytes[lastIdx] = shortened.jsonBytes;
+                    usedBytes = usedBytes - lastBytes + shortened.jsonBytes;
+                    return;
+                }
+            }
             const removed = lineBytes.pop()!;
             lines.pop();
+            lineRaw.pop();
             usedBytes -= removed + (lines.length > 0 ? 1 : 0);
             const replaceCost = markerJsonBytes + (lines.length > 0 ? 1 : 0);
             if (usedBytes + replaceCost <= budgetLimit) {
                 lines.push(marker);
                 lineBytes.push(markerJsonBytes);
+                lineRaw.push('');
                 usedBytes += replaceCost;
                 return;
             }
@@ -727,24 +747,26 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
             ? MAX_DOWNLOAD_LOG_SLOT_BYTES - SERVERS_STAGE_RESERVE_BYTES
             : MAX_DOWNLOAD_LOG_SLOT_BYTES;
         const stageLineLimit = reserveForLaterServers ? MAX_DOWNLOAD_LOG_LINES - 2 : MAX_DOWNLOAD_LOG_LINES;
+        const stageStartIndex = lines.length;
 
         let hitStageLimit = false;
         for (const cleaned of stage.parts) {
             const comma = lines.length > 0 ? 1 : 0;
             const available = stageByteLimit - usedBytes - comma;
             if (lines.length >= stageLineLimit || available <= 0) {
-                appendOmissionMarker(stageByteLimit, stageLineLimit);
+                appendOmissionMarker(stageByteLimit, stageLineLimit, stageStartIndex);
                 hitStageLimit = true;
                 break;
             }
             const fitted = fenceLineWithinBytes(cleaned, service, 'stage_log', available);
             if (fitted === null) {
-                appendOmissionMarker(stageByteLimit, stageLineLimit);
+                appendOmissionMarker(stageByteLimit, stageLineLimit, stageStartIndex);
                 hitStageLimit = true;
                 break;
             }
             lines.push(fitted.fenced);
             lineBytes.push(fitted.jsonBytes);
+            lineRaw.push(cleaned);
             usedBytes += fitted.jsonBytes + comma;
         }
         if (hitStageLimit && !reserveForLaterServers) break;
