@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.1](https://github.com/bardesss/arr-mcp/compare/v2.8.0...v2.8.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **playback:** fold a title-less play row onto the row the item had ([#760](https://github.com/bardesss/arr-mcp/issues/760)) ([22e894b](https://github.com/bardesss/arr-mcp/commit/22e894bc034b795f1dee2a9bc5570c8165ae69f8)), closes [#749](https://github.com/bardesss/arr-mcp/issues/749)
+* **playback:** fold the rows a store kept twice for one play ([#763](https://github.com/bardesss/arr-mcp/issues/763)) ([7e13b4d](https://github.com/bardesss/arr-mcp/commit/7e13b4d898eb0919d6f9da21439ba3f10e497327)), closes [#761](https://github.com/bardesss/arr-mcp/issues/761)
+
 ## [2.8.0](https://github.com/bardesss/arr-mcp/compare/v2.7.4...v2.8.0) (2026-12-07)
 
 
