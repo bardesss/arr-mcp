@@ -559,6 +559,19 @@ describe('PlexAdapter', () => {
             expect(items.map(i => i.kind).sort()).toEqual(['movie', 'series']);
         });
 
+        it('puts the user rating on playback only for rated items', async () => {
+            const { adapter } = plex({
+                '/library/sections': SECTIONS,
+                [`/library/sections/1/all${withPaging(0)}`]: page([
+                    { ratingKey: 'm1', title: 'Rated', type: 'movie', userRating: 9 },
+                    { ratingKey: 'm2', title: 'Unrated', type: 'movie' }
+                ]),
+                [`/library/sections/2/all${withPaging(0)}`]: page([])
+            });
+            const items = await adapter.listUserLibrary({ id: '1', name: 'Bartus' });
+            expect(items.map(i => i.playback?.userRating)).toEqual([9, undefined]);
+        });
+
         it('pages by header and by query', async () => {
             const seen: { url: string; headers: Headers }[] = [];
             const routed = serving({
@@ -827,6 +840,14 @@ describe('PlexAdapter', () => {
             expect(details.overview?.startsWith('<<untrusted:plex.summary>>')).toBe(true);
             expect(details.path?.startsWith('<<untrusted:plex.file>>')).toBe(true);
             expect(details.sizeBytes).toBe(123);
+        });
+
+        it('carries the user rating when set, and nothing when unrated', async () => {
+            const row = (extra: object) => ({ MediaContainer: { Metadata: [{ ratingKey: '7', type: 'movie', title: 'Heat', ...extra }] } });
+            const rated = plex({ '/library/metadata/7': row({ userRating: 8.5 }) });
+            expect((await rated.adapter.getMediaDetails('7')).userRating).toBe(8.5);
+            const unrated = plex({ '/library/metadata/7': row({}) });
+            expect('userRating' in (await unrated.adapter.getMediaDetails('7'))).toBe(false);
         });
 
         it('answers kind: item for anything Plex does not call movie or show', async () => {

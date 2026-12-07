@@ -187,7 +187,7 @@ export type MergedItem = {
      * which is a different fact from "not watched".
      */
     /** `empty`: a series the media server holds with no episodes, an empty folder (#535). Only on `jellyfin_only` rows in get_library. */
-    playback?: { user: string; itemId?: string; watched?: boolean; playCount?: number; lastPlayed?: string; empty?: true };
+    playback?: { user: string; itemId?: string; watched?: boolean; playCount?: number; userRating?: number; lastPlayed?: string; empty?: true };
     /** Series only. Films have no seasons and carry this field never. */
     seasons?: SeasonSummary[];
     ratings?: MergedRatings;
