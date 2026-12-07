@@ -206,8 +206,8 @@ function appendMarkerWithoutCutting(
     return emittedBytes <= maxEmittedBytes ? { line: withMarker, emittedBytes } : null;
 }
 
-/** Matches a SABnzbd `Servers` usage value suffix (`=<number>...`), distinguishing entry boundaries from commas inside a server display name. */
-const SERVER_USAGE_VALUE = /=\s*\d/;
+/** Matches a complete SABnzbd `Servers` byte-count suffix (`=<number> [K|M|G|T|P|E]B`), distinguishing entry boundaries from commas inside a server display name. */
+const SERVER_USAGE_VALUE = /=\s*\d+(?:[.,]\d+)?\s*(?:[KMGTPE]i?)?B$/i;
 
 /**
  * Fits the longest complete leading `, `-separated provider prefix of a single

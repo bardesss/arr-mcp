@@ -962,6 +962,37 @@ describe('SABnzbd history', () => {
         ]);
         expect(tightDisplayStructured.note).toContain('omitted');
 
+        // A display name containing `=<digits>` before a comma (`Plan=2, West=1.0 MB`) must not
+        // split mid-name at `Plan=2`; only a complete byte-count suffix ends a provider entry.
+        const tightDisplayEqComma = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_eq_csv_${i}`,
+                            name: `${'T'.repeat(595)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_000_975 + i,
+                            stage_log: [
+                                { name: 'Servers', actions: ['Main=1.0 MB, Plan=2, West=1.0 MB, Backup=1.0 MB'] }
+                            ]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightDisplayEqComma, 40_000);
+        const tightDisplayEqStructured = tightDisplayEqComma.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightDisplayEqStructured.items[0]?.downloadLog).toEqual([
+            '<<untrusted:sabnzbd.stage_log>>Main=1.0 MB<</>>'
+        ]);
+        expect(tightDisplayEqStructured.note).toContain('omitted');
+
         // Inline `…[truncated]` must never displace a complete provider entry: when both
         // `news=1.0 MB` and `a=1 KB` fit intact (`118` bytes) within a ~126-byte budget while
         // `news=1.0 MB, a=1 KB…[truncated]` (`146` bytes) does not, keep both providers + note.
