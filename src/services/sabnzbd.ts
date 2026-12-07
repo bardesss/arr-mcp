@@ -306,7 +306,7 @@ const nonNegativeNumber = (value: unknown): number | null => {
 
 const DAY_MS = 86_400_000;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const PLAIN_HOSTNAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.?$/;
+const DNS_LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 const PLAIN_QUOTA = /^\d+(?:\.\d+)?(?:[ \t]*(?:[KMGTPE]i?B?|B))?$/i;
 const ALLOWED_STAGE_NAMES = new Set(['download', 'servers']);
 const MAX_DOWNLOAD_LOG_LINES = 50;
@@ -316,10 +316,9 @@ const MAX_DOWNLOAD_LOG_SLOT_BYTES = 4_096;
 const SERVERS_STAGE_RESERVE_BYTES = 1_024;
 
 function isValidDnsHostname(value: string): boolean {
-    if (!PLAIN_HOSTNAME.test(value)) return false;
     const bare = value.endsWith('.') ? value.slice(0, -1) : value;
     if (bare.length === 0 || bare.length > 253) return false;
-    return bare.split('.').every(label => label.length >= 1 && label.length <= 63);
+    return bare.split('.').every(label => DNS_LABEL.test(label));
 }
 
 function isValidServerHost(value: string): boolean {
@@ -717,9 +716,9 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         }
     };
 
-    // Reserve room for at least one `Servers` stage entry (and 1 line slot) whenever
-    // both `Download` and `Servers` are present, so a multibyte `Download` line cannot
-    // starve the per-server breakdown.
+    // Reserve 1,024 bytes and 2 line slots for `Servers` whenever both `Download` and
+    // `Servers` are present, so at least one provider line plus a truncation marker always
+    // survive even when `Download` has 49+ lines or multibyte text.
     let remainingServersStages = stages.filter(s => s.name === 'servers').length;
     for (const stage of stages) {
         const reserveForLaterServers = stage.name === 'download' && hasServersStage && remainingServersStages > 0;
@@ -727,7 +726,7 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         const stageByteLimit = reserveForLaterServers
             ? MAX_DOWNLOAD_LOG_SLOT_BYTES - SERVERS_STAGE_RESERVE_BYTES
             : MAX_DOWNLOAD_LOG_SLOT_BYTES;
-        const stageLineLimit = reserveForLaterServers ? MAX_DOWNLOAD_LOG_LINES - 1 : MAX_DOWNLOAD_LOG_LINES;
+        const stageLineLimit = reserveForLaterServers ? MAX_DOWNLOAD_LOG_LINES - 2 : MAX_DOWNLOAD_LOG_LINES;
 
         let hitStageLimit = false;
         for (const cleaned of stage.parts) {

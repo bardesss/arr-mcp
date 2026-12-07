@@ -831,6 +831,76 @@ describe('get_client_settings', () => {
                     retention: 0,
                     expire_date: '',
                     quota: ''
+                },
+                {
+                    name: 'overlong-dns-total',
+                    displayname: 'Overlong Total',
+                    host: `${'a.'.repeat(127)}test`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 11,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'overlong-label-port',
+                    displayname: 'Overlong Label Port',
+                    host: `${'a'.repeat(64)}.example.test:563`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 12,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'leading-hyphen-host',
+                    displayname: 'Leading Hyphen',
+                    host: '-news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 13,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'trailing-hyphen-host',
+                    displayname: 'Trailing Hyphen',
+                    host: 'news-.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 14,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'underscore-host',
+                    displayname: 'Underscore Host',
+                    host: '_news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 15,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
                 }
             ]
         });
@@ -876,9 +946,14 @@ describe('get_client_settings', () => {
         expect(servers[9]!.host).toBeNull();
         expect(servers[9]!.expire_date).toBeNull();
         expect(servers[9]!.quota).toBeNull();
-        // RFC 1035 overlong DNS label returns null, and invisible-only displayname normalizes to null.
+        // RFC 1035/1123 invalid DNS labels and lengths return null; invisible-only displayname normalizes to null.
         expect(servers[10]!.host).toBeNull();
         expect(servers[10]!.displayname).toBeNull();
+        expect(servers[11]!.host).toBeNull();
+        expect(servers[12]!.host).toBeNull();
+        expect(servers[13]!.host).toBeNull();
+        expect(servers[14]!.host).toBeNull();
+        expect(servers[15]!.host).toBeNull();
     });
 
     it.each([

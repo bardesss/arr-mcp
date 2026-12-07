@@ -678,6 +678,16 @@ describe('SABnzbd history', () => {
                                 { name: 'Download', actions: ['映'.repeat(2_500)] },
                                 { name: 'Servers', actions: ['news.example.test=250 MB'] }
                             ]
+                        },
+                        {
+                            nzo_id: 'SABnzbd_nzo_49dl_2srv',
+                            name: 'Many.Download.And.Servers',
+                            status: 'Failed',
+                            completed: 1_788_000_459,
+                            stage_log: [
+                                { name: 'Download', actions: Array.from({ length: 49 }, (_, i) => `d${i + 1}`) },
+                                { name: 'Servers', actions: ['news1.example.test=250 MB', 'news2.example.test=120 MB', 'news3.example.test=60 MB'] }
+                            ]
                         }
                     ]
                 }
@@ -689,6 +699,11 @@ describe('SABnzbd history', () => {
         expect(longDownloadWithServers[1]?.downloadLog).toHaveLength(2);
         expect(longDownloadWithServers[1]?.downloadLog?.[1]).toBe('<<untrusted:sabnzbd.stage_log>>news.example.test=250 MB<</>>');
         expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[1]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
+        // 49+ Download lines followed by multiple Servers lines still retain at least one provider line plus marker.
+        expect(longDownloadWithServers[2]?.downloadLog).toHaveLength(50);
+        expect(longDownloadWithServers[2]?.downloadLog?.some(l => l.includes('news1.example.test=250 MB'))).toBe(true);
+        expect(longDownloadWithServers[2]?.downloadLog?.[49]).toBe('<<untrusted:sabnzbd.stage_log>>…[truncated]<</>>');
+        expect(Buffer.byteLength(JSON.stringify(longDownloadWithServers[2]?.downloadLog), 'utf8')).toBeLessThanOrEqual(4_096);
 
         // Maximum page size (500 rows across 5 named SABnzbd instances) stays within 40,000 tokens
         // for both short-title diagnostic rows and near-ceiling rows that emit the omission `note`.
@@ -745,6 +760,28 @@ describe('SABnzbd history', () => {
         const fiveHundredNearCeiling = await callToolMulti(fiveAdaptersNearCeiling, { detail: 'full', limit: 500 });
         expectWithinBudget(fiveHundredNearCeiling, 40_000);
         expect((fiveHundredNearCeiling.structuredContent as { note?: string }).note).toContain('omitted');
+
+        // Tight baseline (~159,900 bytes, within 100 bytes of the 160,000-byte cap) must never be pushed
+        // over budget by the omission `note` itself.
+        const fiveAdaptersTightCeiling = Array.from({ length: 5 }, (_, inst) =>
+            new SabnzbdAdapter(
+                { ...sabConfig, name: `sab${inst + 1}` },
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_${inst}_${i}`,
+                            name: `${'T'.repeat(30)}_${i}`,
+                            status: 'Failed',
+                            fail_message: 'Aborted, cannot be completed',
+                            completed: 1_788_000_000 + inst * 100 + i,
+                            stage_log: [{ name: 'Servers', actions: ['news.example.test=250 MB'] }]
+                        }))
+                    }
+                })
+            )
+        );
+        const fiveHundredTightCeiling = await callToolMulti(fiveAdaptersTightCeiling, { detail: 'full', limit: 500 });
+        expectWithinBudget(fiveHundredTightCeiling, 40_000);
 
         // When baseline titles exhaust the page budget, omitted diagnostics set a top-level `note`.
         const cjkHeavyPage = await callTool(

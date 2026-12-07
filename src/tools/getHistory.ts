@@ -64,6 +64,7 @@ const SinceSchema = z
  * response budget, accounting for fixed per-row field overhead and the omission
  * `note`.
  */
+const MAX_HISTORY_RESPONSE_HARD_BYTES = 160_000;
 const MAX_HISTORY_RESPONSE_EMITTED_BYTES = 159_000;
 const MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES = 72_000;
 const MAX_PAGE_FAILURE_REASON_EMITTED_BYTES = 40_000;
@@ -175,6 +176,7 @@ const hasDownloadClientFailureReason = (item: HistoryEntry): boolean =>
 
 const DIAGNOSTICS_OMITTED_NOTE =
     'Some failure details omitted for response size; use a smaller limit.';
+const SHORT_OMITTED_NOTE = 'Details omitted.';
 /** Worst-case UTF-8 bytes `DIAGNOSTICS_OMITTED_NOTE` adds across `structuredContent.note` and `content[0].text`. */
 const NOTE_EMITTED_OVERHEAD = 2 * Buffer.byteLength(JSON.stringify(DIAGNOSTICS_OMITTED_NOTE), 'utf8') + 16;
 
@@ -262,8 +264,35 @@ function budgetPageFailureDiagnostics(
         return fitted.line === item.reason ? item : { ...item, reason: fitted.line };
     });
 
+    const pickOmissionNote = (finalItems: HistoryEntry[]): string | undefined => {
+        if (!omittedAnyDiagnostic) return undefined;
+        // If baseline already exceeded the 40,000-token ceiling on its own (pre-existing long titles),
+        // always attach the helpful omission note. Otherwise, only emit a notice that keeps the final
+        // serialized response strictly within 160,000 bytes.
+        if (baselineBytes > MAX_HISTORY_RESPONSE_HARD_BYTES) return DIAGNOSTICS_OMITTED_NOTE;
+        const sizeWithNote = (candidate: string): number => {
+            const structured = { ...envelope, items: finalItems, note: candidate };
+            const summary = formatHistorySummary({ ...envelope, note: candidate });
+            return Buffer.byteLength(
+                JSON.stringify({
+                    content: [{ type: 'text', text: listText(summary, finalItems, historyLine) }],
+                    structuredContent: structured
+                }),
+                'utf8'
+            );
+        };
+        if (sizeWithNote(DIAGNOSTICS_OMITTED_NOTE) <= MAX_HISTORY_RESPONSE_HARD_BYTES) {
+            return DIAGNOSTICS_OMITTED_NOTE;
+        }
+        if (sizeWithNote(SHORT_OMITTED_NOTE) <= MAX_HISTORY_RESPONSE_HARD_BYTES) {
+            return SHORT_OMITTED_NOTE;
+        }
+        return undefined;
+    };
+
     if (remainingLogRows === 0) {
-        return { items: afterReasons, ...(omittedAnyDiagnostic ? { note: DIAGNOSTICS_OMITTED_NOTE } : {}) };
+        const note = pickOmissionNote(afterReasons);
+        return { items: afterReasons, ...(note === undefined ? {} : { note }) };
     }
 
     // Pass 2: budget `downloadLog` across remaining room (including per-row field/label
@@ -325,7 +354,8 @@ function budgetPageFailureDiagnostics(
         }
         return { ...item, downloadLog: kept };
     });
-    return { items: budgetedItems, ...(omittedAnyDiagnostic ? { note: DIAGNOSTICS_OMITTED_NOTE } : {}) };
+    const note = pickOmissionNote(budgetedItems);
+    return { items: budgetedItems, ...(note === undefined ? {} : { note }) };
 }
 
 const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
