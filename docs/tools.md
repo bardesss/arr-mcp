@@ -1233,7 +1233,9 @@ and, under `playback`, `itemId`: the media server's own id, which is what
 With Plex, `playback.userRating` is the rating the signed-in account gave the
 title, from 0 to 10. It is absent when the title was never rated, never `0`.
 `get_media_details` carries the same `userRating` on the raw view
-(`service: "plex"` with an `id`).
+(`service: "plex"` with an `id`). Plex only. Jellyfin and Emby have no numeric
+per-user rating to read, only a thumbs up or down, so their rows never carry
+the field.
 
 **An artist's `acquisition.id` is Lidarr's artist id**, which `update_media`
 takes as `id` to set its monitoring. An album id is not on a library row at all: take
