@@ -206,11 +206,16 @@ function appendMarkerWithoutCutting(
     return emittedBytes <= maxEmittedBytes ? { line: withMarker, emittedBytes } : null;
 }
 
+/** Matches a SABnzbd `Servers` usage value suffix (`=<number>...`), distinguishing entry boundaries from commas inside a server display name. */
+const SERVER_USAGE_VALUE = /=\s*\d/;
+
 /**
- * Fits the longest leading comma-separated prefix of a single `Servers` fenced line
- * (SABnzbd joins providers as `host1=1.0 MB, host2=1.0 MB` in one action) without
- * chopping a provider mid-entry. Prefers an inline `…[truncated]` suffix when it fits,
- * and falls back to an intact prefix plus `unmarkedOmission` so the page `note` fires.
+ * Fits the longest complete leading `, `-separated provider prefix of a single
+ * `Servers` fenced line (SABnzbd joins providers as `host1=1.0 MB, host2=1.0 MB`
+ * in one action, and a server display name itself may contain `, `). Appends an
+ * inline `…[truncated]` suffix only when it fits on that longest prefix; otherwise
+ * keeps every complete provider that fit and returns `unmarkedOmission: true` so
+ * the page `note` reports the omission.
  */
 function fitCommaSeparatedServerLine(
     fenced: string,
@@ -221,27 +226,41 @@ function fitCommaSeparatedServerLine(
     const open = match[1]!;
     const body = match[2]!;
     const close = match[3]!;
-    const segments = body.split(', ');
-    if (segments.length < 2) return null;
+    const rawParts = body.split(', ');
+    if (rawParts.length < 2) return null;
 
-    let bestMarked: { line: string; emittedBytes: number } | null = null;
+    // Recombine parts split inside a display name (e.g. `Main, west=1.0 MB`) until
+    // the accumulated segment closes with a usage value (`=<digits>...`).
+    const entries: string[] = [];
+    let current = '';
+    for (const part of rawParts) {
+        current = current === '' ? part : `${current}, ${part}`;
+        if (SERVER_USAGE_VALUE.test(current)) {
+            entries.push(current);
+            current = '';
+        }
+    }
+    if (current !== '') entries.push(current);
+    if (entries.length < 2) return null;
+
+    let bestPrefix = '';
     let bestUnmarked: { line: string; emittedBytes: number } | null = null;
     let prefix = '';
-    for (let i = 0; i < segments.length - 1; i += 1) {
-        prefix = i === 0 ? segments[0]! : `${prefix}, ${segments[i]!}`;
+    for (let i = 0; i < entries.length - 1; i += 1) {
+        prefix = i === 0 ? entries[0]! : `${prefix}, ${entries[i]!}`;
         const unmarkedLine = `${open}${prefix}${close}`;
         const unmarkedBytes = emittedFencedLineBytes(unmarkedLine);
         if (unmarkedBytes > maxEmittedBytes) break;
+        bestPrefix = prefix;
         bestUnmarked = { line: unmarkedLine, emittedBytes: unmarkedBytes };
-        const markedLine = `${open}${prefix}…[truncated]${close}`;
-        const markedBytes = emittedFencedLineBytes(markedLine);
-        if (markedBytes <= maxEmittedBytes) {
-            bestMarked = { line: markedLine, emittedBytes: markedBytes };
-        }
     }
-    if (bestMarked !== null) return { ...bestMarked, unmarkedOmission: false };
-    if (bestUnmarked !== null) return { ...bestUnmarked, unmarkedOmission: true };
-    return null;
+    if (bestUnmarked === null) return null;
+    const markedLine = `${open}${bestPrefix}…[truncated]${close}`;
+    const markedBytes = emittedFencedLineBytes(markedLine);
+    if (markedBytes <= maxEmittedBytes) {
+        return { line: markedLine, emittedBytes: markedBytes, unmarkedOmission: false };
+    }
+    return { ...bestUnmarked, unmarkedOmission: true };
 }
 
 function fitLogLines(

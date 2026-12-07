@@ -897,6 +897,103 @@ describe('SABnzbd history', () => {
         expect(tightDropStructured.note).toContain('omitted');
         expect(tightDropDownload.content[0]?.text).toContain('omitted');
 
+        // Split `Download` + comma-joined `Servers` under a tight budget exercises the
+        // split-branch `preserveCommaSegment` path and keeps the complete first provider.
+        const tightSplitComma = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_split_csv_${i}`,
+                            name: `${'T'.repeat(600)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_000_900 + i,
+                            stage_log: [
+                                { name: 'Download', actions: [`Downloaded: ${'D'.repeat(628)}`] },
+                                { name: 'Servers', actions: ['news=1.0 MB, backup=1.0 MB'] }
+                            ]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightSplitComma, 40_000);
+        const tightSplitCommaStructured = tightSplitComma.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightSplitCommaStructured.items).toHaveLength(100);
+        expect(tightSplitCommaStructured.items[0]?.downloadLog?.at(-1)).toBe(
+            '<<untrusted:sabnzbd.stage_log>>news=1.0 MB<</>>'
+        );
+        expect(
+            tightSplitCommaStructured.items.every(item => item.downloadLog?.some(l => l.includes('news=1.0 MB')))
+        ).toBe(true);
+        expect(tightSplitCommaStructured.note).toContain('omitted');
+
+        // A comma inside a server display name (`Main, west=1.0 MB, Backup=1.0 MB`) must not be
+        // treated as a provider boundary; the complete entry `Main, west=1.0 MB` stays intact.
+        const tightDisplayComma = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_disp_csv_${i}`,
+                            name: `${'T'.repeat(595)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_000_950 + i,
+                            stage_log: [{ name: 'Servers', actions: ['Main, west=1.0 MB, Backup=1.0 MB'] }]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightDisplayComma, 40_000);
+        const tightDisplayStructured = tightDisplayComma.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightDisplayStructured.items[0]?.downloadLog).toEqual([
+            '<<untrusted:sabnzbd.stage_log>>Main, west=1.0 MB<</>>'
+        ]);
+        expect(tightDisplayStructured.note).toContain('omitted');
+
+        // Inline `…[truncated]` must never displace a complete provider entry: when both
+        // `news=1.0 MB` and `a=1 KB` fit intact (`118` bytes) within a ~126-byte budget while
+        // `news=1.0 MB, a=1 KB…[truncated]` (`146` bytes) does not, keep both providers + note.
+        const tightTwoBeforeMarker = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_two_csv_${i}`,
+                            name: `${'T'.repeat(592)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_001_000 + i,
+                            stage_log: [
+                                { name: 'Servers', actions: ['news=1.0 MB, a=1 KB, backup.example.test=1.0 MB'] }
+                            ]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightTwoBeforeMarker, 40_000);
+        const tightTwoMarkerStructured = tightTwoBeforeMarker.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightTwoMarkerStructured.items[0]?.downloadLog).toEqual([
+            '<<untrusted:sabnzbd.stage_log>>news=1.0 MB, a=1 KB<</>>'
+        ]);
+        expect(tightTwoMarkerStructured.note).toContain('omitted');
+
         // Maximum page size (500 rows across 5 named SABnzbd instances) stays within 40,000 tokens
         // for both short-title diagnostic rows and near-ceiling rows that emit the omission `note`.
         const callToolMulti = async (adapters: ServiceAdapter[], args: Record<string, unknown>) => {
