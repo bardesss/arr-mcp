@@ -795,6 +795,73 @@ describe('SABnzbd history', () => {
         expect(hundredLongDlWithServer.content[0]?.text).toContain('news99.example.test=250 MB');
         expect(hundredLongDlWithServer.content[0]?.text).toContain('news0.example.test=250 MB');
 
+        // Tight page budget where `news=1 MB` fits intact (~98 bytes) but a second provider and
+        // inline `…[truncated]` marker (~126 bytes) do not: keep the first provider intact on all
+        // 100 rows (never cut or dropped) and report the omitted lines via the top-level page `note`.
+        const tightTwoProviders = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_tight_srv_${i}`,
+                            name: `${'T'.repeat(603)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_000_700 + i,
+                            stage_log: [{ name: 'Servers', actions: ['news=1 MB', 'backup=1 MB'] }]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightTwoProviders, 40_000);
+        const tightTwoStructured = tightTwoProviders.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightTwoStructured.items).toHaveLength(100);
+        // First row sits squarely inside the [98, 125]-byte window where the inline marker cannot fit.
+        expect(tightTwoStructured.items[0]?.downloadLog).toEqual(['<<untrusted:sabnzbd.stage_log>>news=1 MB<</>>']);
+        for (const item of tightTwoStructured.items) {
+            expect(item.downloadLog?.some(l => l.includes('news=1 MB'))).toBe(true);
+        }
+        expect(tightTwoStructured.note).toContain('omitted');
+        expect(tightTwoProviders.content[0]?.text).toContain('omitted');
+
+        // Tight page budget where `Servers` reservation leaves no room for `Download`: keep
+        // `Servers` on every row and report the dropped `Download` stage via the page `note`.
+        const tightDropDownload = await callTool(
+            new SabnzbdAdapter(
+                sabConfig,
+                answering({
+                    history: {
+                        slots: Array.from({ length: 100 }, (_, i) => ({
+                            nzo_id: `SABnzbd_nzo_drop_dl_${i}`,
+                            name: `${'T'.repeat(585)}_${i}`,
+                            status: 'Failed',
+                            completed: 1_788_000_850 + i,
+                            stage_log: [
+                                { name: 'Download', actions: [`Downloaded: ${'D'.repeat(628)}`] },
+                                { name: 'Servers', actions: [`s${i}.example.test=1 MB`] }
+                            ]
+                        }))
+                    }
+                })
+            ),
+            { detail: 'full', limit: 100 }
+        );
+        expectWithinBudget(tightDropDownload, 40_000);
+        const tightDropStructured = tightDropDownload.structuredContent as {
+            items: Array<{ downloadLog?: string[] }>;
+            note?: string;
+        };
+        expect(tightDropStructured.items).toHaveLength(100);
+        expect(tightDropStructured.items.every(item => item.downloadLog?.some(l => /s\d+\.example\.test=1 MB/.test(l)))).toBe(true);
+        expect(tightDropStructured.items.some(item => item.downloadLog?.length === 1)).toBe(true);
+        expect(tightDropStructured.note).toContain('omitted');
+        expect(tightDropDownload.content[0]?.text).toContain('omitted');
+
         // Maximum page size (500 rows across 5 named SABnzbd instances) stays within 40,000 tokens
         // for both short-title diagnostic rows and near-ceiling rows that emit the omission `note`.
         const callToolMulti = async (adapters: ServiceAdapter[], args: Record<string, unknown>) => {

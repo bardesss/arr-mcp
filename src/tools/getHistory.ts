@@ -194,10 +194,26 @@ function formatHistorySummary(result: {
     );
 }
 
+/** Appends `…[truncated]` inside a fence without cutting its body, if it fits within `maxEmittedBytes`. */
+function appendMarkerWithoutCutting(
+    fenced: string,
+    maxEmittedBytes: number
+): { line: string; emittedBytes: number } | null {
+    if (fenced.endsWith('…[truncated]<</>>')) {
+        const bytes = emittedFencedLineBytes(fenced);
+        return bytes <= maxEmittedBytes ? { line: fenced, emittedBytes: bytes } : null;
+    }
+    const match = FENCED_STAGE_LINE.exec(fenced);
+    if (match === null) return null;
+    const withMarker = `${match[1]!}${match[2]!}…[truncated]${match[3]!}`;
+    const emittedBytes = emittedFencedLineBytes(withMarker);
+    return emittedBytes <= maxEmittedBytes ? { line: withMarker, emittedBytes } : null;
+}
+
 function fitLogLines(
     stageLines: readonly string[],
     budget: number
-): { kept: string[]; usedBytes: number } {
+): { kept: string[]; usedBytes: number; unmarkedOmission: boolean } {
     const kept: string[] = [];
     const keptBytes: number[] = [];
     let remaining = budget;
@@ -223,10 +239,23 @@ function fitLogLines(
             break;
         }
     }
+    let unmarkedOmission = false;
     if (omitted && kept.length > 0 && !kept[kept.length - 1]!.endsWith('…[truncated]<</>>')) {
         while (kept.length > 0) {
             const lastIdx = kept.length - 1;
             const lastAllowed = keptBytes[lastIdx]! + remaining;
+            if (kept.length === 1) {
+                // Keep a sole surviving line intact rather than cutting or popping it when
+                // its inline truncation marker cannot fit; report omission via page `note`.
+                const marked = appendMarkerWithoutCutting(kept[0]!, lastAllowed);
+                if (marked !== null) {
+                    usedBytes += marked.emittedBytes - keptBytes[0]!;
+                    kept[0] = marked.line;
+                } else {
+                    unmarkedOmission = true;
+                }
+                break;
+            }
             const marked = markFencedLineTruncated(kept[lastIdx]!, lastAllowed);
             if (marked !== null) {
                 usedBytes += marked.emittedBytes - keptBytes[lastIdx]!;
@@ -239,7 +268,7 @@ function fitLogLines(
             remaining += removedBytes;
         }
     }
-    return { kept, usedBytes };
+    return { kept, usedBytes, unmarkedOmission };
 }
 
 function budgetPageFailureDiagnostics(
@@ -379,11 +408,20 @@ function budgetPageFailureDiagnostics(
                 );
                 const dlFit = fitLogLines(downloadLines, rowRemaining - serverReserve);
                 const srvFit = fitLogLines(serverLines, rowRemaining - dlFit.usedBytes);
+                if (
+                    (downloadLines.length > 0 && dlFit.kept.length === 0) ||
+                    (serverLines.length > 0 && srvFit.kept.length === 0) ||
+                    dlFit.unmarkedOmission ||
+                    srvFit.unmarkedOmission
+                ) {
+                    omittedAnyDiagnostic = true;
+                }
                 kept = [...dlFit.kept, ...srvFit.kept];
                 rowUsed = dlFit.usedBytes + srvFit.usedBytes;
             }
         } else {
             const fit = fitLogLines(item.downloadLog, rowRemaining);
+            if (fit.unmarkedOmission) omittedAnyDiagnostic = true;
             kept = fit.kept;
             rowUsed = fit.usedBytes;
         }
