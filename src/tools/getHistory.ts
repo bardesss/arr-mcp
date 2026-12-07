@@ -54,6 +54,97 @@ const SinceSchema = z
  * for the same "inspect the raw thing" reason `service`+`id` is on
  * get_media_details. Both trimmed below `full`.
  */
+/**
+ * Page-level emitted UTF-8 byte cap for optional `downloadLog` lines across
+ * both `structuredContent` and `content[0].text` (`historyLine`). Keeps a full
+ * 100-row `detail: "full"` response inside the 40,000-token budget even under
+ * many short lines or `<`/`>` fence-escape expansion.
+ */
+const MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES = 72_000;
+
+const FENCED_STAGE_LINE = /^(<<untrusted:[^>]*>>)([\s\S]*)(<<\/>>)$/;
+
+/** Upper bound on UTF-8 bytes one fenced `downloadLog` line contributes to both JSON representations. */
+const emittedDownloadLogLineBytes = (fenced: string): number =>
+    2 * Buffer.byteLength(JSON.stringify(fenced), 'utf8') + 4;
+
+/** Surrogate- and fence-escape-safe trim of a fenced `downloadLog` line to fit `maxEmittedBytes`. */
+function trimFencedDownloadLogLine(
+    fenced: string,
+    maxEmittedBytes: number
+): { line: string; emittedBytes: number } | null {
+    const fullBytes = emittedDownloadLogLineBytes(fenced);
+    if (fullBytes <= maxEmittedBytes) return { line: fenced, emittedBytes: fullBytes };
+    const match = FENCED_STAGE_LINE.exec(fenced);
+    if (match === null) return null;
+    const open = match[1]!;
+    const body = match[2]!;
+    const close = match[3]!;
+    const suffix = '…[truncated]';
+    const minLine = `${open}${suffix}${close}`;
+    const minBytes = emittedDownloadLogLineBytes(minLine);
+    if (minBytes > maxEmittedBytes) return null;
+
+    let lo = 0;
+    let hi = body.length;
+    let best = minLine;
+    let bestBytes = minBytes;
+    while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        let cutIdx = mid;
+        if (cutIdx > 0) {
+            const last = body.charCodeAt(cutIdx - 1);
+            if (last >= 0xd800 && last <= 0xdbff) cutIdx -= 1;
+        }
+        const safeSlice = body.slice(0, cutIdx).replace(/\\(?:u(?:0(?:03?)?)?)?$/, '').trimEnd();
+        const candidate = `${open}${safeSlice}${suffix}${close}`;
+        const bytes = emittedDownloadLogLineBytes(candidate);
+        if (bytes <= maxEmittedBytes) {
+            best = candidate;
+            bestBytes = bytes;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return { line: best, emittedBytes: bestBytes };
+}
+
+function budgetPageDownloadLogs(items: HistoryEntry[]): HistoryEntry[] {
+    let remainingRows = items.reduce(
+        (n, item) => n + (item.downloadLog !== undefined && item.downloadLog.length > 0 ? 1 : 0),
+        0
+    );
+    if (remainingRows === 0) return items;
+    let remainingPageBytes = MAX_PAGE_DOWNLOAD_LOG_EMITTED_BYTES;
+    return items.map(item => {
+        if (item.downloadLog === undefined || item.downloadLog.length === 0) return item;
+        const rowBudget = Math.floor(remainingPageBytes / remainingRows);
+        remainingRows -= 1;
+        let rowRemaining = rowBudget;
+        const kept: string[] = [];
+        let rowUsed = 0;
+        for (const line of item.downloadLog) {
+            if (rowRemaining <= 0) break;
+            const fitted = trimFencedDownloadLogLine(line, rowRemaining);
+            if (fitted === null) break;
+            kept.push(fitted.line);
+            rowUsed += fitted.emittedBytes;
+            rowRemaining -= fitted.emittedBytes;
+            if (fitted.line !== line) break;
+        }
+        remainingPageBytes = Math.max(0, remainingPageBytes - rowUsed);
+        if (kept.length === item.downloadLog.length && kept.every((l, idx) => l === item.downloadLog![idx])) {
+            return item;
+        }
+        if (kept.length === 0) {
+            const { downloadLog: _dropped, ...rest } = item;
+            return rest;
+        }
+        return { ...item, downloadLog: kept };
+    });
+}
+
 const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
     if (detail === 'minimal') {
         return {
@@ -195,9 +286,10 @@ export async function buildGetHistory(
 
     const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
     const shaped = applyLimit(items, opts.limit, opts.offset, total);
+    const projected = shaped.items.map(i => project(i, opts.detail));
     return {
         ...shaped,
-        items: shaped.items.map(i => project(i, opts.detail)),
+        items: opts.detail === 'full' ? budgetPageDownloadLogs(projected) : projected,
         degraded,
         counts,
         ...(atMost ? { totalIsUpperBound: true as const } : {})

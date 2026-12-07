@@ -815,6 +815,34 @@ describe('get_client_settings', () => {
                     connections: 4,
                     optional: 0,
                     retention: 0,
+                    expire_date: `user:${SERVER_PASS}@news.example.test`,
+                    quota: `user:${SERVER_PASS}@news.example.test`
+                },
+                {
+                    name: `nntps://user:my ${SERVER_PASS}@news.example.test`,
+                    displayname: `user:my pass:${SERVER_PASS}@news.example.test`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 10,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '2027-02-30',
+                    quota: -5
+                },
+                {
+                    name: `"user:my ${SERVER_PASS}@news.example.test" and <user2:my ${SERVER_PASS}@news2.example.test>`,
+                    displayname: `Failed at 12:30 from Backup@news.example.test; user:my ${SERVER_PASS}@localhost (EU); user:my ${SERVER_PASS}@[2001:db8::1]:563`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 11,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
                     expire_date: '',
                     quota: ''
                 }
@@ -831,14 +859,15 @@ describe('get_client_settings', () => {
         expect(servers[0]!.priority).toBeNull();
         expect(servers[0]!.connections).toBeNull();
         expect(servers[0]!.retention).toBeNull();
-        expect(String(servers[0]!.expire_date)).toContain('<<untrusted:sabnzbd.server.expire_date>>');
-        expect(String(servers[0]!.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+        // Malformed expire_date and quota values outside ISO date / plain quota return null.
+        expect(servers[0]!.expire_date).toBeNull();
+        expect(servers[0]!.quota).toBeNull();
         // Scheme+authority host extracts host:port and text output does not double-append `:563`.
         expect(servers[1]!.host).toBe('news.example.test:563');
         expect(servers[1]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test:563<</>>');
         expect(servers[1]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test:563<</>>');
         expect(result.content[0]?.text).not.toContain('news.example.test:563:563');
-        expect(String(servers[1]!.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+        expect(servers[1]!.quota).toBeNull();
         // Unparseable or path/query-bearing hosts return null instead of echoing fragments.
         expect(servers[2]!.host).toBeNull();
         expect(servers[3]!.host).toBeNull();
@@ -856,10 +885,49 @@ describe('get_client_settings', () => {
         expect(servers[8]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test (US)<</>>');
         expect(servers[8]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News@EU<</>>');
         expect(servers[8]!.host).toBe('news.example.test');
-        // Empty-username credentials are stripped and backslash path hosts return null.
+        // Empty-username credentials are stripped, backslash path hosts return null, and credential-bearing quota/expire_date return null.
         expect(servers[9]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test<</>>');
         expect(servers[9]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test<</>>');
         expect(servers[9]!.host).toBeNull();
+        expect(servers[9]!.expire_date).toBeNull();
+        expect(servers[9]!.quota).toBeNull();
+        // Scheme-prefixed spaced password, multi-colon spaced password, invalid calendar date, and negative quota.
+        expect(servers[10]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test<</>>');
+        expect(servers[10]!.expire_date).toBeNull();
+        expect(servers[10]!.quota).toBeNull();
+        // Multiple wrapped credentials on one line, clock timestamp preserved, localhost (EU), and bracketed IPv6 with spaces.
+        expect(servers[11]!.name).toBe('<<untrusted:sabnzbd.server.name>>"news.example.test" and \\u003cnews2.example.test\\u003e<</>>');
+        expect(servers[11]!.displayname).toBe(
+            '<<untrusted:sabnzbd.server.displayname>>Failed at 12:30 from Backup@news.example.test; localhost (EU); [2001:db8::1]:563<</>>'
+        );
+    });
+
+    it('scrubs repeated ordinary `@` labels in linear time without quadratic slowdown', async () => {
+        const manyOrdinaryLabels = Array.from({ length: 6_000 }, () => 'a@1.1').join(' ');
+        const h = harness({
+            servers: [
+                {
+                    name: manyOrdinaryLabels,
+                    displayname: manyOrdinaryLabels,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 0,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                }
+            ]
+        });
+        const started = performance.now();
+        const result = await h.call('get_client_settings', {});
+        const elapsedMs = performance.now() - started;
+        expect(elapsedMs).toBeLessThan(1_000);
+        const servers = (result.structuredContent as unknown as { servers: Record<string, unknown>[] }).servers;
+        expect(String(servers[0]!.name)).toContain('a@1.1 a@1.1');
     });
 
     it.each([
