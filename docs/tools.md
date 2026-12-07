@@ -1922,7 +1922,7 @@ the services below add (`subtitle`, `strike`, `protected` and the rest), and
 
 On a Radarr that ignores the `eventType` parameter (Radarr 4), the filter is applied here and `total` is an upper bound once the read stops early.
 
-A failure's `reason` comes straight from the download client, URL-scrubbed on SABnzbd, fenced and untranslated, and appears in the text line for failed download-client entries. At `detail: "full"`, failed SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL-scrubbed and fenced, leaving out `Source` and post-processing stages).
+A failure's `reason` comes straight from the download client, URL-scrubbed on SABnzbd, fenced and untranslated, and appears in the text line for failed download-client entries. At `detail: "full"`, failed SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL-scrubbed and fenced, leaving out `Source` and post-processing stages) showing download timing, missing-article counts and per-server usage.
 
 **Lidarr** history is merged too, with its own event names mapped onto the
 same vocabulary. It has three imports: `artistFolderImported`,
@@ -4025,7 +4025,9 @@ repeated and the token binds its SHA-256.
 `mode=server_stats` (byte totals `total`, `month`, `week`, `day`, plus aggregated
 `articles_tried`, `articles_success` and `articles_failed` over `total`,
 `last_30_days` and `last_7_days`, never raw per-day maps; handles both SABnzbd
-5.2+ `articles_failed` and pre-5.2 misnamed `articles_success` as failure counts).
+5.2+ `articles_failed` and pre-5.2 misnamed `articles_success` as failure counts,
+anchoring recent calendar-date windows on the instance's latest recent daily bin
+or UTC today).
 Credentials (`username`, `password`), `notes` and any unrecognised keys are
 dropped in the adapter, and upstream error bodies are dropped on
 `section=servers`. Free-text fields (`name`, `displayname`) are fenced. If

@@ -440,10 +440,7 @@ describe('SABnzbd history', () => {
         expect(rows[0]?.title).toMatch(/untrusted/);
     });
 
-    it('scrubs URLs (including newline and <br/> wrapped URLs) in fail_message and stage_log, extracts Download/Servers only on failed jobs at detail: full', async () => {
-        const secretKey = 'indexer-secret-key-9999';
-        const wrappedSecret = 'wrapped-secret-key-4321';
-        const brWrappedSecret = 'br-wrapped-secret-8765';
+    it('extracts Download and Servers stage_log lines only on failed jobs at detail: full and omits Source and post-processing', async () => {
         const slotsWithStages = {
             history: {
                 slots: [
@@ -453,7 +450,7 @@ describe('SABnzbd history', () => {
                         status: 'Completed',
                         completed: 1_788_000_150,
                         stage_log: [
-                            { name: 'Download', actions: ['Downloaded in 4 seconds'] },
+                            { name: 'Download', actions: ['Downloaded in 4 seconds at an average of 90.0 MB/s<br/>Age: 12d'] },
                             { name: 'Servers', actions: ['news1.example.test=1.2 GB'] }
                         ]
                     },
@@ -461,17 +458,17 @@ describe('SABnzbd history', () => {
                         nzo_id: 'SABnzbd_nzo_fail',
                         name: 'Missing.Articles.Release',
                         status: 'Failed',
-                        fail_message: `Aborted, missing articles from https://indexer.example.test/api?t=get&apikey=${secretKey}`,
+                        fail_message: 'Aborted, cannot be completed',
                         completed: 1_788_000_200,
                         stage_log: [
                             {
                                 name: 'Source',
-                                actions: [`https://indexer.example.test/api?t=get&id=42&apikey=${secretKey}`]
+                                actions: ['https://indexer.example.test/api?t=get&id=42&apikey=source-secret-9999']
                             },
                             {
                                 name: 'Download',
                                 actions: [
-                                    `Downloaded in 8 seconds<br/>news1.example.test: 100/500 (20%)<br/>news2.example.test: 50/400 (12%)<br/>See https://indexer.example.test/dl?id=1&\napikey=${wrappedSecret}<br/>Retry https://indexer.example.test/get?id=2<br/>&apikey=${brWrappedSecret}`
+                                    'Downloaded in 8 seconds at an average of 45.2 MB/s<br/>Age: 142d<br/>400 articles were malformed'
                                 ]
                             },
                             {
@@ -497,18 +494,16 @@ describe('SABnzbd history', () => {
         const okFull = full.items.find(i => i.id === 'SABnzbd_nzo_ok')!;
         expect(okFull.downloadLog).toBeUndefined();
 
-        expect(failedFull.reason).toContain('<<untrusted:sabnzbd.fail_message>>');
-        expect(failedFull.reason).not.toContain(secretKey);
-        expect(failedFull.downloadLog).toHaveLength(6);
-        expect(failedFull.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Downloaded in 8 seconds<</>>');
-        expect(failedFull.downloadLog?.[1]).toContain('news1.example.test: 100/500 (20%)');
-        expect(failedFull.downloadLog?.[2]).toContain('news2.example.test: 50/400 (12%)');
-        expect(failedFull.downloadLog?.[5]).toContain('news1.example.test=250 MB, news2.example.test=120 MB');
+        expect(failedFull.reason).toBe('<<untrusted:sabnzbd.fail_message>>Aborted, cannot be completed<</>>');
+        expect(failedFull.downloadLog).toEqual([
+            '<<untrusted:sabnzbd.stage_log>>Downloaded in 8 seconds at an average of 45.2 MB/s<</>>',
+            '<<untrusted:sabnzbd.stage_log>>Age: 142d<</>>',
+            '<<untrusted:sabnzbd.stage_log>>400 articles were malformed<</>>',
+            '<<untrusted:sabnzbd.stage_log>>news1.example.test=250 MB, news2.example.test=120 MB<</>>'
+        ]);
 
         const serializedFull = JSON.stringify(full);
-        expect(serializedFull).not.toContain(secretKey);
-        expect(serializedFull).not.toContain(wrappedSecret);
-        expect(serializedFull).not.toContain(brWrappedSecret);
+        expect(serializedFull).not.toContain('source-secret-9999');
         expect(serializedFull).not.toContain('/private/downloads');
 
         const failedStandard = standard.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
@@ -516,18 +511,54 @@ describe('SABnzbd history', () => {
         expect(failedStandard.downloadLog).toBeUndefined();
         expect(failedMinimal.downloadLog).toBeUndefined();
 
-        // Text output carries reason on failed download-client rows and downloadLog at full detail.
         const fullLine = historyLine(failedFull);
-        expect(fullLine).toContain('Aborted, missing articles');
+        expect(fullLine).toContain('Aborted, cannot be completed');
         expect(fullLine).toContain('download:');
-        expect(fullLine).toContain('news1.example.test: 100/500');
-        expect(fullLine).not.toContain(secretKey);
-        expect(fullLine).not.toContain(wrappedSecret);
-        expect(fullLine).not.toContain(brWrappedSecret);
+        expect(fullLine).toContain('news1.example.test=250 MB');
 
         const standardLine = historyLine(failedStandard);
-        expect(standardLine).toContain('Aborted, missing articles');
+        expect(standardLine).toContain('Aborted, cannot be completed');
         expect(standardLine).not.toContain('download:');
+    });
+
+    it('scrubs URLs in fail_message and stage_log across newlines, <br/> breaks, and semicolon-split actions', async () => {
+        const failSecret = 'fail-secret-key-1111';
+        const nlSecret = 'nl-secret-key-2222';
+        const brSecret = 'br-secret-key-3333';
+        const semiSecret = 'semi-secret-key-4444';
+        const slots = {
+            history: {
+                slots: [
+                    {
+                        nzo_id: 'SABnzbd_nzo_scrub',
+                        name: 'Url.Leak.Test',
+                        status: 'Failed',
+                        fail_message: `Fetch failed at https://indexer.example.test/api?t=get&apikey=${failSecret}`,
+                        completed: 1_788_000_250,
+                        stage_log: [
+                            {
+                                name: 'Download',
+                                actions: [
+                                    `Line one<br/>https://indexer.example.test/dl?id=1&\napikey=${nlSecret}<br/>https://indexer.example.test/get?id=2<br/>&apikey=${brSecret}`,
+                                    // SABnzbd splits persisted stage_log actions at `;`, which can split a query string.
+                                    'https://indexer.example.test/get?id=3',
+                                    `apikey=${semiSecret}`
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        const adapter = new SabnzbdAdapter(sabConfig, answering(slots));
+        const full = await buildGetHistory([adapter], { detail: 'full', limit: 10 });
+        const serialized = JSON.stringify(full);
+        expect(serialized).not.toContain(failSecret);
+        expect(serialized).not.toContain(nlSecret);
+        expect(serialized).not.toContain(brSecret);
+        expect(serialized).not.toContain(semiSecret);
+        expect(full.items[0]?.downloadLog?.length).toBeGreaterThanOrEqual(3);
     });
 
     it('caps stage_log lines per history slot', async () => {

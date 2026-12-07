@@ -506,6 +506,42 @@ describe('get_client_settings', () => {
         }
     });
 
+    it('anchors west-of-UTC instances on yesterday UTC just after midnight so the 7th local day is not dropped', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-12-08T02:00:00Z'));
+            // Host is in UTC-5 (still 2026-12-07 21:00 locally): no 2026-12-08 bin exists yet,
+            // so the 7-day window anchors on 2026-12-07 and keeps Dec 1..Dec 7 (excluding Nov 30).
+            const h = harness({
+                servers: [
+                    { name: 'west', displayname: 'West', host: '2001:db8::1', port: 563, ssl: 1, enable: 1, priority: 0, connections: 8, optional: 0, retention: 0, expire_date: '', quota: '' }
+                ],
+                serverStats: {
+                    servers: {
+                        west: {
+                            total: 1000,
+                            month: 100,
+                            week: 50,
+                            day: 10,
+                            daily: { '2026-12-07': 10 },
+                            articles_tried: { '2026-12-07': 10, '2026-12-01': 20, '2026-11-30': 100 },
+                            articles_failed: { '2026-12-07': 1, '2026-12-01': 2, '2026-11-30': 10 }
+                        }
+                    }
+                }
+            });
+            const result = await h.call('get_client_settings', {});
+            const server = (result.structuredContent as unknown as { servers: { stats?: { articles_tried?: unknown; articles_failed?: unknown; articles_success?: unknown } }[] }).servers[0]!;
+            expect(server.stats?.articles_tried).toEqual({ total: 130, last_30_days: 130, last_7_days: 30 });
+            expect(server.stats?.articles_failed).toEqual({ total: 13, last_30_days: 13, last_7_days: 3 });
+            expect(server.stats?.articles_success).toEqual({ total: 117, last_30_days: 117, last_7_days: 27 });
+            // Bare IPv6 literals are bracketed when rendered with `:port`.
+            expect(result.content[0]?.text).toContain('[2001:db8::1]:563');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('handles a fresh SABnzbd with no servers section ({"config": {}}) or an empty servers list', async () => {
         for (const payload of [{ config: {} }, { config: { servers: [] } }]) {
             const h = harness({ serversResponse: () => jsonResponse(payload) });
@@ -573,7 +609,7 @@ describe('get_client_settings', () => {
         expect(JSON.stringify(result)).not.toContain(SERVER_PASS);
     });
 
-    it('validates and strips misconfigured host values, fences hostile text fields, and rejects non-numeric coercions', async () => {
+    it('validates and strips misconfigured host, name, and displayname credentials, avoids double ports, and rejects non-numeric coercions', async () => {
         const h = harness({
             servers: [
                 {
@@ -591,9 +627,9 @@ describe('get_client_settings', () => {
                     quota: `unlimited https://billing.example.test/?apikey=${PASSKEY}`
                 },
                 {
-                    name: 'bad-host-spaces',
-                    displayname: 'Bad Host 1',
-                    host: `user:${SERVER_PASS} news.example.test`,
+                    name: `user:${SERVER_PASS}@news.example.test:563`,
+                    displayname: `user:${SERVER_PASS}@news.example.test:563`,
+                    host: `nntps://user:${SERVER_PASS}@news.example.test:563`,
                     port: 563,
                     ssl: 1,
                     enable: 1,
@@ -605,8 +641,8 @@ describe('get_client_settings', () => {
                     quota: '500\nGB'
                 },
                 {
-                    name: 'bad-host-encoded',
-                    displayname: 'Bad Host 2',
+                    name: `user%3A${SERVER_PASS}%40news.example.test`,
+                    displayname: `user%3A${SERVER_PASS}%40news.example.test`,
                     host: `user%3A${SERVER_PASS}%40news.example.test`,
                     port: 563,
                     ssl: 1,
@@ -619,13 +655,41 @@ describe('get_client_settings', () => {
                     quota: ''
                 },
                 {
-                    name: 'bad-host-path',
-                    displayname: 'Bad Host 3',
-                    host: `news.example.test/api?apikey=${PASSKEY}`,
+                    name: 'bad-host-path-at',
+                    displayname: 'Bad Host Path At',
+                    host: 'evil.example/dir/@news.example.test',
                     port: 563,
                     ssl: 1,
                     enable: 1,
                     priority: 3,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'bad-host-query-at',
+                    displayname: 'Bad Host Query At',
+                    host: `evil.example/path?apikey=${PASSKEY}&email=a@news.example.test`,
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 4,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'trailing-dot',
+                    displayname: 'News @ EU',
+                    host: 'news.example.test.',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 5,
                     connections: 4,
                     optional: 0,
                     retention: 0,
@@ -647,11 +711,19 @@ describe('get_client_settings', () => {
         expect(servers[0]!.retention).toBeNull();
         expect(String(servers[0]!.expire_date)).toContain('<<untrusted:sabnzbd.server.expire_date>>');
         expect(String(servers[0]!.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
-        // Unparseable hosts return null instead of echoing credential-bearing fragments.
-        expect(servers[1]!.host).toBeNull();
+        // Scheme+authority host extracts host:port and text output does not double-append `:563`.
+        expect(servers[1]!.host).toBe('news.example.test:563');
+        expect(servers[1]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test:563<</>>');
+        expect(servers[1]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test:563<</>>');
+        expect(result.content[0]?.text).not.toContain('news.example.test:563:563');
         expect(String(servers[1]!.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
+        // Unparseable or path/query-bearing hosts return null instead of echoing fragments.
         expect(servers[2]!.host).toBeNull();
         expect(servers[3]!.host).toBeNull();
+        expect(servers[4]!.host).toBeNull();
+        // Trailing-dot DNS hostname and ordinary displaynames containing ` @ ` stay intact.
+        expect(servers[5]!.host).toBe('news.example.test.');
+        expect(servers[5]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News @ EU<</>>');
     });
 
     it.each([

@@ -159,14 +159,25 @@ const SettingsOutput = z.looseObject({
     degraded: z.array(z.string()).optional()
 });
 
+function formatServerEndpoint(host: string | null, port: number | null): string {
+    if (host === null) return 'no host';
+    if (port === null) return host;
+    // Skip appending `:port` if `host` already carries an explicit port suffix.
+    if (/:\d{1,5}$/.test(host) && (host.startsWith('[') || !host.includes(':', host.indexOf(':') + 1))) {
+        return host;
+    }
+    // Bracket bare IPv6 literals before appending `:port`.
+    const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+    return `${formattedHost}:${port}`;
+}
+
 function serverLine(server: SabServerConfig): string {
     const label = server.displayname ?? (server.name !== '' ? server.name : '(unnamed)');
     const nameNote =
         server.displayname !== null && server.name !== '' && unfence(server.displayname).trim() !== unfence(server.name).trim()
             ? ` (name ${server.name})`
             : '';
-    const endpoint =
-        server.host === null ? 'no host' : server.port === null ? server.host : `${server.host}:${server.port}`;
+    const endpoint = formatServerEndpoint(server.host, server.port);
     const facts: string[] = [
         endpoint,
         server.ssl === true ? 'ssl' : server.ssl === false ? 'plain' : 'ssl unknown',

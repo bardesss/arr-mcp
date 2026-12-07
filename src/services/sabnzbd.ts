@@ -306,7 +306,7 @@ const nonNegativeNumber = (value: unknown): number | null => {
 
 const DAY_MS = 86_400_000;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const PLAIN_HOSTNAME = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/;
+const PLAIN_HOSTNAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.?$/;
 const PLAIN_QUOTA = /^\d+(?:\.\d+)?[ \t]*[KMGTPE]?B?$/i;
 const ALLOWED_STAGE_NAMES = new Set(['download', 'servers']);
 const MAX_DOWNLOAD_LOG_LINES = 50;
@@ -379,22 +379,41 @@ function aggregateArticleCounters(raw: unknown, endDateMs: number): SabArticleWi
 
 /**
  * Resolves one shared `endDateMs` anchor for an entire `mode=server_stats`
- * response (today UTC, or tomorrow UTC when any server on this SABnzbd host
- * already logged tomorrow's local date), so every provider on one instance
- * shares the exact same 7-day and 30-day calendar windows.
+ * response so every provider on one SABnzbd instance shares the exact same
+ * 7-day and 30-day calendar windows.
+ *
+ * SABnzbd keys daily bins by its local date. We check `tomorrow` UTC first
+ * (east-of-UTC hosts already on the next local date), then `today` UTC, then
+ * `yesterday` UTC (west-of-UTC hosts still on the previous local date just
+ * after UTC midnight), falling back to `today` UTC when no recent bin exists.
  */
 function resolveStatsEndDateMs(statsMap: Record<string, unknown>, nowMs: number): number {
     const now = new Date(nowMs);
     const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const tomorrowUtcMs = todayUtcMs + DAY_MS;
+    const yesterdayUtcMs = todayUtcMs - DAY_MS;
     const tomorrowKey = formatIsoDateUtc(tomorrowUtcMs);
-    for (const raw of Object.values(statsMap)) {
-        if (!isRecord(raw)) continue;
-        const rawFailed = raw.articles_failed !== undefined ? raw.articles_failed : raw.articles_success;
-        if (hasValidDateEntry(raw.articles_tried, tomorrowKey) || hasValidDateEntry(rawFailed, tomorrowKey)) {
-            return tomorrowUtcMs;
+    const todayKey = formatIsoDateUtc(todayUtcMs);
+    const yesterdayKey = formatIsoDateUtc(yesterdayUtcMs);
+
+    const hasDate = (dateKey: string): boolean => {
+        for (const raw of Object.values(statsMap)) {
+            if (!isRecord(raw)) continue;
+            const rawFailed = raw.articles_failed !== undefined ? raw.articles_failed : raw.articles_success;
+            if (
+                hasValidDateEntry(raw.daily, dateKey) ||
+                hasValidDateEntry(raw.articles_tried, dateKey) ||
+                hasValidDateEntry(rawFailed, dateKey)
+            ) {
+                return true;
+            }
         }
-    }
+        return false;
+    };
+
+    if (hasDate(tomorrowKey)) return tomorrowUtcMs;
+    if (hasDate(todayKey)) return todayUtcMs;
+    if (hasDate(yesterdayKey)) return yesterdayUtcMs;
     return todayUtcMs;
 }
 
@@ -448,20 +467,64 @@ function summarizeServerStats(raw: unknown, endDateMs: number): SabServerStats |
 }
 
 /**
- * Normalizes and strictly validates a Usenet server host. A misconfigured host
- * with scheme or `user:pass@` has its userinfo dropped and is accepted only if
- * the remaining value is a valid hostname/IP (with optional `:port`); anything
- * else returns `null` so credentials, paths, or query text can never survive.
+ * Strictly validates a Usenet server host. Accepts a plain hostname/IP
+ * (optionally with `:port`), a bare scheme+authority URL without path/query
+ * (e.g. `nntps://user:pass@news.example.test:563`), or a schemeless
+ * `userinfo@host` authority (rejecting paths/queries such as `a/b/@host` or
+ * `?x=@host`), dropping any userinfo and returning `null` for anything else.
  */
 function sanitizeServerHost(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;
     const trimmed = stripDangerous(raw).trim();
     if (trimmed === '') return null;
     if (isValidServerHost(trimmed)) return trimmed;
-    const scrubbed = scrubUrls(trimmed);
-    const at = scrubbed.lastIndexOf('@');
-    const hostOnly = (at === -1 ? scrubbed : scrubbed.slice(at + 1)).trim();
-    return isValidServerHost(hostOnly) ? hostOnly : null;
+
+    // Scheme-prefixed authority (e.g. `nntps://user:pass@news.example.test:563`) with no path/query/hash.
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+        try {
+            const url = new URL(trimmed);
+            if ((url.pathname !== '' && url.pathname !== '/') || url.search !== '' || url.hash !== '') return null;
+            const hostWithPort = url.port === '' ? url.hostname : `${url.hostname}:${url.port}`;
+            return isValidServerHost(hostWithPort) ? hostWithPort : null;
+        } catch {
+            return null;
+        }
+    }
+
+    // Schemeless authority: reject query/fragment markers outright.
+    if (trimmed.includes('?') || trimmed.includes('#')) return null;
+    const at = trimmed.lastIndexOf('@');
+    if (at === -1) return null;
+    const beforeAt = trimmed.slice(0, at);
+    const afterAt = trimmed.slice(at + 1);
+    if (!isValidServerHost(afterAt)) return null;
+    // Allow `/` inside a password only when an explicit `user:` prefix precedes it,
+    // rejecting path-like prefixes such as `evil.example/dir/@host`.
+    const slash = beforeAt.indexOf('/');
+    const colon = beforeAt.indexOf(':');
+    if (slash !== -1 && (colon === -1 || slash < colon)) return null;
+    return afterAt;
+}
+
+/**
+ * Scrubs URLs and schemeless `user:pass@` or percent-encoded `%3A...%40`
+ * userinfo from a server `name` or `displayname` before fencing, since
+ * SABnzbd defaults a new server's name from its host value.
+ */
+function sanitizeServerLabel(raw: string, service: string, field: 'server.name' | 'server.displayname'): string {
+    let cleaned = scrubUrls(raw);
+    const trimmed = cleaned.trim();
+    const at = trimmed.lastIndexOf('@');
+    if (at !== -1) {
+        const afterAt = trimmed.slice(at + 1);
+        if (isValidServerHost(afterAt)) {
+            cleaned = afterAt;
+        }
+    }
+    // Strip any remaining schemeless `user:pass@host` or percent-encoded `user%3Apass%40host` tokens.
+    cleaned = cleaned.replace(/[^\s@:]+:[^\s@]*@(?=\S)/g, '');
+    cleaned = cleaned.replace(/[^\s%]+%3a[^\s%]*%40(?=\S)/gi, '');
+    return fenceText(cleaned, { service, field });
 }
 
 function sanitizeExpireDate(raw: unknown, service: string): string | null {
@@ -497,8 +560,8 @@ function projectServerConfig(entry: Record<string, unknown>, fallbackName: strin
     return {
         lookupName,
         config: {
-            name: lookupName === '' ? '' : fenceText(scrubUrls(lookupName), { service, field: 'server.name' }),
-            displayname: rawDisplay === '' ? null : fenceText(scrubUrls(rawDisplay), { service, field: 'server.displayname' }),
+            name: lookupName === '' ? '' : sanitizeServerLabel(lookupName, service, 'server.name'),
+            displayname: rawDisplay === '' ? null : sanitizeServerLabel(rawDisplay, service, 'server.displayname'),
             host: sanitizeServerHost(entry.host),
             port: numberSetting(entry.port),
             ssl: boolSetting(entry.ssl),
@@ -516,9 +579,10 @@ function projectServerConfig(entry: Record<string, unknown>, fallbackName: strin
 /**
  * Extracts only the `Download` and `Servers` stages from SABnzbd's history
  * `stage_log`, dropping `Source` (which often holds indexer URLs with API keys)
- * and post-processing stages. Normalizes `<br>` breaks to newlines before
- * `scrubUrls` so URLs wrapped across `<br/>` or `\n` cannot leak credentials
- * across lines, then fences each line.
+ * and post-processing stages. Reconstructs SABnzbd's semicolon-split actions
+ * and normalizes `<br>` breaks to newlines before calling `scrubUrls` so URLs
+ * split across `;`, `<br/>`, or `\n` cannot leak credentials, then splits and
+ * fences each line.
  */
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
@@ -528,16 +592,16 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         const name = typeof stage.name === 'string' ? stage.name.trim().toLowerCase() : '';
         if (!ALLOWED_STAGE_NAMES.has(name)) continue;
         if (!Array.isArray(stage.actions)) continue;
-        for (const action of stage.actions) {
-            if (typeof action !== 'string') continue;
-            const scrubbed = scrubUrls(action.replace(/<br\s*\/?>/gi, '\n'));
-            for (const part of scrubbed.split(/\r?\n/)) {
-                const trimmed = part.trim();
-                if (trimmed === '') continue;
-                const fenced = fenceText(trimmed, { service, field: 'stage_log' });
-                if (fenced !== '') lines.push(fenced);
-                if (lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
-            }
+        const rawActions = stage.actions.filter((a): a is string => typeof a === 'string');
+        if (rawActions.length === 0) continue;
+        const reconstructed = rawActions.join(';').replace(/<br\s*\/?>/gi, '\n');
+        const scrubbed = scrubUrls(reconstructed);
+        for (const part of scrubbed.split(/[;\r\n]+/)) {
+            const trimmed = part.trim();
+            if (trimmed === '') continue;
+            const fenced = fenceText(trimmed, { service, field: 'stage_log' });
+            if (fenced !== '') lines.push(fenced);
+            if (lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
         }
     }
     return lines.length > 0 ? lines : undefined;
