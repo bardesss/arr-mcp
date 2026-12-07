@@ -267,7 +267,8 @@ const boolSetting = (value: unknown): boolean | null => {
 };
 
 const numberSetting = (value: unknown): number | null => {
-    if (value === '' || value === null || value === undefined) return null;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value !== 'string' || value.trim() === '') return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -321,22 +322,23 @@ const parseIsoDateUtcMs = (key: string): number | null => {
     return ms;
 };
 
+const formatIsoDateUtc = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+const hasValidDateEntry = (map: unknown, key: string): boolean =>
+    isRecord(map) && Object.hasOwn(map, key) && nonNegativeNumber(map[key]) !== null;
+
 /**
  * Sums a SABnzbd `YYYY-MM-DD -> count` article map into total, 30-day and
- * 7-day counters so multi-year daily maps never enter model context. Allows
- * up to one calendar day ahead of UTC to cover SABnzbd hosts in east-of-UTC
- * timezones.
+ * 7-day counters anchored on `endDateMs` (so every window spans exactly 7 or
+ * 30 calendar dates) and multi-year daily maps never enter model context.
  */
-function aggregateArticleCounters(raw: unknown, nowMs: number): SabArticleWindowStats | undefined {
+function aggregateArticleCounters(raw: unknown, endDateMs: number): SabArticleWindowStats | undefined {
     if (!isRecord(raw)) return undefined;
     const entries = Object.entries(raw);
     if (entries.length === 0) return { total: 0, last_30_days: 0, last_7_days: 0 };
 
-    const now = new Date(nowMs);
-    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    const upperBound = todayUtcMs + DAY_MS;
-    const cutoff30 = todayUtcMs - 29 * DAY_MS;
-    const cutoff7 = todayUtcMs - 6 * DAY_MS;
+    const cutoff30 = endDateMs - 29 * DAY_MS;
+    const cutoff7 = endDateMs - 6 * DAY_MS;
 
     let total = 0;
     let last30 = 0;
@@ -350,7 +352,7 @@ function aggregateArticleCounters(raw: unknown, nowMs: number): SabArticleWindow
         if (count === null) continue;
         sawValid = true;
         total += count;
-        if (dateMs <= upperBound) {
+        if (dateMs <= endDateMs) {
             if (dateMs >= cutoff30) last30 += count;
             if (dateMs >= cutoff7) last7 += count;
         }
@@ -359,21 +361,52 @@ function aggregateArticleCounters(raw: unknown, nowMs: number): SabArticleWindow
     return sawValid ? { total, last_30_days: last30, last_7_days: last7 } : undefined;
 }
 
+/**
+ * Summarizes one server's `mode=server_stats` entry.
+ *
+ * SABnzbd API quirk: before 5.2.0, `mode=server_stats` reported **failed**
+ * article counts under the misnamed key `articles_success` (fixed in 5.2.0 by
+ * renaming the key to `articles_failed`). Both upstream spellings are read as
+ * failure counts, and `articles_success` is derived as `tried - failed` over
+ * the exact same windows.
+ */
 function summarizeServerStats(raw: unknown, nowMs: number): SabServerStats | undefined {
     if (!isRecord(raw)) return undefined;
     const total = nonNegativeNumber(raw.total);
     const month = nonNegativeNumber(raw.month);
     const week = nonNegativeNumber(raw.week);
     const day = nonNegativeNumber(raw.day);
-    const articles_tried = aggregateArticleCounters(raw.articles_tried, nowMs);
-    const articles_success = aggregateArticleCounters(raw.articles_success, nowMs);
+    const rawFailed = raw.articles_failed !== undefined ? raw.articles_failed : raw.articles_success;
+
+    const now = new Date(nowMs);
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const tomorrowUtcMs = todayUtcMs + DAY_MS;
+    const tomorrowKey = formatIsoDateUtc(tomorrowUtcMs);
+    // Anchor on tomorrow only when the SABnzbd host (east of UTC) already logged it,
+    // keeping every window at exactly 7 and 30 calendar dates across both maps.
+    const endDateMs =
+        hasValidDateEntry(raw.articles_tried, tomorrowKey) || hasValidDateEntry(rawFailed, tomorrowKey)
+            ? tomorrowUtcMs
+            : todayUtcMs;
+
+    const articles_tried = aggregateArticleCounters(raw.articles_tried, endDateMs);
+    const articles_failed = aggregateArticleCounters(rawFailed, endDateMs);
+    const articles_success =
+        articles_tried !== undefined && articles_failed !== undefined
+            ? {
+                  total: Math.max(0, articles_tried.total - articles_failed.total),
+                  last_30_days: Math.max(0, articles_tried.last_30_days - articles_failed.last_30_days),
+                  last_7_days: Math.max(0, articles_tried.last_7_days - articles_failed.last_7_days)
+              }
+            : undefined;
+
     if (
         total === null &&
         month === null &&
         week === null &&
         day === null &&
         articles_tried === undefined &&
-        articles_success === undefined
+        articles_failed === undefined
     ) {
         return undefined;
     }
@@ -383,7 +416,8 @@ function summarizeServerStats(raw: unknown, nowMs: number): SabServerStats | und
         week,
         day,
         ...(articles_tried === undefined ? {} : { articles_tried }),
-        ...(articles_success === undefined ? {} : { articles_success })
+        ...(articles_success === undefined ? {} : { articles_success }),
+        ...(articles_failed === undefined ? {} : { articles_failed })
     };
 }
 
@@ -392,8 +426,13 @@ function sanitizeServerHost(raw: unknown, service: string): string | null {
     const trimmed = stripDangerous(raw).trim();
     if (trimmed === '') return null;
     if (PLAIN_SERVER_HOST.test(trimmed)) return trimmed;
-    const scrubbed = scrubUrls(trimmed).replace(/[^\s/@]+@/g, '');
-    return fenceText(scrubbed, { service, field: 'server.host' });
+    const scrubbed = scrubUrls(trimmed);
+    // A Usenet hostname never contains `@`; drop anything up to the last `@`
+    // so schemeless `user:pa/ss@host` or `user:my pass@host` never leaks userinfo.
+    const at = scrubbed.lastIndexOf('@');
+    const hostOnly = (at === -1 ? scrubbed : scrubbed.slice(at + 1)).trim();
+    if (hostOnly === '') return null;
+    return fenceText(hostOnly, { service, field: 'server.host' });
 }
 
 function sanitizeExpireDate(raw: unknown, service: string): string | null {
@@ -425,12 +464,15 @@ function projectServerConfig(
     statsMap: Record<string, unknown> | undefined,
     nowMs: number
 ): SabServerConfig {
-    const rawName = typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : fallbackName;
+    // Preserve the exact upstream server name for `server_stats` lookup; trim only for display.
+    const lookupName = typeof entry.name === 'string' && entry.name !== '' ? entry.name : fallbackName;
+    const displayNameKey = lookupName.trim();
     const rawDisplay = typeof entry.displayname === 'string' ? entry.displayname.trim() : '';
-    const rawStats = rawName !== '' && statsMap !== undefined && Object.hasOwn(statsMap, rawName) ? statsMap[rawName] : undefined;
+    const rawStats =
+        lookupName !== '' && statsMap !== undefined && Object.hasOwn(statsMap, lookupName) ? statsMap[lookupName] : undefined;
     const stats = summarizeServerStats(rawStats, nowMs);
     return {
-        name: rawName === '' ? '' : fenceText(scrubUrls(rawName), { service, field: 'server.name' }),
+        name: displayNameKey === '' ? '' : fenceText(scrubUrls(displayNameKey), { service, field: 'server.name' }),
         displayname: rawDisplay === '' ? null : fenceText(scrubUrls(rawDisplay), { service, field: 'server.displayname' }),
         host: sanitizeServerHost(entry.host, service),
         port: numberSetting(entry.port),
@@ -449,7 +491,8 @@ function projectServerConfig(
 /**
  * Extracts only the `Download` and `Servers` stages from SABnzbd's history
  * `stage_log`, dropping `Source` (which often holds indexer URLs with API keys)
- * and post-processing stages. Each line is URL-scrubbed and fenced.
+ * and post-processing stages. Scrubs each full action before splitting so URLs
+ * wrapped across newlines cannot leak credentials across lines, then fences each line.
  */
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
@@ -461,10 +504,11 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         if (!Array.isArray(stage.actions)) continue;
         for (const action of stage.actions) {
             if (typeof action !== 'string') continue;
-            for (const part of action.split(/<br\s*\/?>|\r?\n/i)) {
+            const scrubbed = scrubUrls(action);
+            for (const part of scrubbed.split(/<br\s*\/?>|\r?\n/i)) {
                 const trimmed = part.trim();
                 if (trimmed === '') continue;
-                const fenced = fenceText(scrubUrls(trimmed), { service, field: 'stage_log' });
+                const fenced = fenceText(trimmed, { service, field: 'stage_log' });
                 if (fenced !== '') lines.push(fenced);
                 if (lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
             }
@@ -739,13 +783,13 @@ export class SabnzbdAdapter
             throw new ServiceError('UpstreamError', this.id, 'mode=get_config&section=servers returned no config object');
         }
         const raw = config.servers;
+        // A fresh SABnzbd with no configured servers returns `{"config": {}}`.
+        if (raw === undefined) return [];
         if (Array.isArray(raw)) {
             return raw.filter(isRecord).map(entry => ['', entry]);
         }
         if (isRecord(raw)) {
-            return Object.entries(raw)
-                .filter((pair): pair is [string, Record<string, unknown>] => isRecord(pair[1]))
-                .map(([key, entry]) => [key.trim(), entry]);
+            return Object.entries(raw).filter((pair): pair is [string, Record<string, unknown>] => isRecord(pair[1]));
         }
         throw new ServiceError('UpstreamError', this.id, 'mode=get_config&section=servers returned no servers list');
     }
@@ -962,7 +1006,7 @@ export class SabnzbdAdapter
                     typeof s.fail_message === 'string' && s.fail_message !== ''
                         ? fenceText(scrubUrls(s.fail_message), { service: this.id, field: 'fail_message' })
                         : undefined;
-                const downloadLog = extractDownloadLog(s.stage_log, this.id);
+                const downloadLog = status === 'failed' ? extractDownloadLog(s.stage_log, this.id) : undefined;
                 return [
                     {
                         service: this.id,

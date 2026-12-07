@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { humanBytes } from '../core/disks.ts';
 import { ServiceError } from '../core/errors.ts';
-import { fenceText } from '../core/fence.ts';
+import { fenceText, unfence } from '../core/fence.ts';
 import { READ_ONLY, toolInput } from '../core/shape.ts';
 import { downloadHost } from '../core/torrentGuards.ts';
 import {
@@ -162,7 +162,7 @@ const SettingsOutput = z.looseObject({
 function serverLine(server: SabServerConfig): string {
     const label = server.displayname ?? (server.name !== '' ? server.name : '(unnamed)');
     const nameNote =
-        server.displayname !== null && server.name !== '' && server.displayname !== server.name
+        server.displayname !== null && server.name !== '' && unfence(server.displayname) !== unfence(server.name)
             ? ` (name ${server.name})`
             : '';
     const endpoint =
@@ -188,14 +188,15 @@ function serverLine(server: SabServerConfig): string {
         if (byteParts.length > 0) facts.push(`bytes: ${byteParts.join(', ')}`);
         const tried = server.stats.articles_tried;
         const succ = server.stats.articles_success;
+        const failed = server.stats.articles_failed;
         if (tried !== undefined && succ !== undefined) {
             facts.push(
                 `articles (ok/tried): 7d ${succ.last_7_days}/${tried.last_7_days}, 30d ${succ.last_30_days}/${tried.last_30_days}, total ${succ.total}/${tried.total}`
             );
         } else if (tried !== undefined) {
             facts.push(`articles tried: 7d ${tried.last_7_days}, 30d ${tried.last_30_days}, total ${tried.total}`);
-        } else if (succ !== undefined) {
-            facts.push(`articles ok: 7d ${succ.last_7_days}, 30d ${succ.last_30_days}, total ${succ.total}`);
+        } else if (failed !== undefined) {
+            facts.push(`articles failed: 7d ${failed.last_7_days}, 30d ${failed.last_30_days}, total ${failed.total}`);
         }
     }
     return `- ${label}${nameNote}: ${facts.join(', ')}`;

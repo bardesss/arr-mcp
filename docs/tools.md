@@ -1922,7 +1922,7 @@ the services below add (`subtitle`, `strike`, `protected` and the rest), and
 
 On a Radarr that ignores the `eventType` parameter (Radarr 4), the filter is applied here and `total` is an upper bound once the read stops early.
 
-A failure's `reason` comes straight from the download client, URL-scrubbed on SABnzbd, fenced and untranslated, and appears in the text line for failed download-client entries. At `detail: "full"`, SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL-scrubbed and fenced, leaving out `Source` and post-processing stages).
+A failure's `reason` comes straight from the download client, URL-scrubbed on SABnzbd, fenced and untranslated, and appears in the text line for failed download-client entries. At `detail: "full"`, failed SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL-scrubbed and fenced, leaving out `Source` and post-processing stages).
 
 **Lidarr** history is merged too, with its own event names mapped onto the
 same vocabulary. It has three imports: `artistFolderImported`,
@@ -4021,13 +4021,15 @@ repeated and the token binds its SHA-256.
 `history_retention_number`), plus an allowlisted `servers` array from
 `mode=get_config&section=servers` (`name`, `displayname`, `host`, `port`, `ssl`,
 `enable`, `priority`, `connections`, `optional`, `retention`, `expire_date`,
-`quota`) merged by raw server `name` with compact per-server usage from
+`quota`) merged by exact server `name` with compact per-server usage from
 `mode=server_stats` (byte totals `total`, `month`, `week`, `day`, plus aggregated
-`articles_tried` and `articles_success` over `total`, `last_30_days` and
-`last_7_days`, never raw per-day maps). Credentials (`username`, `password`),
-`notes` and any unrecognised keys are dropped in the adapter, and upstream error
-bodies are dropped on `section=servers`. Free-text fields (`name`, `displayname`)
-are fenced. If `server_stats` cannot be read, `servers` still returns with
+`articles_tried`, `articles_success` and `articles_failed` over `total`,
+`last_30_days` and `last_7_days`, never raw per-day maps; handles both SABnzbd
+5.2+ `articles_failed` and pre-5.2 misnamed `articles_success` as failure counts).
+Credentials (`username`, `password`), `notes` and any unrecognised keys are
+dropped in the adapter, and upstream error bodies are dropped on
+`section=servers`. Free-text fields (`name`, `displayname`) are fenced. If
+`server_stats` cannot be read, `servers` still returns with
 `degraded: ["server_stats"]`.
 
 `update_client_settings` changes only the allowlisted `misc` keywords

@@ -75,6 +75,7 @@ const DEFAULT_SERVER_STATS = {
     week: 1_000_000_000,
     day: 250_000_000,
     servers: {
+        // SABnzbd 5.2+ spelling (`articles_failed`).
         'news1.example.test': {
             total: 12_000_000_000,
             month: 2_500_000_000,
@@ -82,8 +83,9 @@ const DEFAULT_SERVER_STATS = {
             day: 200_000_000,
             daily: { '2026-12-07': 200_000_000, '2026-11-01': 1_000_000_000 },
             articles_tried: { '2026-12-07': 1000, '2026-12-02': 500, '2026-11-20': 200, '2025-01-01': 9000 },
-            articles_success: { '2026-12-07': 950, '2026-12-02': 480, '2026-11-20': 190, '2025-01-01': 8500 }
+            articles_failed: { '2026-12-07': 50, '2026-12-02': 20, '2026-11-20': 10, '2025-01-01': 500 }
         },
+        // Pre-5.2 SABnzbd spelling (misnamed `articles_success`, actually failure counts).
         'block-backup': {
             total: 3_000_000_000,
             month: 500_000_000,
@@ -91,7 +93,7 @@ const DEFAULT_SERVER_STATS = {
             day: 50_000_000,
             daily: { '2026-12-07': 50_000_000 },
             articles_tried: { '2026-12-07': 50, '2026-11-20': 10 },
-            articles_success: { '2026-12-07': 45, '2026-11-20': 8 }
+            articles_success: { '2026-12-07': 5, '2026-11-20': 2 }
         }
     }
 };
@@ -326,7 +328,8 @@ describe('get_client_settings', () => {
                     week: 800_000_000,
                     day: 200_000_000,
                     articles_tried: { total: 10_700, last_30_days: 1_700, last_7_days: 1_500 },
-                    articles_success: { total: 10_120, last_30_days: 1_620, last_7_days: 1_430 }
+                    articles_success: { total: 10_120, last_30_days: 1_620, last_7_days: 1_430 },
+                    articles_failed: { total: 580, last_30_days: 80, last_7_days: 70 }
                 }
             });
             expect(sc.servers[1]).toEqual({
@@ -348,7 +351,8 @@ describe('get_client_settings', () => {
                     week: 200_000_000,
                     day: 50_000_000,
                     articles_tried: { total: 60, last_30_days: 60, last_7_days: 50 },
-                    articles_success: { total: 53, last_30_days: 53, last_7_days: 45 }
+                    articles_success: { total: 53, last_30_days: 53, last_7_days: 45 },
+                    articles_failed: { total: 7, last_30_days: 7, last_7_days: 5 }
                 }
             });
 
@@ -397,23 +401,109 @@ describe('get_client_settings', () => {
             });
             const result = await h.call('get_client_settings', {});
             const sc = result.structuredContent as unknown as {
-                servers: { stats?: { total: number; articles_tried?: { total: number; last_30_days: number; last_7_days: number }; articles_success?: { total: number; last_30_days: number; last_7_days: number } } }[];
+                servers: {
+                    stats?: {
+                        total: number;
+                        articles_tried?: { total: number; last_30_days: number; last_7_days: number };
+                        articles_success?: { total: number; last_30_days: number; last_7_days: number };
+                        articles_failed?: { total: number; last_30_days: number; last_7_days: number };
+                    };
+                }[];
             };
+            // Pre-5.2 SABnzbd fixture reports failed counts under `articles_success`;
+            // successes are derived as tried - failed.
             expect(sc.servers[0]?.stats?.total).toBe(70_990_898_739_451);
             expect(sc.servers[0]?.stats?.articles_tried?.total).toBe(92_028_717);
-            expect(sc.servers[0]?.stats?.articles_success?.total).toBe(5_688_554);
+            expect(sc.servers[0]?.stats?.articles_failed?.total).toBe(5_688_554);
+            expect(sc.servers[0]?.stats?.articles_success?.total).toBe(86_340_163);
             expect(sc.servers[0]?.stats?.articles_tried?.last_7_days).toBeGreaterThan(0);
             expect(sc.servers[0]?.stats?.articles_tried?.last_30_days).toBeGreaterThanOrEqual(
                 sc.servers[0]?.stats?.articles_tried?.last_7_days ?? 0
             );
             expect(sc.servers[1]?.stats?.articles_tried?.total).toBe(11_670_762);
-            expect(sc.servers[1]?.stats?.articles_success?.total).toBe(4_606_340);
+            expect(sc.servers[1]?.stats?.articles_failed?.total).toBe(4_606_340);
+            expect(sc.servers[1]?.stats?.articles_success?.total).toBe(7_064_422);
             // Compact: the 342 KB multi-year fixture compresses to a couple KB.
             expect(JSON.stringify(result).length).toBeLessThan(4_000);
             expect(JSON.stringify(result)).not.toContain('2020-07-09');
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('keeps recent article windows to exactly 7 and 30 calendar dates, including east-of-UTC hosts', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-12-07T23:00:00Z'));
+            // Host is already on 2026-12-08 locally: 7-day window is Dec 2..Dec 8 (excludes Dec 1),
+            // 30-day window is Nov 9..Dec 8 (excludes Nov 8).
+            const h = harness({
+                servers: [{ name: 'east', displayname: 'east', host: 'news.example.test', port: 563, ssl: 1, enable: 1, priority: 0, connections: 8, optional: 0, retention: 0, expire_date: '', quota: '' }],
+                serverStats: {
+                    servers: {
+                        east: {
+                            total: 1000,
+                            month: 100,
+                            week: 50,
+                            day: 10,
+                            articles_tried: {
+                                '2026-12-08': 10,
+                                '2026-12-02': 20,
+                                '2026-12-01': 100,
+                                '2026-11-09': 30,
+                                '2026-11-08': 200
+                            },
+                            articles_failed: {
+                                '2026-12-08': 1,
+                                '2026-12-02': 2,
+                                '2026-12-01': 10,
+                                '2026-11-09': 3,
+                                '2026-11-08': 20
+                            }
+                        }
+                    }
+                }
+            });
+            const result = await h.call('get_client_settings', {});
+            const server = (result.structuredContent as unknown as { servers: { stats?: { articles_tried?: unknown; articles_failed?: unknown; articles_success?: unknown } }[] }).servers[0]!;
+            expect(server.stats?.articles_tried).toEqual({ total: 360, last_30_days: 160, last_7_days: 30 });
+            expect(server.stats?.articles_failed).toEqual({ total: 36, last_30_days: 16, last_7_days: 3 });
+            expect(server.stats?.articles_success).toEqual({ total: 324, last_30_days: 144, last_7_days: 27 });
+            // `displayname === name` must not print a redundant `(name ...)` suffix.
+            expect(result.content[0]?.text).not.toContain('(name ');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('handles a fresh SABnzbd with no servers section ({"config": {}}) or an empty servers list', async () => {
+        for (const payload of [{ config: {} }, { config: { servers: [] } }]) {
+            const h = harness({ serversResponse: () => jsonResponse(payload) });
+            const result = await h.call('get_client_settings', {});
+            const sc = result.structuredContent as unknown as { settings: { pre_check: boolean }; servers: unknown[] };
+            expect(sc.settings.pre_check).toBe(false);
+            expect(sc.servers).toEqual([]);
+            expect(result.content[0]?.text).toContain('Servers: none');
+        }
+    });
+
+    it('joins server_stats by the exact untrimmed server name rather than trimmed display text', async () => {
+        const h = harness({
+            servers: [
+                { name: 'Server 1', displayname: 'Server One', host: 'news.example.test', port: 563, ssl: 1, enable: 1, priority: 0, connections: 4, optional: 0, retention: 0, expire_date: '', quota: '' },
+                { name: ' Server 1 ', displayname: 'Server One Spaced', host: 'news.example.test', port: 563, ssl: 1, enable: 1, priority: 1, connections: 4, optional: 1, retention: 0, expire_date: '', quota: '' }
+            ],
+            serverStats: {
+                servers: {
+                    'Server 1': { total: 111, month: 11, week: 1, day: 1 },
+                    ' Server 1 ': { total: 222, month: 22, week: 2, day: 2 }
+                }
+            }
+        });
+        const result = await h.call('get_client_settings', {});
+        const sc = result.structuredContent as unknown as { servers: { stats?: { total: number } }[] };
+        expect(sc.servers[0]?.stats?.total).toBe(111);
+        expect(sc.servers[1]?.stats?.total).toBe(222);
     });
 
     it('accepts object-shaped config.servers and degrades gracefully when server_stats fails', async () => {
@@ -451,20 +541,20 @@ describe('get_client_settings', () => {
         expect(JSON.stringify(result)).not.toContain(SERVER_PASS);
     });
 
-    it('scrubs and fences misconfigured host, expire_date, quota, name, and displayname values', async () => {
+    it('scrubs and fences misconfigured host (including slash/space passwords), expire_date, quota, name, and displayname, and rejects non-numeric coercions', async () => {
         const h = harness({
             servers: [
                 {
                     name: `https://user:${SERVER_PASS}@news.example.test/path?apikey=${PASSKEY}`,
                     displayname: 'Provider <script>alert(1)</script>',
-                    host: `user:${SERVER_PASS}@news.example.test`,
-                    port: 563,
+                    host: `user:pa/ss word ${SERVER_PASS}@news.example.test`,
+                    port: false,
                     ssl: 1,
                     enable: 1,
-                    priority: 0,
-                    connections: 4,
+                    priority: '   ',
+                    connections: [],
                     optional: 0,
-                    retention: 0,
+                    retention: true,
                     expire_date: `never https://billing.example.test/?token=${PASSKEY}`,
                     quota: `unlimited https://billing.example.test/?apikey=${PASSKEY}`
                 }
@@ -474,8 +564,13 @@ describe('get_client_settings', () => {
         const serialized = JSON.stringify(result);
         expect(serialized).not.toContain(SERVER_PASS);
         expect(serialized).not.toContain(PASSKEY);
+        expect(serialized).not.toContain('pa/ss');
         const server = (result.structuredContent as unknown as { servers: Record<string, unknown>[] }).servers[0]!;
-        expect(String(server.host)).toContain('<<untrusted:sabnzbd.server.host>>');
+        expect(server.host).toBe('<<untrusted:sabnzbd.server.host>>news.example.test<</>>');
+        expect(server.port).toBeNull();
+        expect(server.priority).toBeNull();
+        expect(server.connections).toBeNull();
+        expect(server.retention).toBeNull();
         expect(String(server.expire_date)).toContain('<<untrusted:sabnzbd.server.expire_date>>');
         expect(String(server.quota)).toContain('<<untrusted:sabnzbd.server.quota>>');
     });
@@ -485,10 +580,11 @@ describe('get_client_settings', () => {
         ['HTTP 500 body', () => new Response(`{"password":"${SERVER_PASS}"}`, { status: 500 })],
         ['malformed JSON body', () => new Response(`{"password":"${SERVER_PASS}"`, { status: 200, headers: { 'content-type': 'application/json' } })],
         ['status: false refusal body', () => jsonResponse({ status: false, error: `denied for ${SERVER_USER}:${SERVER_PASS}` })]
-    ])('drops upstream error body text on section=servers (%s)', async (_why, serversResponse) => {
+    ])('drops upstream error body text and cause on section=servers (%s)', async (_why, serversResponse) => {
         const h = harness({ serversResponse });
         const err = await h.call('get_client_settings', {}).catch((e: unknown) => e);
         expect(err).toBeInstanceOf(Error);
+        expect((err as Error).cause).toBeUndefined();
         const text = `${String(err)} ${JSON.stringify(err)}`;
         expect(text).not.toContain(SERVER_PASS);
         expect(text).not.toContain(SERVER_USER);

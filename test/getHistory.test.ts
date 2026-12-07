@@ -440,11 +440,22 @@ describe('SABnzbd history', () => {
         expect(rows[0]?.title).toMatch(/untrusted/);
     });
 
-    it('scrubs URLs in fail_message and extracts only Download/Servers stage_log lines at detail: full', async () => {
+    it('scrubs URLs (including wrapped multi-line URLs) in fail_message and stage_log, extracts Download/Servers only on failed jobs at detail: full', async () => {
         const secretKey = 'indexer-secret-key-9999';
+        const wrappedSecret = 'wrapped-secret-key-4321';
         const slotsWithStages = {
             history: {
                 slots: [
+                    {
+                        nzo_id: 'SABnzbd_nzo_ok',
+                        name: 'Good.Release',
+                        status: 'Completed',
+                        completed: 1_788_000_150,
+                        stage_log: [
+                            { name: 'Download', actions: ['Downloaded in 4 seconds'] },
+                            { name: 'Servers', actions: ['news1.example.test=1.2 GB'] }
+                        ]
+                    },
                     {
                         nzo_id: 'SABnzbd_nzo_fail',
                         name: 'Missing.Articles.Release',
@@ -459,7 +470,7 @@ describe('SABnzbd history', () => {
                             {
                                 name: 'Download',
                                 actions: [
-                                    `Downloaded in 8 seconds<br/>news1.example.test: 100/500 (20%)<br/>news2.example.test: 50/400 (12%)<br/>See https://indexer.example.test/dl?apikey=${secretKey}`
+                                    `Downloaded in 8 seconds<br/>news1.example.test: 100/500 (20%)<br/>news2.example.test: 50/400 (12%)<br/>See https://indexer.example.test/dl?id=1&\napikey=${wrappedSecret}`
                                 ]
                             },
                             {
@@ -481,29 +492,37 @@ describe('SABnzbd history', () => {
         const standard = await buildGetHistory([adapter], { detail: 'standard', limit: 10 });
         const minimal = await buildGetHistory([adapter], { detail: 'minimal', limit: 10 });
 
-        expect(full.items[0]?.reason).toContain('<<untrusted:sabnzbd.fail_message>>');
-        expect(full.items[0]?.reason).not.toContain(secretKey);
-        expect(full.items[0]?.downloadLog).toHaveLength(5);
-        expect(full.items[0]?.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Downloaded in 8 seconds<</>>');
-        expect(full.items[0]?.downloadLog?.[1]).toContain('news1.example.test: 100/500 (20%)');
-        expect(full.items[0]?.downloadLog?.[2]).toContain('news2.example.test: 50/400 (12%)');
-        expect(full.items[0]?.downloadLog?.[4]).toContain('news1.example.test=250 MB, news2.example.test=120 MB');
+        const failedFull = full.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
+        const okFull = full.items.find(i => i.id === 'SABnzbd_nzo_ok')!;
+        expect(okFull.downloadLog).toBeUndefined();
+
+        expect(failedFull.reason).toContain('<<untrusted:sabnzbd.fail_message>>');
+        expect(failedFull.reason).not.toContain(secretKey);
+        expect(failedFull.downloadLog).toHaveLength(5);
+        expect(failedFull.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Downloaded in 8 seconds<</>>');
+        expect(failedFull.downloadLog?.[1]).toContain('news1.example.test: 100/500 (20%)');
+        expect(failedFull.downloadLog?.[2]).toContain('news2.example.test: 50/400 (12%)');
+        expect(failedFull.downloadLog?.[4]).toContain('news1.example.test=250 MB, news2.example.test=120 MB');
 
         const serializedFull = JSON.stringify(full);
         expect(serializedFull).not.toContain(secretKey);
+        expect(serializedFull).not.toContain(wrappedSecret);
         expect(serializedFull).not.toContain('/private/downloads');
 
-        expect(standard.items[0]?.downloadLog).toBeUndefined();
-        expect(minimal.items[0]?.downloadLog).toBeUndefined();
+        const failedStandard = standard.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
+        const failedMinimal = minimal.items.find(i => i.id === 'SABnzbd_nzo_fail')!;
+        expect(failedStandard.downloadLog).toBeUndefined();
+        expect(failedMinimal.downloadLog).toBeUndefined();
 
         // Text output carries reason on failed download-client rows and downloadLog at full detail.
-        const fullLine = historyLine(full.items[0]!);
+        const fullLine = historyLine(failedFull);
         expect(fullLine).toContain('Aborted, missing articles');
         expect(fullLine).toContain('download:');
         expect(fullLine).toContain('news1.example.test: 100/500');
         expect(fullLine).not.toContain(secretKey);
+        expect(fullLine).not.toContain(wrappedSecret);
 
-        const standardLine = historyLine(standard.items[0]!);
+        const standardLine = historyLine(failedStandard);
         expect(standardLine).toContain('Aborted, missing articles');
         expect(standardLine).not.toContain('download:');
     });

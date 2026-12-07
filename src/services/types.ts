@@ -1297,8 +1297,6 @@ export type BlocklistEntry = {
     indexer?: string; // fenced
     at: string; // ISO
     reason?: string; // fenced
-    /** SABnzbd only: fenced and URL-scrubbed Download/Servers stage lines from `stage_log`. Trimmed below `detail: full`. */
-    downloadLog?: string[];
     protocol?: string;
     /** The movie, series or artist it belongs to: hand it to
      *  get_media_details. Never the episode, on Sonarr, for the same reason
@@ -2453,6 +2451,7 @@ export type SabServerStats = {
     day: number | null;
     articles_tried?: SabArticleWindowStats;
     articles_success?: SabArticleWindowStats;
+    articles_failed?: SabArticleWindowStats;
 };
 
 /** Allowlisted non-secret server configuration from `mode=get_config&section=servers`, joined with compact stats. */
