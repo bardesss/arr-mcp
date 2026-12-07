@@ -873,6 +873,48 @@ describe('get_client_settings', () => {
                     retention: 0,
                     expire_date: '',
                     quota: '500 GiB'
+                },
+                {
+                    name: `https://user:p@word.example.test ${SERVER_PASS}@news.example.test/api?apikey=${PASSKEY}`,
+                    displayname: `https://user:1234/my ${SERVER_PASS}@indexer.example.test/api?apikey=${PASSKEY} and https://my user:${SERVER_PASS}@indexer2.example.test/api?apikey=${PASSKEY}`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 14,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: `a@news.example.test,user2:another ${SERVER_PASS}@news2.example.test;user3:third ${SERVER_PASS}@news3.example.test`,
+                    displayname: `http://news1.example.test:563 reported by Backup@news2.example.test; user:a://b ${SERVER_PASS}@news3.example.test; user:pass@ ${SERVER_PASS} a:tail@news4.example.test`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 15,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: 'angle-label',
+                    displayname: `${'<'.repeat(800)}😀`,
+                    host: 'news.example.test',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 16,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
                 }
             ]
         });
@@ -943,6 +985,18 @@ describe('get_client_settings', () => {
             '<<untrusted:sabnzbd.server.displayname>>Error from news.example.test: refused; news2.example.test; Aborted - https://sabnzbd.org/... reported by Backup@news3.example.test<</>>'
         );
         expect(servers[13]!.quota).toBe('500 GiB');
+        // Dotted host inside spaced URL password, single-label numeric `user:1234/my`, and spaced username before `:`.
+        expect(String(servers[14]!.name)).not.toContain('word.example.test');
+        expect(String(servers[14]!.displayname)).not.toContain('1234/my');
+        // Comma/semicolon-joined credentials without spaces, benign bare `http://host:port`, `user:a://b`, and empty-host `user:pass@`.
+        expect(servers[15]!.name).toBe(
+            '<<untrusted:sabnzbd.server.name>>a@news.example.test,news2.example.test;news3.example.test<</>>'
+        );
+        expect(servers[15]!.displayname).toBe(
+            '<<untrusted:sabnzbd.server.displayname>>http://news1.example.test:563 reported by Backup@news2.example.test; news3.example.test; news4.example.test<</>>'
+        );
+        // `<`-heavy server displayname truncates without splitting `\u003c`.
+        expect(String(servers[16]!.displayname)).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
     });
 
     it('scrubs repeated ordinary `@` labels and trailing-punctuation runs in linear time without quadratic slowdown', async () => {

@@ -554,7 +554,7 @@ function analyzeCredStarter(token: string, lower: string): { isStarter: boolean;
     const inner = token.slice(openCount);
     const innerLower = lower.slice(openCount);
     // Keep URLs that `scrubUrls` intentionally preserved (such as `https://sabnzbd.org/...`).
-    if (inner.includes('://')) return { isStarter: false, openCount };
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(inner)) return { isStarter: false, openCount };
     let bareEnd = inner.length;
     while (bareEnd > 0 && TRAILING_PUNCT.has(inner[bareEnd - 1]!)) bareEnd -= 1;
     const bare = inner.slice(0, bareEnd);
@@ -569,9 +569,41 @@ function analyzeCredStarter(token: string, lower: string): { isStarter: boolean;
 }
 
 /**
- * Strips space-containing userinfo from `scheme://user:my pass@<host>` before
- * `scrubUrls` runs, preserving `scheme://` so `scrubUrls` still recognizes and
- * redacts any URL path or query parameters that follow. Strictly linear time.
+ * True when a URL authority token is a genuine `host:port` (with optional path/query),
+ * requiring a dotted hostname, IP literal, or `localhost` before `:port` so single-label
+ * `user:1234/pass` prefixes are never mistaken for `host:port/path`.
+ */
+function isRealHostPortToken(tok: string): boolean {
+    const slash = tok.indexOf('/');
+    const query = tok.indexOf('?');
+    const hash = tok.indexOf('#');
+    let end = tok.length;
+    if (slash !== -1 && slash < end) end = slash;
+    if (query !== -1 && query < end) end = query;
+    if (hash !== -1 && hash < end) end = hash;
+    const authority = tok.slice(0, end);
+    const ipv6 = /^\[([^\]]+)\]:(\d{1,5})$/.exec(authority);
+    if (ipv6 !== null) {
+        const port = Number(ipv6[2]);
+        return isIP(ipv6[1]!) === 6 && port >= 1 && port <= 65535;
+    }
+    const hostPort = /^([^:]+):(\d{1,5})$/.exec(authority);
+    if (hostPort === null) return false;
+    const host = hostPort[1]!;
+    const port = Number(hostPort[2]);
+    if (port < 1 || port > 65535) return false;
+    return (
+        isIP(host) === 4 ||
+        host.toLowerCase() === 'localhost' ||
+        (host.includes('.') && PLAIN_HOSTNAME.test(host))
+    );
+}
+
+/**
+ * Strips space-containing userinfo from `scheme://user:my pass@<host>` (or
+ * `scheme://my user:pass@<host>`) before `scrubUrls` runs, preserving `scheme://`
+ * so `scrubUrls` still recognizes and redacts any URL path or query parameters
+ * that follow. Strictly linear time.
  */
 function stripSchemeSpacedUserinfoLine(line: string): string {
     if (!line.includes('://')) return line;
@@ -583,7 +615,8 @@ function stripSchemeSpacedUserinfoLine(line: string): string {
         if (sep === -1) break;
         let schemeStart = sep;
         while (schemeStart > pos && /[A-Za-z0-9+.-]/.test(line[schemeStart - 1]!)) schemeStart -= 1;
-        if (schemeStart === sep || !/[A-Za-z]/.test(line[schemeStart]!)) {
+        const precededByBoundary = schemeStart === pos || /[\s([<"'`{=,;]/.test(line[schemeStart - 1]!);
+        if (schemeStart === sep || !/[A-Za-z]/.test(line[schemeStart]!) || !precededByBoundary) {
             chunks.push(line.slice(pos, sep + 3));
             pos = sep + 3;
             continue;
@@ -593,30 +626,7 @@ function stripSchemeSpacedUserinfoLine(line: string): string {
         while (tokEnd < line.length && !/\s/.test(line[tokEnd]!)) tokEnd += 1;
         const firstTok = line.slice(authStart, tokEnd);
         const firstLower = lineLower.slice(authStart, tokEnd);
-        if (firstTok === '') {
-            chunks.push(line.slice(pos, tokEnd));
-            pos = tokEnd;
-            continue;
-        }
-        // If the first token already finishes a complete `userinfo@<dotted-or-ip-host>`
-        // authority, `scrubUrls` handles the whole token directly.
-        const firstAt = firstTok.lastIndexOf('@');
-        const firstPct = firstLower.lastIndexOf('%40');
-        let firstAtEnd = -1;
-        if (firstAt > firstPct && firstAt >= 0) firstAtEnd = firstAt + 1;
-        else if (firstPct > firstAt && firstPct >= 0) firstAtEnd = firstPct + 3;
-        if (firstAtEnd !== -1 && isDottedOrIpHost(extractCandidateHost(firstTok.slice(firstAtEnd)))) {
-            chunks.push(line.slice(pos, tokEnd));
-            pos = tokEnd;
-            continue;
-        }
-        const colonIdx = firstLower.indexOf(':');
-        const pctIdx = firstLower.indexOf('%3a');
-        const sepIdx =
-            colonIdx !== -1 && pctIdx !== -1 ? Math.min(colonIdx, pctIdx) : Math.max(colonIdx, pctIdx);
-        const beforeColon = sepIdx === -1 ? '' : firstTok.slice(0, sepIdx);
-        const isHostPortPath = /^[^/?#]+:\d{1,5}[/?#]/.test(firstTok);
-        if (sepIdx === -1 || /[/?#]/.test(beforeColon) || isHostPortPath) {
+        if (firstTok === '' || isRealHostPortToken(firstTok)) {
             chunks.push(line.slice(pos, tokEnd));
             pos = tokEnd;
             continue;
@@ -628,18 +638,79 @@ function stripSchemeSpacedUserinfoLine(line: string): string {
             while (nextStart > tokEnd && /[A-Za-z0-9+.-]/.test(line[nextStart - 1]!)) nextStart -= 1;
             limit = nextStart > tokEnd ? nextStart : nextScheme;
         }
-        // Scan `[tokEnd, limit)` once to locate the rightmost `@`/`%40` inside this disjoint span.
+        // Scan `[tokEnd, limit)` once to locate the rightmost `@`/`%40` and check whether
+        // this disjoint span has any bare `@` (without its own `:`) or any `:` before `@`.
         let lastAtInLimit = -1;
-        for (let k = tokEnd; k < limit; k += 1) {
-            if (line[k] === '@') {
-                lastAtInLimit = k;
-            } else if (lineLower[k] === '%' && k + 2 < limit && lineLower[k + 1] === '4' && lineLower[k + 2] === '0') {
-                lastAtInLimit = k;
+        let firstColonInRest = -1;
+        let hasBareAtInRest = false;
+        let k = tokEnd;
+        while (k < limit) {
+            while (k < limit && /\s/.test(line[k]!)) k += 1;
+            if (k >= limit) break;
+            const tStart = k;
+            let tColon = -1;
+            let tAt = -1;
+            while (k < limit && !/\s/.test(line[k]!)) {
+                const ch = line[k];
+                if (ch === ':') {
+                    if (tColon === -1) tColon = k;
+                    if (firstColonInRest === -1) firstColonInRest = k;
+                } else if (ch === '@') {
+                    tAt = k;
+                    lastAtInLimit = k;
+                } else if (lineLower[k] === '%' && k + 2 < limit) {
+                    const hex = lineLower.slice(k + 1, k + 3);
+                    if (hex === '3a') {
+                        if (tColon === -1) tColon = k;
+                        if (firstColonInRest === -1) firstColonInRest = k;
+                    } else if (hex === '40') {
+                        tAt = k;
+                        lastAtInLimit = k;
+                    }
+                }
+                k += 1;
+            }
+            if (tAt !== -1 && (tColon === -1 || tColon > tAt) && tAt >= tStart) {
+                hasBareAtInRest = true;
             }
         }
         if (lastAtInLimit === -1) {
             chunks.push(line.slice(pos, limit));
             pos = limit;
+            continue;
+        }
+        const colonIdx = firstLower.indexOf(':');
+        const pctIdx = firstLower.indexOf('%3a');
+        const sepIdx =
+            colonIdx !== -1 && pctIdx !== -1 ? Math.min(colonIdx, pctIdx) : Math.max(colonIdx, pctIdx);
+        const firstHasPath = /[/?#]/.test(firstTok);
+        const firstAt = firstTok.lastIndexOf('@');
+        const firstPct = firstLower.lastIndexOf('%40');
+        let firstAtEnd = -1;
+        if (firstAt > firstPct && firstAt >= 0) firstAtEnd = firstAt + 1;
+        else if (firstPct > firstAt && firstPct >= 0) firstAtEnd = firstPct + 3;
+        // Skip only when the first token already finishes a complete `@<dotted-or-ip-host>`
+        // authority AND either has a path/query or no bare `@` continuation follows.
+        if (
+            firstAtEnd !== -1 &&
+            isDottedOrIpHost(extractCandidateHost(firstTok.slice(firstAtEnd))) &&
+            (firstHasPath || !hasBareAtInRest)
+        ) {
+            chunks.push(line.slice(pos, tokEnd));
+            pos = tokEnd;
+            continue;
+        }
+        const beforeColon = sepIdx === -1 ? '' : firstTok.slice(0, sepIdx);
+        const spacedUsernameStarter =
+            sepIdx === -1 &&
+            !firstHasPath &&
+            !isDottedOrIpHost(firstTok) &&
+            firstLower !== 'localhost' &&
+            firstColonInRest !== -1 &&
+            firstColonInRest < lastAtInLimit;
+        if ((sepIdx === -1 && !spacedUsernameStarter) || (sepIdx !== -1 && /[/?#]/.test(beforeColon))) {
+            chunks.push(line.slice(pos, tokEnd));
+            pos = tokEnd;
             continue;
         }
         // Scan tokens in `[tokEnd, limit)` for the credential's `@<host>` terminator.
@@ -687,36 +758,6 @@ function stripSchemeSpacedUserinfoLine(line: string): string {
 
 function stripSchemeSpacedUserinfo(text: string): string {
     return text.split('\n').map(stripSchemeSpacedUserinfoLine).join('\n');
-}
-
-/**
- * Strips schemeless `user:pass@`, empty-username `:pass@`, or percent-encoded
- * (`%3A`/`%40`, mixed encodings, and `%HH`-encoded password characters) userinfo
- * from a single non-whitespace token in linear time, while leaving ordinary
- * labels such as `Provider@Home`, `News@EU`, or `News @ EU` untouched.
- */
-function stripTokenUserinfo(token: string): string {
-    // Preserve leading wrapper punctuation such as `(user:pw@host)` or `"user:pw@host"`.
-    let openCount = 0;
-    while (openCount < token.length && LEADING_WRAPPERS.has(token[openCount]!)) openCount += 1;
-    const open = token.slice(0, openCount);
-    const inner = token.slice(openCount);
-    const lower = inner.toLowerCase();
-    const lastAt = inner.lastIndexOf('@');
-    const lastPct40 = lower.lastIndexOf('%40');
-    let atStart = -1;
-    let atEnd = -1;
-    if (lastAt > lastPct40 && lastAt > 0) {
-        atStart = lastAt;
-        atEnd = lastAt + 1;
-    } else if (lastPct40 > lastAt && lastPct40 > 0) {
-        atStart = lastPct40;
-        atEnd = lastPct40 + 3;
-    }
-    if (atStart <= 0) return token;
-    const before = lower.slice(0, atStart);
-    if (!before.includes(':') && !before.includes('%3a')) return token;
-    return open + inner.slice(atEnd);
 }
 
 type LineToken = {
@@ -810,31 +851,44 @@ function stripLineUserinfo(line: string): string {
                 (remainder === '' || HOST_BOUNDARY_AFTER.test(remainder)) &&
                 !hasLaterAtInSpan[idx]!;
 
+            // Check if a `,` or `;` immediately after the host starts a new credential
+            // inside the same whitespace token (for example `host,user2:pw word@host2`).
+            const trailingCredStart = (): number => {
+                if (remainder.length <= 1 || (remainder[0] !== ',' && remainder[0] !== ';')) return -1;
+                const rest = remainder.slice(1);
+                const restInfo = analyzeCredStarter(rest, rest.toLowerCase());
+                if (!restInfo.isStarter) return -1;
+                return tok.start + tok.atEnd + candidateHost.length + 1 + restInfo.openCount;
+            };
+
             if (pendingCredStart !== -1) {
                 if (dottedOrIp || singleLabelHost || emptyHostAtBoundary) {
                     chunks.push(line.slice(cursor, pendingCredStart));
                     cursor = tok.start + tok.atEnd;
-                    pendingCredStart = -1;
+                    pendingCredStart = trailingCredStart();
                 }
                 continue;
             }
 
-            // If this token itself starts a credential whose `@` appears to be inside
-            // a password (followed by a later bare `@` or a non-host suffix like `b:c`),
-            // defer stripping until the real `@<host>` token.
+            // If this token itself starts a credential (`:` before `@`) and a later `@`
+            // (or bare `@` continuation) exists on the line, defer stripping until the
+            // final `@<host>` so internal `@` characters (including `@word.example.test`
+            // or empty-host `@`) cannot split a password.
             if (
-                tok.isStarter &&
-                ((!isValidServerHost(candidateHost) && candidateHost !== '' && hasLaterAtInSpan[idx]!) ||
-                    (!dottedOrIp && hasAnyLaterBareAt[idx]!))
+                tok.hasColonBeforeAt &&
+                ((!isValidServerHost(candidateHost) && hasLaterAtInSpan[idx]!) || hasAnyLaterBareAt[idx]!)
             ) {
                 pendingCredStart = tok.start + tok.openCount;
                 continue;
             }
 
-            const stripped = stripTokenUserinfo(tok.text);
-            if (stripped !== tok.text) {
-                chunks.push(line.slice(cursor, tok.start), stripped);
-                cursor = tok.end;
+            const nextCredAfterDelim = trailingCredStart();
+            if (tok.hasColonBeforeAt) {
+                chunks.push(line.slice(cursor, tok.start + tok.openCount));
+                cursor = tok.start + tok.atEnd;
+                pendingCredStart = nextCredAfterDelim;
+            } else if (nextCredAfterDelim !== -1) {
+                pendingCredStart = nextCredAfterDelim;
             }
             continue;
         }
@@ -869,7 +923,7 @@ function scrubFreeTextCredentials(raw: string): string {
  * before fencing, since SABnzbd defaults a new server's name from its host.
  */
 function sanitizeServerLabel(raw: string, service: string, field: 'server.name' | 'server.displayname'): string {
-    return fenceText(scrubFreeTextCredentials(raw), { service, field });
+    return fenceLineWithinBytes(scrubFreeTextCredentials(raw), service, field, Number.POSITIVE_INFINITY)?.fenced ?? '';
 }
 
 function sanitizeExpireDate(raw: unknown): string | null {
@@ -951,7 +1005,9 @@ function scrubServersStageLine(line: string): string {
     for (const entry of entries) {
         const lower = entry.label.toLowerCase();
         if (sawNonHostColon && (entry.label.includes('@') || lower.includes('%40'))) {
-            return stripLineUserinfo(line);
+            // Reconstruct only recognized entries so ambiguous trailing fragments are dropped here too.
+            const recognized = entries.map(e => `${e.leadingSpace}${e.label}${e.sizeSuffix}`).join(',');
+            return stripLineUserinfo(recognized);
         }
         const trimmed = entry.label.trim();
         const trimmedLower = trimmed.toLowerCase();
@@ -1052,7 +1108,19 @@ function fenceLineWithinBytes(
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
     const lines: string[] = [];
+    const marker = fenceText('…[truncated]', { service, field: 'stage_log' });
+    const markerBytes = Buffer.byteLength(JSON.stringify(marker), 'utf8') + 1;
     let remainingBytes = MAX_DOWNLOAD_LOG_SLOT_BYTES;
+    const appendOmissionMarker = (): string[] => {
+        if (lines.length === 0) return [marker];
+        if (lines[lines.length - 1]!.endsWith('…[truncated]<</>>')) return lines;
+        if (lines.length < MAX_DOWNLOAD_LOG_LINES && remainingBytes >= markerBytes) {
+            lines.push(marker);
+            return lines;
+        }
+        lines[lines.length - 1] = marker;
+        return lines;
+    };
     for (const stage of stageLog) {
         if (!isRecord(stage)) continue;
         const name = typeof stage.name === 'string' ? stage.name.trim().toLowerCase() : '';
@@ -1072,11 +1140,14 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
                       .map(l => l.trim());
         for (const cleaned of candidateLines) {
             if (cleaned === '') continue;
+            if (lines.length >= MAX_DOWNLOAD_LOG_LINES || remainingBytes <= 0) {
+                return appendOmissionMarker();
+            }
             const fitted = fenceLineWithinBytes(cleaned, service, 'stage_log', remainingBytes);
-            if (fitted === null) return lines.length > 0 ? lines : undefined;
+            if (fitted === null) return appendOmissionMarker();
             lines.push(fitted.fenced);
             remainingBytes -= fitted.jsonBytes + 1;
-            if (fitted.truncated || remainingBytes <= 0 || lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
+            if (fitted.truncated) return lines;
         }
     }
     return lines.length > 0 ? lines : undefined;

@@ -563,7 +563,13 @@ describe('SABnzbd history', () => {
                             {
                                 name: 'Servers',
                                 actions: [
-                                    `user1:part=1 MB, ${sizeSplitSecret}@server=250 MB, Backup=2 MB<br/>user:p@ss=10 MB, ${sizeSplitSecret}@news6.example.test=250 MB`
+                                    `user1:part=1 MB, ${sizeSplitSecret}@server=250 MB, Backup=2 MB<br/>user:p@ss=10 MB, ${sizeSplitSecret}@news6.example.test=250 MB, user:leaked_trailing_frag`
+                                ]
+                            },
+                            {
+                                name: 'Download',
+                                actions: [
+                                    `user:secret ${sizeSplitSecret}@news.example.test,user2:another ${sizeSplitSecret}@news2.example.test<br/>https://user:p@word.example.test ${sizeSplitSecret}@news3.example.test/api?apikey=${failSecret}`
                                 ]
                             }
                         ]
@@ -592,8 +598,11 @@ describe('SABnzbd history', () => {
             expect(serialized).not.toContain(secret);
         }
         expect(serialized).not.toContain('trailing_ambiguous_fragment');
+        expect(serialized).not.toContain('leaked_trailing_frag');
+        expect(serialized).not.toContain('word.example.test');
         expect(full.items[0]?.downloadLog?.some(l => l.includes('server=250 MB, Backup=2 MB'))).toBe(true);
         expect(full.items[0]?.downloadLog?.some(l => l.includes('news6.example.test=250 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news.example.test,news2.example.test'))).toBe(true);
         // Multi-line Download stage preserves earlier lines and clock timestamps alongside `@` lines.
         expect(full.items[0]?.downloadLog?.[0]).toBe('<<untrusted:sabnzbd.stage_log>>Age: 142d<</>>');
         expect(full.items[0]?.downloadLog?.[1]).toBe('<<untrusted:sabnzbd.stage_log>>Failed at 12:30 from Backup@news.example.test<</>>');
@@ -623,24 +632,36 @@ describe('SABnzbd history', () => {
             return await handler!({ source: 'services', detail: 'full', limit: 100, ...args });
         };
 
-        const manyLines = Array.from({ length: 80 }, (_, i) => `l${i + 1}`).join('<br/>');
-        const singleRow = await new SabnzbdAdapter(
+        // Exact 50-line limit has no truncation marker; 51 lines caps at 50 and ends with `…[truncated]`.
+        const exactFifty = Array.from({ length: 50 }, (_, i) => `l${i + 1}`).join('<br/>');
+        const fiftyOne = Array.from({ length: 51 }, (_, i) => `l${i + 1}`).join('<br/>');
+        const lineCapRows = await new SabnzbdAdapter(
             sabConfig,
             answering({
                 history: {
                     slots: [
                         {
-                            nzo_id: 'SABnzbd_nzo_many',
-                            name: 'Many.Lines',
+                            nzo_id: 'SABnzbd_nzo_50',
+                            name: 'Exact.Fifty',
+                            status: 'Failed',
+                            completed: 1_788_000_301,
+                            stage_log: [{ name: 'Download', actions: [exactFifty] }]
+                        },
+                        {
+                            nzo_id: 'SABnzbd_nzo_51',
+                            name: 'Over.Fifty',
                             status: 'Failed',
                             completed: 1_788_000_300,
-                            stage_log: [{ name: 'Download', actions: [manyLines] }]
+                            stage_log: [{ name: 'Download', actions: [fiftyOne] }]
                         }
                     ]
                 }
             })
         ).readHistory({});
-        expect(singleRow[0]?.downloadLog).toHaveLength(50);
+        expect(lineCapRows[0]?.downloadLog).toHaveLength(50);
+        expect(lineCapRows[0]?.downloadLog?.[49]).toBe('<<untrusted:sabnzbd.stage_log>>l50<</>>');
+        expect(lineCapRows[1]?.downloadLog).toHaveLength(50);
+        expect(lineCapRows[1]?.downloadLog?.[49]).toBe('<<untrusted:sabnzbd.stage_log>>…[truncated]<</>>');
 
         const bigServersLine = Array.from({ length: 60 }, (_, i) => `news${i + 1}.example.test=250 MB`).join(', ');
         const fiftyShortLines = Array.from({ length: 50 }, (_, i) => `l${i}`).join('<br/>');
@@ -698,6 +719,7 @@ describe('SABnzbd history', () => {
 
         for (const scenario of [
             {
+                titlePrefix: 'Release.Number',
                 fail_message: 'Aborted, cannot be completed',
                 stage_log: [
                     { name: 'Download', actions: ['Downloaded in 10 seconds<br/>400 articles were malformed'] },
@@ -705,23 +727,36 @@ describe('SABnzbd history', () => {
                 ]
             },
             {
+                titlePrefix: 'Release.Number',
                 fail_message: 'Aborted, cannot be completed',
-                stage_log: [{ name: 'Download', actions: [fiftyShortLines] }]
+                stage_log: [{ name: 'Download', actions: [fiftyShortLines] }],
+                expectTruncatedMarker: true
             },
             {
+                titlePrefix: 'Release.Number',
                 fail_message: 'Aborted, cannot be completed',
                 stage_log: [{ name: 'Download', actions: [angleBracketStorm] }]
             },
             {
+                titlePrefix: 'Release.Number',
                 fail_message: longReason,
                 stage_log: [{ name: 'Download', actions: ['Downloaded in 10 seconds'] }]
+            },
+            {
+                // Combined worst case: 120-char ASCII title + 45x long reason + 60-server Servers stage.
+                titlePrefix: 'A'.repeat(100),
+                fail_message: longReason,
+                stage_log: [
+                    { name: 'Download', actions: ['Downloaded in 10 seconds'] },
+                    { name: 'Servers', actions: [bigServersLine] }
+                ]
             }
         ]) {
             const hundredFailed = {
                 history: {
                     slots: Array.from({ length: 100 }, (_, i) => ({
                         nzo_id: `SABnzbd_nzo_${i}`,
-                        name: `Release.Number.${i}.1080p.WEB-DL`,
+                        name: `${scenario.titlePrefix}.${i}.1080p.WEB-DL`,
                         status: 'Failed',
                         fail_message: scenario.fail_message,
                         completed: 1_788_000_000 + i,
@@ -743,7 +778,11 @@ describe('SABnzbd history', () => {
                     expect(item.reason.endsWith('<</>>')).toBe(true);
                     expect(item.reason).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);
                 }
-                for (const line of item.downloadLog ?? []) {
+                const log = item.downloadLog ?? [];
+                if (scenario.expectTruncatedMarker && log.length > 0) {
+                    expect(log[log.length - 1]).toContain('…[truncated]');
+                }
+                for (const line of log) {
                     expect(line.startsWith('<<untrusted:sabnzbd.stage_log>>')).toBe(true);
                     expect(line.endsWith('<</>>')).toBe(true);
                     expect(line).not.toMatch(/\\(?:u0{0,2}3?)?…\[truncated\]<<\/>>$/);

@@ -1922,7 +1922,7 @@ the services below add (`subtitle`, `strike`, `protected` and the rest), and
 
 On a Radarr that ignores the `eventType` parameter (Radarr 4), the filter is applied here and `total` is an upper bound once the read stops early.
 
-A failure's `reason` comes straight from the download client, URL- and userinfo-scrubbed on SABnzbd, fenced and untranslated, and appears in the text line for failed download-client entries. At `detail: "full"`, failed SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL- and userinfo-scrubbed, fenced, leaving out `Source` and post-processing stages, and capped per slot and per page with `…[truncated]` to stay within the response budget) showing download timing, missing-article counts and per-server usage.
+A failure's `reason` comes straight from the download client, URL- and userinfo-scrubbed on SABnzbd, fenced and untranslated, appears in the text line for failed download-client entries, and is capped per page with `…[truncated]` when needed to stay within the response budget. At `detail: "full"`, failed SABnzbd rows also carry `downloadLog` with the `Download` and `Servers` stage lines from `stage_log` (URL- and userinfo-scrubbed, fenced, leaving out `Source` and post-processing stages, and capped per slot and per page with `…[truncated]` to stay within the response budget) showing download timing, missing-article counts and per-server usage.
 
 **Lidarr** history is merged too, with its own event names mapped onto the
 same vocabulary. It has three imports: `artistFolderImported`,
