@@ -382,14 +382,21 @@ function aggregateArticleCounters(raw: unknown, endDateMs: number): SabArticleWi
  * response so every provider on one SABnzbd instance shares the exact same
  * 7-day and 30-day calendar windows.
  *
- * SABnzbd keys daily bins by its local date. We check `tomorrow` UTC first
- * (east-of-UTC hosts already on the next local date), then `today` UTC, then
- * `yesterday` UTC (west-of-UTC hosts still on the previous local date just
- * after UTC midnight), falling back to `today` UTC when no recent bin exists.
+ * SABnzbd initializes new daily bins for active (enabled) servers using its
+ * local date. We inspect enabled servers' recent bins in order `tomorrow` UTC
+ * (east-of-UTC hosts), `today` UTC, then `yesterday` UTC (west-of-UTC hosts
+ * just after UTC midnight), falling back to `today` UTC when no enabled server
+ * has a recent bin so disabled providers cannot pull the window backward.
  */
-function resolveStatsEndDateMs(statsMap: Record<string, unknown>, nowMs: number): number {
+function resolveStatsEndDateMs(
+    statsMap: Record<string, unknown>,
+    enabledNames: ReadonlySet<string>,
+    nowMs: number
+): number {
     const now = new Date(nowMs);
     const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    if (enabledNames.size === 0) return todayUtcMs;
+
     const tomorrowUtcMs = todayUtcMs + DAY_MS;
     const yesterdayUtcMs = todayUtcMs - DAY_MS;
     const tomorrowKey = formatIsoDateUtc(tomorrowUtcMs);
@@ -397,7 +404,9 @@ function resolveStatsEndDateMs(statsMap: Record<string, unknown>, nowMs: number)
     const yesterdayKey = formatIsoDateUtc(yesterdayUtcMs);
 
     const hasDate = (dateKey: string): boolean => {
-        for (const raw of Object.values(statsMap)) {
+        for (const name of enabledNames) {
+            if (!Object.hasOwn(statsMap, name)) continue;
+            const raw = statsMap[name];
             if (!isRecord(raw)) continue;
             const rawFailed = raw.articles_failed !== undefined ? raw.articles_failed : raw.articles_success;
             if (
@@ -468,10 +477,10 @@ function summarizeServerStats(raw: unknown, endDateMs: number): SabServerStats |
 
 /**
  * Strictly validates a Usenet server host. Accepts a plain hostname/IP
- * (optionally with `:port`), a bare scheme+authority URL without path/query
- * (e.g. `nntps://user:pass@news.example.test:563`), or a schemeless
- * `userinfo@host` authority (rejecting paths/queries such as `a/b/@host` or
- * `?x=@host`), dropping any userinfo and returning `null` for anything else.
+ * (optionally with `:port`), a bare `scheme://authority` (with optional single
+ * trailing `/`, rejecting raw `?`, `#`, or path segments such as `/..`), or a
+ * schemeless `userinfo@host` authority (rejecting path/query prefixes),
+ * dropping any userinfo and returning `null` for anything else.
  */
 function sanitizeServerHost(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;
@@ -479,16 +488,17 @@ function sanitizeServerHost(raw: unknown): string | null {
     if (trimmed === '') return null;
     if (isValidServerHost(trimmed)) return trimmed;
 
-    // Scheme-prefixed authority (e.g. `nntps://user:pass@news.example.test:563`) with no path/query/hash.
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
-        try {
-            const url = new URL(trimmed);
-            if ((url.pathname !== '' && url.pathname !== '/') || url.search !== '' || url.hash !== '') return null;
-            const hostWithPort = url.port === '' ? url.hostname : `${url.hostname}:${url.port}`;
-            return isValidServerHost(hostWithPort) ? hostWithPort : null;
-        } catch {
-            return null;
-        }
+    // Scheme-prefixed authority validated before any URL normalization so raw `?`, `#`,
+    // or `/foo/..` cannot slip through.
+    const schemeMatch = /^[a-z][a-z0-9+.-]*:\/\/(.*)$/i.exec(trimmed);
+    if (schemeMatch !== null) {
+        const rest = schemeMatch[1]!;
+        if (rest.includes('?') || rest.includes('#')) return null;
+        const authority = rest.endsWith('/') ? rest.slice(0, -1) : rest;
+        if (authority === '' || authority.includes('/')) return null;
+        const at = authority.lastIndexOf('@');
+        const hostPart = at === -1 ? authority : authority.slice(at + 1);
+        return isValidServerHost(hostPart) ? hostPart : null;
     }
 
     // Schemeless authority: reject query/fragment markers outright.
@@ -507,24 +517,55 @@ function sanitizeServerHost(raw: unknown): string | null {
 }
 
 /**
- * Scrubs URLs and schemeless `user:pass@` or percent-encoded `%3A...%40`
- * userinfo from a server `name` or `displayname` before fencing, since
- * SABnzbd defaults a new server's name from its host value.
+ * Strips schemeless `user:pass@` or percent-encoded (`%3A`/`%40`, mixed
+ * encodings, and `%HH`-encoded password characters) userinfo from a single
+ * non-whitespace token in linear time, while leaving ordinary labels such as
+ * `Eweka@Home`, `News@EU`, or `News @ EU` untouched.
  */
-function sanitizeServerLabel(raw: string, service: string, field: 'server.name' | 'server.displayname'): string {
-    let cleaned = scrubUrls(raw);
-    const trimmed = cleaned.trim();
+function stripTokenUserinfo(token: string): string {
+    const lower = token.toLowerCase();
+    const lastAt = token.lastIndexOf('@');
+    const lastPct40 = lower.lastIndexOf('%40');
+    let atStart = -1;
+    let atEnd = -1;
+    if (lastAt > lastPct40 && lastAt > 0) {
+        atStart = lastAt;
+        atEnd = lastAt + 1;
+    } else if (lastPct40 > lastAt && lastPct40 > 0) {
+        atStart = lastPct40;
+        atEnd = lastPct40 + 3;
+    }
+    if (atStart <= 0) return token;
+    const before = lower.slice(0, atStart);
+    if (before.indexOf(':') <= 0 && before.indexOf('%3a') <= 0) return token;
+    return token.slice(atEnd);
+}
+
+/**
+ * Removes embedded `user:pass@` credentials from free text (server labels and
+ * `stage_log` lines), including passwords with spaces when an explicit `user:`
+ * prefix precedes `@<dotted-host-or-ip>` and all per-token literal or
+ * percent-encoded userinfo forms.
+ */
+function stripEmbeddedUserinfo(text: string): string {
+    const trimmed = text.trim();
     const at = trimmed.lastIndexOf('@');
-    if (at !== -1) {
-        const afterAt = trimmed.slice(at + 1);
-        if (isValidServerHost(afterAt)) {
-            cleaned = afterAt;
+    if (at > 0) {
+        const before = trimmed.slice(0, at);
+        const after = trimmed.slice(at + 1);
+        if (/^[^\s@:]+:/.test(before) && isValidServerHost(after) && (after.includes('.') || after.includes(':'))) {
+            return after;
         }
     }
-    // Strip any remaining schemeless `user:pass@host` or percent-encoded `user%3Apass%40host` tokens.
-    cleaned = cleaned.replace(/[^\s@:]+:[^\s@]*@(?=\S)/g, '');
-    cleaned = cleaned.replace(/[^\s%]+%3a[^\s%]*%40(?=\S)/gi, '');
-    return fenceText(cleaned, { service, field });
+    return text.replace(/\S+/g, stripTokenUserinfo);
+}
+
+/**
+ * Scrubs URLs and embedded userinfo from a server `name` or `displayname`
+ * before fencing, since SABnzbd defaults a new server's name from its host.
+ */
+function sanitizeServerLabel(raw: string, service: string, field: 'server.name' | 'server.displayname'): string {
+    return fenceText(stripEmbeddedUserinfo(scrubUrls(raw)), { service, field });
 }
 
 function sanitizeExpireDate(raw: unknown, service: string): string | null {
@@ -580,9 +621,8 @@ function projectServerConfig(entry: Record<string, unknown>, fallbackName: strin
  * Extracts only the `Download` and `Servers` stages from SABnzbd's history
  * `stage_log`, dropping `Source` (which often holds indexer URLs with API keys)
  * and post-processing stages. Reconstructs SABnzbd's semicolon-split actions
- * and normalizes `<br>` breaks to newlines before calling `scrubUrls` so URLs
- * split across `;`, `<br/>`, or `\n` cannot leak credentials, then splits and
- * fences each line.
+ * and normalizes `<br>` breaks to newlines before scrubbing URLs and embedded
+ * server-label userinfo, then splits and fences each line.
  */
 function extractDownloadLog(stageLog: unknown, service: string): string[] | undefined {
     if (!Array.isArray(stageLog)) return undefined;
@@ -595,11 +635,13 @@ function extractDownloadLog(stageLog: unknown, service: string): string[] | unde
         const rawActions = stage.actions.filter((a): a is string => typeof a === 'string');
         if (rawActions.length === 0) continue;
         const reconstructed = rawActions.join(';').replace(/<br\s*\/?>/gi, '\n');
-        const scrubbed = scrubUrls(reconstructed);
+        const scrubbed = stripEmbeddedUserinfo(scrubUrls(reconstructed));
         for (const part of scrubbed.split(/[;\r\n]+/)) {
             const trimmed = part.trim();
             if (trimmed === '') continue;
-            const fenced = fenceText(trimmed, { service, field: 'stage_log' });
+            const cleaned =
+                name === 'servers' ? trimmed.replace(/(^|,\s*)[^\s@:=]+:[^=@]*@(?=[^=\s]+=)/g, '$1') : trimmed;
+            const fenced = fenceText(cleaned, { service, field: 'stage_log' });
             if (fenced !== '') lines.push(fenced);
             if (lines.length >= MAX_DOWNLOAD_LOG_LINES) return lines;
         }
@@ -830,7 +872,10 @@ export class SabnzbdAdapter
      */
     async getClientServers(): Promise<SabClientServersResult> {
         const [projected, statsMap] = await Promise.all([this.#readProjectedServers(), this.#readServerStatsSafe()]);
-        const endDateMs = statsMap === undefined ? undefined : resolveStatsEndDateMs(statsMap, Date.now());
+        const enabledNames = new Set(
+            projected.filter(p => p.config.enable === true && p.lookupName !== '').map(p => p.lookupName)
+        );
+        const endDateMs = statsMap === undefined ? undefined : resolveStatsEndDateMs(statsMap, enabledNames, Date.now());
         const servers = projected.map(({ lookupName, config }) => {
             const rawStats =
                 lookupName !== '' && statsMap !== undefined && Object.hasOwn(statsMap, lookupName)

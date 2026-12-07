@@ -521,11 +521,12 @@ describe('SABnzbd history', () => {
         expect(standardLine).not.toContain('download:');
     });
 
-    it('scrubs URLs in fail_message and stage_log across newlines, <br/> breaks, and semicolon-split actions', async () => {
+    it('scrubs URLs and embedded provider-label credentials in fail_message and stage_log across newlines, <br/> breaks, and semicolon-split actions', async () => {
         const failSecret = 'fail-secret-key-1111';
         const nlSecret = 'nl-secret-key-2222';
         const brSecret = 'br-secret-key-3333';
         const semiSecret = 'semi-secret-key-4444';
+        const labelSecret = 'label-secret-pw-5555';
         const slots = {
             history: {
                 slots: [
@@ -544,6 +545,12 @@ describe('SABnzbd history', () => {
                                     'https://indexer.example.test/get?id=3',
                                     `apikey=${semiSecret}`
                                 ]
+                            },
+                            {
+                                name: 'Servers',
+                                actions: [
+                                    `user:${labelSecret}@news1.example.test=250 MB, user:my ${labelSecret}@news2.example.test=120 MB, News@EU=50 MB`
+                                ]
                             }
                         ]
                     }
@@ -558,7 +565,10 @@ describe('SABnzbd history', () => {
         expect(serialized).not.toContain(nlSecret);
         expect(serialized).not.toContain(brSecret);
         expect(serialized).not.toContain(semiSecret);
-        expect(full.items[0]?.downloadLog?.length).toBeGreaterThanOrEqual(3);
+        expect(serialized).not.toContain(labelSecret);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('news1.example.test=250 MB'))).toBe(true);
+        expect(full.items[0]?.downloadLog?.some(l => l.includes('News@EU=50 MB'))).toBe(true);
+        expect(historyLine(full.items[0]!)).not.toContain(labelSecret);
     });
 
     it('caps stage_log lines per history slot', async () => {

@@ -542,6 +542,39 @@ describe('get_client_settings', () => {
         }
     });
 
+    it('does not let a disabled-only provider pull the recent window anchor back to yesterday', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+            // Only a disabled provider exists, with bins on Dec 7 and Dec 1.
+            // With no enabled server anchoring on Dec 7, the window anchors on UTC today (Dec 8),
+            // so 7d covers Dec 2..Dec 8 (10 attempts, excluding Dec 1) while still reporting disabled stats.
+            const h = harness({
+                servers: [
+                    { name: 'disabled-only', displayname: 'Disabled Backup', host: 'news.example.test', port: 563, ssl: 1, enable: 0, priority: 10, connections: 4, optional: 1, retention: 0, expire_date: '', quota: '' }
+                ],
+                serverStats: {
+                    servers: {
+                        'disabled-only': {
+                            total: 1000,
+                            month: 100,
+                            week: 50,
+                            day: 0,
+                            daily: { '2026-12-07': 10 },
+                            articles_tried: { '2026-12-07': 10, '2026-12-01': 20 },
+                            articles_failed: { '2026-12-07': 1, '2026-12-01': 2 }
+                        }
+                    }
+                }
+            });
+            const result = await h.call('get_client_settings', {});
+            const server = (result.structuredContent as unknown as { servers: { stats?: { articles_tried?: unknown } }[] }).servers[0]!;
+            expect(server.stats?.articles_tried).toEqual({ total: 30, last_30_days: 30, last_7_days: 10 });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('handles a fresh SABnzbd with no servers section ({"config": {}}) or an empty servers list', async () => {
         for (const payload of [{ config: {} }, { config: { servers: [] } }]) {
             const h = harness({ serversResponse: () => jsonResponse(payload) });
@@ -695,6 +728,48 @@ describe('get_client_settings', () => {
                     retention: 0,
                     expire_date: '',
                     quota: ''
+                },
+                {
+                    name: 'Eweka@Home',
+                    displayname: `My server user:p@ss${SERVER_PASS}@news.example.test (EU)`,
+                    host: 'nntps://news.example.test/foo/..',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 6,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: `user%3Apass%2F${SERVER_PASS}%2B1%40news.example.test`,
+                    displayname: `user:${SERVER_PASS}%40news.example.test`,
+                    host: 'nntps://news.example.test?',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 7,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
+                },
+                {
+                    name: `user%3A${SERVER_PASS}@news.example.test (US)`,
+                    displayname: 'News@EU',
+                    host: 'nntps://news.example.test/',
+                    port: 563,
+                    ssl: 1,
+                    enable: 1,
+                    priority: 8,
+                    connections: 4,
+                    optional: 0,
+                    retention: 0,
+                    expire_date: '',
+                    quota: ''
                 }
             ]
         });
@@ -721,9 +796,19 @@ describe('get_client_settings', () => {
         expect(servers[2]!.host).toBeNull();
         expect(servers[3]!.host).toBeNull();
         expect(servers[4]!.host).toBeNull();
-        // Trailing-dot DNS hostname and ordinary displaynames containing ` @ ` stay intact.
+        // Trailing-dot DNS hostname and ordinary displaynames containing `@` stay intact.
         expect(servers[5]!.host).toBe('news.example.test.');
         expect(servers[5]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News @ EU<</>>');
+        // Ordinary compact `Provider@Home` / `News@EU` labels survive, while embedded credentials are stripped.
+        expect(servers[6]!.name).toBe('<<untrusted:sabnzbd.server.name>>Eweka@Home<</>>');
+        expect(servers[6]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>My server news.example.test (EU)<</>>');
+        expect(servers[6]!.host).toBeNull();
+        expect(servers[7]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test<</>>');
+        expect(servers[7]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>news.example.test<</>>');
+        expect(servers[7]!.host).toBeNull();
+        expect(servers[8]!.name).toBe('<<untrusted:sabnzbd.server.name>>news.example.test (US)<</>>');
+        expect(servers[8]!.displayname).toBe('<<untrusted:sabnzbd.server.displayname>>News@EU<</>>');
+        expect(servers[8]!.host).toBe('news.example.test');
     });
 
     it.each([

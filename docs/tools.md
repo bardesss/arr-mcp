@@ -4026,8 +4026,8 @@ repeated and the token binds its SHA-256.
 `articles_tried`, `articles_success` and `articles_failed` over `total`,
 `last_30_days` and `last_7_days`, never raw per-day maps; handles both SABnzbd
 5.2+ `articles_failed` and pre-5.2 misnamed `articles_success` as failure counts,
-anchoring recent calendar-date windows on the instance's latest recent daily bin
-or UTC today).
+anchoring recent calendar-date windows on enabled servers' latest recent daily
+bin or UTC today).
 Credentials (`username`, `password`), `notes` and any unrecognised keys are
 dropped in the adapter, and upstream error bodies are dropped on
 `section=servers`. Free-text fields (`name`, `displayname`) are fenced. If
