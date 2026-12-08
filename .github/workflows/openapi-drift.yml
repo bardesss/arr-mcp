@@ -7,6 +7,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # To dispatch ci.yml on the PR branch; see the last step.
+  actions: write
 
 # Re-fetches the vendored specs, regenerates the types from them, and checks the
 # project against both, so a breaking upstream change arrives as a red run rather
@@ -110,10 +112,11 @@ jobs:
             fi
           } > body.md
 
-      # Opened with the default GITHUB_TOKEN, which by design cannot trigger
-      # ci.yml — hence the contract check above running in this job. The PR
-      # itself will show no status checks; close and reopen it to get them.
+      # Opened with the default GITHUB_TOKEN, which by design cannot raise the
+      # `pull_request` event ci.yml listens for, hence the contract check above
+      # running in this job. The next step gets the PR its required checks.
       - name: Open a PR
+        id: pr
         if: steps.drift.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
@@ -125,6 +128,18 @@ jobs:
             specs
             src/services/generated
           delete-branch: true
+
+      # `workflow_dispatch` is the one event the default GITHUB_TOKEN may still
+      # raise, so this is how the PR gets `check` and `docker`. Gated on the PR
+      # number rather than on `drift.changed`, because a dispatch against a
+      # branch that was never pushed fails the run. The checks land on the
+      # branch head rather than a merge commit; `main` requires an up-to-date
+      # branch to merge, so a stale branch is still caught before it lands.
+      - name: Run CI on the PR
+        if: steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --ref chore/openapi-drift
 
       - name: Fail if either check broke
         if: steps.contract.outcome == 'failure' || steps.typecheck.outcome == 'failure'
