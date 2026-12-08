@@ -603,9 +603,11 @@ that is no longer declared; the typecheck, one that changed shape under a
 mapper. A red run means either; the PR body names the failing entries.
 
 The PR is opened with the default `GITHUB_TOKEN`, which GitHub refuses to let
-trigger other workflows, so it arrives with no status checks. Close and reopen
-it to run CI. The twelve hand-written services are invisible to this check: only
-a live call catches their drift.
+raise the `pull_request` event CI listens for. `workflow_dispatch` is the one
+event that token may still raise, so the same job dispatches `ci.yml` against
+the PR branch and the checks arrive on their own. If they are ever missing,
+closing and reopening the PR still brings them. The twelve hand-written
+services are invisible to this check: only a live call catches their drift.
 
 Two things worth knowing before you touch this:
 

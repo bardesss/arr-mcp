@@ -2,6 +2,12 @@ name: CI
 
 on:
   pull_request:
+  # The nightly drift job opens its PR with the default GITHUB_TOKEN, which
+  # GitHub refuses to let raise a `pull_request` event. `workflow_dispatch` is
+  # the documented exception, so that job dispatches this workflow against its
+  # own branch and the PR gets `check` and `docker` without anyone closing and
+  # reopening it by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
