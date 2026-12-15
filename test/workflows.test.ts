@@ -28,18 +28,21 @@ const buildSteps = (f: string): Step[] =>
     Object.values(wf(f).jobs).flatMap((j) => (j.steps ?? []).filter((s) => s.uses?.startsWith('docker/build-push-action@')));
 
 describe('the GitHub workflows', () => {
-    it('runs CI on pull requests and on dispatch, nothing else', () => {
-        expect(Object.keys(wf('ci.yml').on)).toEqual(['pull_request', 'workflow_dispatch']);
+    it('runs CI on pull requests only', () => {
+        expect(Object.keys(wf('ci.yml').on)).toEqual(['pull_request']);
     });
 
-    // The drift PR is opened by the default GITHUB_TOKEN, which cannot raise a
-    // `pull_request` event, so without this dispatch it arrives with none of
-    // its required checks and someone has to close and reopen it by hand.
-    it('lets the drift job ask ci.yml for the PR checks', () => {
+    // A PR opened by the default GITHUB_TOKEN raises no `pull_request` event, so
+    // it arrives without its required checks. Dispatching ci.yml does not help:
+    // those check runs land on the commit but never count for the PR (#770).
+    // The drift PR is opened with a PAT instead, which does raise the event.
+    it('opens the drift PR with the DRIFT_PR_TOKEN PAT, not a dispatch', () => {
         const drift = wf('openapi-drift.yml');
-        expect(drift.permissions?.actions).toBe('write');
+        expect(drift.permissions?.actions).toBeUndefined();
         const steps = Object.values(drift.jobs).flatMap((j) => j.steps ?? []);
-        expect(steps.some((s) => s.run?.includes('gh workflow run ci.yml'))).toBe(true);
+        const pr = steps.find((s) => s.uses?.startsWith('peter-evans/create-pull-request@'));
+        expect(pr?.with?.token).toContain('secrets.DRIFT_PR_TOKEN');
+        expect(steps.some((s) => s.run?.includes('gh workflow run'))).toBe(false);
     });
 
     it('interpolates no expression into a shell script', () => {

@@ -602,12 +602,15 @@ The two catch different halves: the contract test, a field an adapter reads
 that is no longer declared; the typecheck, one that changed shape under a
 mapper. A red run means either; the PR body names the failing entries.
 
-The PR is opened with the default `GITHUB_TOKEN`, which GitHub refuses to let
-raise the `pull_request` event CI listens for. `workflow_dispatch` is the one
-event that token may still raise, so the same job dispatches `ci.yml` against
-the PR branch and the checks arrive on their own. If they are ever missing,
-closing and reopening the PR still brings them. The twelve hand-written
-services are invisible to this check: only a live call catches their drift.
+The PR is opened with `DRIFT_PR_TOKEN`, a repo secret holding a fine-grained
+PAT limited to this repository with read and write on Contents and Pull
+requests. A PR opened with the default `GITHUB_TOKEN` raises no `pull_request`
+event, so CI would never run on it, and dispatching `ci.yml` against the branch
+does not help: those check runs land on the commit but do not count for the PR.
+If the secret is missing or the token has expired, the job falls back to
+`GITHUB_TOKEN` and the PR opens with no checks. Close and reopen it to run CI,
+then renew the token. The twelve hand-written services are invisible to this
+check: only a live call catches their drift.
 
 Two things worth knowing before you touch this:
 
