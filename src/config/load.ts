@@ -217,7 +217,7 @@ export async function loadConfig(
             );
         }
         const seeded = seedConfig();
-        await writeFileAtomic(path, stringify(seeded));
+        await writeFileAtomic(path, stringify(seeded, { lineWidth: 0 }));
         logger.info({ path }, 'created config.yaml, no password set yet');
         return { config: ConfigSchema.parse(seeded), created: true, plaintextOnDisk: [] };
     }

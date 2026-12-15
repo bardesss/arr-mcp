@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -238,6 +238,22 @@ describe('editing and saving', () => {
         expect(text).toContain(`api_key_file: ${JSON.stringify(keyFile)} # mounted secret`);
         expect(text).toContain('api_key: ${ARR_MCP_TEST_SAB_636}');
         expect(text).toContain('timeout_ms: 2000');
+    });
+
+    it('keeps a line past 80 columns on one line when it saves (#773)', async () => {
+        const dir = await freshDir();
+        const keyDir = join(dir, 'a-folder-name-long-enough-to-push-the-api-key-file-line-well-past-eighty-columns');
+        await mkdir(keyDir);
+        const keyFile = join(keyDir, 'key');
+        await writeFile(keyFile, 'the-real-secret\n');
+        const line = `api_key_file: ${JSON.stringify(keyFile)} # mounted secret`;
+        await writeFile(join(dir, 'config.yaml'), `${AUTH_YAML}services:\n  radarr:\n    url: http://radarr:7878\n    ${line}\n`);
+        const { config } = await loadConfig(dir, { persist: false });
+        await saveConfig(dir, updateInstance(config, 'radarr', { timeout_ms: 2000 }), { expected: config });
+
+        const text = await readFile(join(dir, 'config.yaml'), 'utf8');
+        expect(line.length).toBeGreaterThan(80);
+        expect(text).toContain(line);
     });
 });
 
