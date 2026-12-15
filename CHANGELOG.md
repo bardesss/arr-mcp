@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.9.0](https://github.com/bardesss/arr-mcp/compare/v2.8.1...v2.9.0) (2026-12-15)
+
+
+### Features
+
+* find a Lidarr album by title with search_media kind album ([#772](https://github.com/bardesss/arr-mcp/issues/772)) ([a81c9a4](https://github.com/bardesss/arr-mcp/commit/a81c9a42fcdf62c3a885d5999c0e565daa280f28))
+
+
+### Bug Fixes
+
+* **config:** keep long lines whole when saving config.yaml ([#775](https://github.com/bardesss/arr-mcp/issues/775)) ([3a81689](https://github.com/bardesss/arr-mcp/commit/3a8168910ef017e3f023ab5fbd59cce8251434d3)), closes [#773](https://github.com/bardesss/arr-mcp/issues/773)
+* **core:** retry a rename Windows refuses for a moment ([#777](https://github.com/bardesss/arr-mcp/issues/777)) ([5f47312](https://github.com/bardesss/arr-mcp/commit/5f473124720df702c8a03b938c04281f5e75a5be)), closes [#774](https://github.com/bardesss/arr-mcp/issues/774)
+
 ## [2.8.1](https://github.com/bardesss/arr-mcp/compare/v2.8.0...v2.8.1) (2026-12-07)
 
 
