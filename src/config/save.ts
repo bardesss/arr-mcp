@@ -167,6 +167,7 @@ async function writeConfig(configDir: string, next: Config, opts: { expected?: C
     const blocks = value as Record<string, unknown>;
     for (const key of Object.keys(ConfigSchema.shape)) mergeInto(doc, [key], blocks[key]);
 
-    await writeFileAtomic(path, doc.toString());
+    // lineWidth 0: never fold a long line, so lines the edit did not touch stay as written (#773).
+    await writeFileAtomic(path, doc.toString({ lineWidth: 0 }));
 }
 
