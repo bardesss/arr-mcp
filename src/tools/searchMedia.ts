@@ -6,7 +6,7 @@ import { rankTitle, splitYear, unfenced } from '../core/titleMatch.ts';
 import { enrichWithImdb } from '../metadata/enrich.ts';
 import type { ImdbDataset } from '../metadata/imdbDataset.ts';
 import { hasSearch, type SearchHit, type SearchSource, type ServiceAdapter } from '../services/types.ts';
-import { SearchKindSchema, mayHold, type SearchKind } from './mediaKind.ts';
+import { SearchKindSchema, heldKind, mayHold, type SearchKind } from './mediaKind.ts';
 import { titled } from '../core/labels.ts';
 import { withoutDisplay } from '../core/display.ts';
 import { mediaCardsToolMeta, wantsCards, withCards } from '../mcp/apps.ts';
@@ -67,7 +67,17 @@ export type GetSearchResult = {
 const project = (h: SearchHit, detail: DetailLevel): SearchHit => {
     if (detail === 'full') return withoutDisplay(h);
     if (detail === 'minimal') {
-        return { service: h.service, source: h.source, kind: h.kind, id: h.id, title: h.title, ids: h.ids };
+        // An album keeps its artist: two albums can share a title ("Greatest
+        // Hits"), and the artist is what tells them apart without an id lookup.
+        return {
+            service: h.service,
+            source: h.source,
+            kind: h.kind,
+            id: h.id,
+            title: h.title,
+            ids: h.ids,
+            ...(h.kind === 'album' && h.artist !== undefined ? { artist: h.artist } : {})
+        };
     }
     const { seeders: _s, publishDate: _p, display: _d, ...rest } = h;
     return rest;
@@ -119,7 +129,26 @@ async function searchWindow(
     // carry the year and are searched better with it.
     const { title, year } = opts.source === 'indexers' ? { title: opts.query, year: undefined } : splitYear(opts.query);
 
-    const gathered = await gather(asked.map(a => ({ id: a.id, fetch: () => a.search(title, opts.source, opts.kinds?.[0]) })));
+    // `search()` takes a single kind, so a service that tells kinds apart is
+    // asked once per kind it holds: `['artist', 'album']` asks Lidarr twice
+    // rather than for artists alone. One that does not say what it holds
+    // (Seerr answers films and series in one call) is asked once. Without
+    // kinds it is one unfiltered search. A hit two kinds both return is kept
+    // once.
+    const searchKinds = (a: (typeof asked)[number]): (SearchKind | undefined)[] => {
+        const held = (opts.kinds ?? []).filter(k => mayHold(a, k));
+        if (held.length === 0) return [undefined];
+        return heldKind(a) === undefined ? [held[0]] : held;
+    };
+    const searchOne = async (a: (typeof asked)[number]): Promise<SearchHit[]> => {
+        const seen = new Set<string>();
+        const hits = (await Promise.all(searchKinds(a).map(k => a.search(title, opts.source, k)))).flat();
+        return hits.filter(h => {
+            const key = `${h.service}\u0000${h.kind}\u0000${h.id}`;
+            return seen.has(key) ? false : (seen.add(key), true);
+        });
+    };
+    const gathered = await gather(asked.map(a => ({ id: a.id, fetch: () => searchOne(a) })));
     const { degraded, counts } = gathered;
     // Seerr answers films and series alike, so a kind filters what it said too.
     const items = kinds.length === 0 ? gathered.items : gathered.items.filter(h => KINDLESS.has(h.kind) || kinds.includes(h.kind));
