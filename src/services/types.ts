@@ -3,6 +3,7 @@ import type { CleanuparrRule, RuleAction, TorrentFacts, UnmatchedReason } from '
 import type { EpisodeRecord, ItemLocks, MovieRecord } from '../core/episodeMismatch.ts';
 import type { Display } from '../core/display.ts';
 import type { IndexInput, LibraryKind } from '../core/resolver.ts';
+import type { SearchKind } from '../tools/mediaKind.ts';
 import { ServiceError, type ServiceErrorKind } from '../core/errors.ts';
 import { assertVersionSupported } from './versions.ts';
 
@@ -1440,8 +1441,8 @@ export type SearchSource = 'library' | 'discover' | 'indexers';
 export type SearchHit = {
     service: string;
     source: SearchSource;
-    /** `artist` is Lidarr's, and it appears for `source: 'library'` only. */
-    kind: 'movie' | 'series' | 'item' | 'release' | 'artist' | 'book';
+    /** `artist` and `album` are Lidarr's. */
+    kind: 'movie' | 'series' | 'item' | 'release' | 'artist' | 'album' | 'book';
     id: string;
     title: string;
     year?: number;
@@ -1457,6 +1458,11 @@ export type SearchHit = {
     ratings?: Record<string, number>;
     hasFile?: boolean;
     monitored?: boolean;
+    /** An album only: the artist it is under, by name (fenced) and by Lidarr id (set only for an artist already in the library). */
+    artist?: string;
+    artistId?: string;
+    /** An album only: Lidarr's type, such as Album, EP or Single. */
+    albumType?: string;
     indexer?: string;
     sizeBytes?: number;
     seeders?: number;
@@ -1466,8 +1472,12 @@ export type SearchHit = {
 };
 
 export interface SearchCapable {
-    /** Returns [] for a source this service cannot serve, rather than throwing. */
-    search(query: string, source: SearchSource): Promise<SearchHit[]>;
+    /**
+     * Returns [] for a source this service cannot serve, rather than throwing.
+     * `kind` is the caller's narrowing, for a service that holds more than one
+     * thing to search: Lidarr answers `album` with albums and anything else with artists.
+     */
+    search(query: string, source: SearchSource, kind?: SearchKind): Promise<SearchHit[]>;
 }
 
 export const hasSearch = (a: ServiceAdapter): a is ServiceAdapter & SearchCapable =>

@@ -5,6 +5,7 @@ import type { IdentityResolver } from '../src/core/identity.ts';
 import { unfenced } from '../src/core/titleMatch.ts';
 import { ImdbDataset } from '../src/metadata/imdbDataset.ts';
 import type { ServiceAdapter } from '../src/services/types.ts';
+import { LidarrAdapter } from '../src/services/lidarr.ts';
 import { ProwlarrAdapter } from '../src/services/prowlarr.ts';
 import { RadarrAdapter } from '../src/services/radarr.ts';
 import { SeerrAdapter } from '../src/services/seerr.ts';
@@ -58,6 +59,28 @@ const radarr = (body: unknown = LIBRARY) => new RadarrAdapter(keyed(7878), servi
 const prowlarr = () => new ProwlarrAdapter(keyed(9696), serving({ '/api/v1/search': RELEASES }));
 
 describe('search_media', () => {
+    it('asks only Lidarr for an album, and leaves Radarr and Sonarr unasked', async () => {
+        const seen: string[] = [];
+        const recording = (routes: Record<string, unknown>) => {
+            const inner = serving(routes);
+            return (async (input: string | URL | Request) => {
+                seen.push(new URL(input instanceof Request ? input.url : String(input)).pathname);
+                return inner(input);
+            }) as unknown as typeof fetch;
+        };
+        const ALBUM = { id: 7, artistId: 1, title: 'Homework', foreignAlbumId: '9ce6bd57-c5f2-4e13-b1a9-1a3d3f1f4b8c', monitored: true, artist: { id: 1, artistName: 'Daft Punk' } };
+        const adapters = [
+            new RadarrAdapter(keyed(7878), recording({ '/api/v3/movie': LIBRARY })),
+            new SonarrAdapter(keyed(8989), recording({ '/api/v3/series': [] })),
+            new LidarrAdapter(keyed(8686), recording({ '/api/v1/album': [ALBUM] }))
+        ];
+
+        const result = await buildSearchMedia(adapters, { query: 'homework', source: 'library', kinds: ['album'], detail: 'full', limit: 50 });
+
+        expect(result.items.map(i => [i.service, i.kind, i.id])).toEqual([['lidarr', 'album', '7']]);
+        expect(seen).toEqual(['/api/v1/album']);
+    });
+
     it('matches library titles case-insensitively on a substring', async () => {
         const result = await buildSearchMedia([radarr()], {
             query: 'some fil',

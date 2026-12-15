@@ -257,6 +257,63 @@ describe('LidarrAdapter', () => {
             expect(await a.search('homework', 'library')).toEqual([]);
         });
 
+        describe('by album', () => {
+            const ALBUM = {
+                id: 7,
+                artistId: 1,
+                title: 'Homework',
+                foreignAlbumId: '9ce6bd57-c5f2-4e13-b1a9-1a3d3f1f4b8c',
+                releaseDate: '1997-01-20T00:00:00Z',
+                albumType: 'Album',
+                monitored: false,
+                statistics: { trackFileCount: 0 },
+                artist: { id: 1, artistName: 'Daft Punk' }
+            };
+            const OTHER = { ...ALBUM, id: 8, title: 'Discovery', foreignAlbumId: '48117b90-a16e-34ca-a514-19c702df1158' };
+
+            it('finds a library album by title, with the id set_monitoring takes', async () => {
+                const seen: string[] = [];
+                const hits = await adapter({ '/api/v1/album': [ALBUM, OTHER] }, seen).search('homewo', 'library', 'album');
+
+                expect(hits).toHaveLength(1);
+                expect(hits[0]).toMatchObject({
+                    service: 'lidarr',
+                    source: 'library',
+                    kind: 'album',
+                    id: '7',
+                    year: 1997,
+                    ids: { mbid: ALBUM.foreignAlbumId },
+                    artistId: '1',
+                    albumType: 'Album',
+                    hasFile: false,
+                    monitored: false
+                });
+                expect(unfenced(hits[0]?.title ?? '')).toBe('Homework');
+                expect(unfenced(hits[0]?.artist ?? '')).toBe('Daft Punk');
+                expect(seen).toEqual(['/api/v1/album']);
+            });
+
+            it('keys a discovered album it does not hold by its MusicBrainz id', async () => {
+                const lookup = { ...ALBUM, id: 0, artistId: 0, artist: { id: 0, artistName: 'Daft Punk' } };
+                const seen: string[] = [];
+                const [hit] = await adapter({ '/api/v1/album/lookup': [lookup] }, seen).search('homework', 'discover', 'album');
+
+                expect(hit).toMatchObject({ kind: 'album', source: 'discover', id: ALBUM.foreignAlbumId, ids: { mbid: ALBUM.foreignAlbumId } });
+                expect(hit?.monitored).toBeUndefined();
+                expect(hit?.artistId).toBeUndefined();
+                expect(seen).toEqual(['/api/v1/album/lookup']);
+            });
+
+            it('answers no artists, and nothing from the indexers', async () => {
+                const seen: string[] = [];
+                const a = adapter({ '/api/v1/album': [ALBUM], '/api/v1/artist': [ARTIST] }, seen);
+
+                expect(await a.search('daft', 'library', 'album')).toEqual([]);
+                expect(await a.search('homework', 'indexers', 'album')).toEqual([]);
+                expect(seen).toEqual(['/api/v1/album']);
+            });
+        });
+
         it('answers nothing for a source it cannot serve', async () => {
             // Lidarr has no indexer search behind `search_media`; its release
             // search is `get_releases`.

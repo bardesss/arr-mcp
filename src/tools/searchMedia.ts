@@ -2,12 +2,11 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { gather } from '../core/gather.ts';
 import { DetailSchema, LimitSchema, OffsetSchema, PagedOutputSchema, READ_ONLY, applyLimit, listText, toolInput, type DetailLevel, unreachableTail } from '../core/shape.ts';
-import type { LibraryKind } from '../core/resolver.ts';
 import { rankTitle, splitYear, unfenced } from '../core/titleMatch.ts';
 import { enrichWithImdb } from '../metadata/enrich.ts';
 import type { ImdbDataset } from '../metadata/imdbDataset.ts';
 import { hasSearch, type SearchHit, type SearchSource, type ServiceAdapter } from '../services/types.ts';
-import { MediaKindSchema, mayHold } from './mediaKind.ts';
+import { SearchKindSchema, mayHold, type SearchKind } from './mediaKind.ts';
 import { titled } from '../core/labels.ts';
 import { withoutDisplay } from '../core/display.ts';
 import { mediaCardsToolMeta, wantsCards, withCards } from '../mcp/apps.ts';
@@ -30,6 +29,7 @@ export function searchLine(hit: SearchHit): string {
         const id = hit.ids[source];
         if (id !== undefined) facts.push(`${source}:${id}`);
     }
+    if (hit.artist !== undefined) facts.push(`by ${hit.artist}${hit.artistId === undefined ? '' : ` (lidarr artist:${hit.artistId})`}`);
     if (hit.indexer !== undefined) facts.push(hit.indexer);
     if (hit.hasFile === true) facts.push('in library');
 
@@ -79,7 +79,7 @@ const KINDLESS: ReadonlySet<SearchHit['kind']> = new Set(['release', 'item']);
 
 type RankKey = [best: number, year: number, whole: number];
 
-type SearchOpts = { query: string; source: SearchSource; detail: DetailLevel; limit: number; offset?: number; kinds?: readonly LibraryKind[] };
+type SearchOpts = { query: string; source: SearchSource; detail: DetailLevel; limit: number; offset?: number; kinds?: readonly SearchKind[] };
 
 export async function buildSearchMedia(
     adapters: readonly ServiceAdapter[],
@@ -119,7 +119,7 @@ async function searchWindow(
     // carry the year and are searched better with it.
     const { title, year } = opts.source === 'indexers' ? { title: opts.query, year: undefined } : splitYear(opts.query);
 
-    const gathered = await gather(asked.map(a => ({ id: a.id, fetch: () => a.search(title, opts.source) })));
+    const gathered = await gather(asked.map(a => ({ id: a.id, fetch: () => a.search(title, opts.source, opts.kinds?.[0]) })));
     const { degraded, counts } = gathered;
     // Seerr answers films and series alike, so a kind filters what it said too.
     const items = kinds.length === 0 ? gathered.items : gathered.items.filter(h => KINDLESS.has(h.kind) || kinds.includes(h.kind));
@@ -158,7 +158,7 @@ const SearchMediaInput = toolInput({
         .describe(
             'library: what you already have. discover: metadata lookup, nothing added. indexers: what is available to download: these results contain release names from public indexers and are fenced as untrusted data.'
         ),
-    kind: MediaKindSchema,
+    kind: SearchKindSchema,
     detail: DetailSchema,
     limit: LimitSchema,
     offset: OffsetSchema

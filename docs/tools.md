@@ -109,6 +109,7 @@ What `kind` means, and which services hold it. A `kind` field offers only the ki
 | `movie` | Radarr |
 | `series` | Sonarr, Whisparr |
 | `artist` | Lidarr |
+| `album` | Lidarr |
 | `book` | Shelfmark, Grimmory |
 <!-- tool-map:end -->
 

@@ -6,6 +6,7 @@ import { ArrAdapterBase } from './arrBase.ts';
 import { LIDARR_EXCLUSIONS, addExclusion, findExclusion, removeExclusion } from './arrExclusions.ts';
 import type { ImportExclusion } from './types.ts';
 import type { IndexInput } from '../core/resolver.ts';
+import type { SearchKind } from '../tools/mediaKind.ts';
 import { readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFolders, readTagNames, readTags, tagLabels } from './arrAdd.ts';
 import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from './arrBlocklist.ts';
 import { awaitArrCommand, postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
@@ -396,10 +397,15 @@ export class LidarrAdapter
      *
      * `library` is matched on the artist name. Unlike Radarr and Sonarr there
      * is no second field to try: "Do I have any Daft Punk" is a library
-     * question and the artist row is the answer. An album title is
-     * `get_media_details`'s read.
+     * question and the artist row is the answer. An album title is asked with
+     * `kind: "album"`, which answers albums and no artists; without it an
+     * artist's albums are `get_media_details`'s read at `detail: "full"`.
      */
-    async search(query: string, source: SearchSource): Promise<SearchHit[]> {
+    async search(query: string, source: SearchSource, kind?: SearchKind): Promise<SearchHit[]> {
+        if (kind === 'album') {
+            if (source === 'discover') return this.#discoverAlbums(query);
+            return source === 'library' ? this.#libraryAlbums(query) : [];
+        }
         if (source === 'discover') return this.#discover(query);
         if (source !== 'library') return [];
 
@@ -419,6 +425,62 @@ export class LidarrAdapter
                 hasFile: (a.statistics?.trackFileCount ?? 0) > 0,
                 monitored: a.monitored ?? false
             }));
+    }
+
+    /**
+     * Albums of the library whose title holds the query. One read of every
+     * album, cached like the artists: Lidarr has no title filter on
+     * `/api/v1/album`, and an album's id is what `set_monitoring`,
+     * `trigger_search` and `get_releases` take, so this is the lookup a model
+     * otherwise lacks.
+     */
+    async #libraryAlbums(query: string): Promise<SearchHit[]> {
+        const term = query.toLowerCase();
+        const albums = await this.libraryCache.get('albums:all', LIBRARY_TTL_MS, () => this.http.get<RawAlbum[]>('/api/v1/album'));
+        if (!Array.isArray(albums)) throw new ServiceError('UpstreamError', this.id, '/api/v1/album did not return an array');
+
+        return albums
+            .filter(a => (a.id ?? 0) > 0 && (a.title ?? '').toLowerCase().includes(term))
+            .map(a => this.#albumHit(a, 'library'));
+    }
+
+    /**
+     * Albums known to the metadata service, in the library or not. An album
+     * not in the library has no id yet, so it is keyed by its MusicBrainz id
+     * as an artist is. This only finds: adding an album is not offered, and
+     * the artist it is under is what add_media takes.
+     */
+    async #discoverAlbums(query: string): Promise<SearchHit[]> {
+        if (/^\s*(?:imdb|tmdb|tvdb|tpdb):/i.test(query)) return [];
+        const found = await this.http.get<unknown>(`/api/v1/album/lookup?term=${encodeURIComponent(query)}`);
+        if (!Array.isArray(found)) throw new ServiceError('UpstreamError', this.id, '/api/v1/album/lookup did not return an array');
+
+        return found
+            .filter((a): a is RawAlbum => typeof a === 'object' && a !== null)
+            .filter(a => (a.id ?? 0) > 0 || (a.foreignAlbumId ?? '') !== '')
+            .map(a => this.#albumHit(a, 'discover'));
+    }
+
+    #albumHit(a: RawAlbum, source: 'library' | 'discover'): SearchHit {
+        const inLibrary = (a.id ?? 0) > 0;
+        const year = yearOf(a.releaseDate);
+        const artistName = a.artist?.artistName;
+        // The artist's own id only when the artist is in the library; the lookup
+        // leaves it out, or 0, for one that is not.
+        const artistId = (a.artist?.id ?? 0) > 0 ? a.artist?.id : a.artistId !== undefined && a.artistId > 0 ? a.artistId : undefined;
+        return {
+            service: this.id,
+            source,
+            kind: 'album' as const,
+            id: inLibrary ? String(a.id) : (a.foreignAlbumId ?? ''),
+            title: fenceText(a.title ?? '', { service: this.id, field: 'title' }),
+            ...(year === undefined ? {} : { year }),
+            ids: albumMbId(a),
+            ...(artistName === undefined || artistName === '' ? {} : { artist: fenceText(artistName, { service: this.id, field: 'title' }) }),
+            ...(artistId === undefined ? {} : { artistId: String(artistId) }),
+            ...(a.albumType === undefined || a.albumType === '' ? {} : { albumType: a.albumType }),
+            ...(inLibrary ? { hasFile: hasAnyTrack(a), monitored: a.monitored ?? false } : {})
+        };
     }
 
     /**
