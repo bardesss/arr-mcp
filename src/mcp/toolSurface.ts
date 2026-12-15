@@ -84,10 +84,11 @@ export const TOOL_SERVICES: Readonly<Record<string, readonly ServiceId[]>> = {
 };
 
 /** The services that hold each kind. A `kind` field lists only the kinds a configured service holds. */
-export const KIND_SERVICES: Readonly<Record<LibraryKind, readonly ServiceId[]>> = {
+export const KIND_SERVICES: Readonly<Record<LibraryKind | 'album', readonly ServiceId[]>> = {
     movie: ['radarr'],
     series: ['sonarr', 'whisparr'],
     artist: ['lidarr'],
+    album: ['lidarr'],
     book: ['shelfmark', 'grimmory']
 };
 
@@ -196,7 +197,7 @@ export function leanJsonSchema(schema: unknown, io: 'input' | 'output', opts: Su
     }
     if (out[KINDS_KEY] === true) {
         if (Array.isArray(out['enum'])) {
-            const held = (out['enum'] as unknown[]).filter(k => present(KIND_SERVICES[k as LibraryKind] ?? [], opts));
+            const held = (out['enum'] as unknown[]).filter(k => present(KIND_SERVICES[k as LibraryKind | 'album'] ?? [], opts));
             // A stack whose services hold no kind (download clients, Seerr)
             // keeps them all: an empty enum would make the field unwritable.
             if (held.length > 0) out['enum'] = held;
