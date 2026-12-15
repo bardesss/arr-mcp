@@ -31,7 +31,7 @@ export const SearchKindSchema = z
     .meta({ [KINDS_KEY]: true })
     .optional()
     .describe(
-        'What the title is, which is also the service that holds it. [[radarr: `movie`: Radarr.]] [[sonarr|whisparr: `series`: {{and: sonarr=Sonarr; whisparr=Whisparr}}.]] [[lidarr: `artist`: Lidarr, by artist name. `album`: Lidarr, by album title, with the album id that set_monitoring, trigger_search and get_releases take.]] [[shelfmark|grimmory: `book`: {{and: shelfmark=Shelfmark; grimmory=Grimmory}}.]] Pass it when the request names one of those services. Services holding another kind are not asked. Omit for all, except that albums are only searched for `album`.'
+        'What the title is, which is also the service that holds it. [[radarr: `movie`: Radarr.]] [[sonarr|whisparr: `series`: {{and: sonarr=Sonarr; whisparr=Whisparr}}.]] [[lidarr: `artist`: Lidarr, by artist name. `album`: Lidarr, by album title. A library hit\'s `id` is the album id that set_monitoring, trigger_search and get_releases take; a discover hit is keyed by MusicBrainz id, which they do not.]] [[shelfmark|grimmory: `book`: {{and: shelfmark=Shelfmark; grimmory=Grimmory}}.]] Pass it when the request names one of those services. Services holding another kind are not asked. Omit for all, except that albums are only searched for `album`.'
     );
 
 /**
