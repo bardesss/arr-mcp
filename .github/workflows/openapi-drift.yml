@@ -85,8 +85,9 @@ jobs:
           {
             if [ "$CONTRACT" = "success" ] \
             && [ "$TYPECHECK" = "success" ]; then
-              echo "The nightly re-fetch found spec changes, and every field this"
-              echo "project reads is still declared. Additive drift; review and merge."
+              echo "The nightly re-fetch found spec changes. The contract test and the"
+              echo "typecheck both pass against them. Upstream may still have removed"
+              echo "something this project does not use, so read the diff before merging."
             else
               echo "**Upstream shipped a change this project does not survive.**"
               echo
