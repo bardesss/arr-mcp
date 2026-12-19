@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.10.0](https://github.com/bardesss/arr-mcp/compare/v2.9.0...v2.10.0) (2026-12-19)
+
+
+### Features
+
+* add a read-only Tracearr adapter ([#786](https://github.com/bardesss/arr-mcp/issues/786)) ([b82b2f0](https://github.com/bardesss/arr-mcp/commit/b82b2f009ada8acc09583c8b6df177b6f9bd0a20))
+* say what nobody in the household played ([#789](https://github.com/bardesss/arr-mcp/issues/789)) ([8389ebb](https://github.com/bardesss/arr-mcp/commit/8389ebb2503a6c53f42ef4210db86b9fbc53e48d))
+* show play method and transcode reasons in get_playback ([#784](https://github.com/bardesss/arr-mcp/issues/784)) ([373e998](https://github.com/bardesss/arr-mcp/commit/373e9989d28763338bba0f5e3d477d923bcf47e4))
+* show what transcoded and why in get_playback ([#787](https://github.com/bardesss/arr-mcp/issues/787)) ([3350b0d](https://github.com/bardesss/arr-mcp/commit/3350b0d63f3848dc1e2079b52eff5ac144ba97cf))
+
+
+### Bug Fixes
+
+* point to the page each service keeps its API key on ([#791](https://github.com/bardesss/arr-mcp/issues/791)) ([68b226d](https://github.com/bardesss/arr-mcp/commit/68b226d7df1704a8b3a6d06c3d3e8142833d8937))
+
 ## [2.9.0](https://github.com/bardesss/arr-mcp/compare/v2.8.1...v2.9.0) (2026-12-15)
 
 
