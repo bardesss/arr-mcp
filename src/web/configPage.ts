@@ -79,6 +79,29 @@ export function offerableTypes(config: Config): ServiceId[] {
     return SERVICE_IDS_ALPHABETICAL.filter(id => isMultiInstance(id) || !(configured.has(id) || (mediaServersFull && isMediaServer(id))));
 }
 
+/**
+ * Where each service keeps its key. Every note names its service, because
+ * without scripting they all show at once.
+ */
+const KEY_NOTES: readonly { only: readonly ServiceId[]; text: string }[] = [
+    {
+        only: ['radarr', 'sonarr', 'lidarr', 'whisparr', 'prowlarr', 'bazarr', 'seerr'],
+        text: 'Radarr, Sonarr, Lidarr, Whisparr, Prowlarr, Bazarr and Seerr: Settings → General.'
+    },
+    { only: ['cleanuparr'], text: 'Cleanuparr: Settings → Account → API Key.' },
+    { only: ['dispatcharr'], text: 'Dispatcharr: Users, edit the user, API & XC tab.' },
+    { only: ['emby'], text: 'Emby: Manage Emby Server → Advanced → Api Keys.' },
+    { only: ['jellyfin'], text: 'Jellyfin: Dashboard → API Keys.' },
+    { only: ['maintainerr'], text: 'Maintainerr has no key of its own. Fill this in only if a reverse proxy in front of it checks one.' },
+    { only: ['plex'], text: 'Plex: the X-Plex-Token of your own server.' },
+    { only: ['profilarr'], text: 'Profilarr: Settings → Security.' },
+    { only: ['reclaimerr'], text: 'Reclaimerr: an API token from Settings → Integrations.' },
+    { only: ['sabnzbd'], text: 'SABnzbd: Config → General.' },
+    { only: ['shelfmark'], text: 'Shelfmark sets its keys in the environment, and needs none until authentication is on.' },
+    { only: ['suggestarr'], text: 'SuggestArr: Profile → API keys, signed in as an administrator.' },
+    { only: ['tracearr'], text: 'Tracearr: Settings → Data & API → API, signed in as the owner.' }
+];
+
 /** The services that sign in with a password rather than an API key. */
 const PASSWORD_SERVICES: readonly ServiceId[] = SERVICE_IDS.filter(id => secretFieldOf(id) === 'password');
 
@@ -155,6 +178,8 @@ const field = (opts: {
     /** A credential: masked by `.secret` in CSS rather than by `type="password"`,
      *  which is the attribute that invites the autofill in the first place. */
     secret?: boolean;
+    /** In place of `note`: one per group of service types, hidden by the picker as `only` is. */
+    notes?: readonly { only: readonly string[]; text: string }[];
     /** The service types this field belongs to. The add dialog's picker hides it
      *  for every other type; without scripting it simply stays visible. */
     only?: readonly string[];
@@ -181,6 +206,7 @@ const field = (opts: {
     >
     ${opts.usersFor === undefined ? raw('') : html`<datalist id="${opts.id}.options"></datalist>`}
     ${opts.note === undefined ? raw('') : html`<p class="note" id="${opts.id}.note">${opts.note}</p>`}
+    ${(opts.notes ?? []).map(n => html`<p class="note" data-only="${n.only.join(' ')}">${n.text}</p>`)}
 </div>`;
 
 const checkbox = (id: string, name: string, label: string, checked: boolean, disabled = false): SafeHtml =>
@@ -667,7 +693,7 @@ function addDialog(
                 label: 'API key',
                 secret: true,
                 only: keyed,
-                note: "From the service's Settings → General page. Shelfmark sets its keys in the environment, and needs none until authentication is on."
+                notes: KEY_NOTES
             })}
             ${offerable.length === keyed.length
                 ? raw('')

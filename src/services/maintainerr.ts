@@ -25,6 +25,8 @@ import {
     type Window
 } from './types.ts';
 
+const KEY_REMEDY = 'The reverse proxy in front of Maintainerr refused the key. Maintainerr has none of its own, so use the one the proxy checks.';
+
 type RawStatus = { status?: number; version?: string };
 type RawHealth = { status?: string; database?: string };
 export type RawCollection = {
@@ -107,7 +109,7 @@ export class MaintainerrAdapter implements ServiceAdapter, HealthCheckCapable, H
 
     constructor(config: ConfigByService['maintainerr'], fetchImpl: typeof fetch = fetch) {
         // Maintainerr ignores a key; one is sent only for a proxy in front of it that checks one.
-        this.#http = new ServiceHttp(this.id, config, config.api_key === undefined ? noAuth : apiKeyHeader('X-Api-Key', config.api_key), fetchImpl);
+        this.#http = new ServiceHttp(this.id, config, config.api_key === undefined ? noAuth : { ...apiKeyHeader('X-Api-Key', config.api_key), remedy: KEY_REMEDY }, fetchImpl);
     }
 
     async getVersion(): Promise<string> {
