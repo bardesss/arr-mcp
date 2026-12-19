@@ -136,3 +136,10 @@ export function unfence(value: string): string {
         inner.replaceAll('\\u003c', '<').replaceAll('\\u003e', '>')
     );
 }
+
+/**
+ * A codec, container (`mov,mp4,m4a`) or reason as a bare name. They reach the
+ * model outside a fence, and a codec or container comes off a file anyone may
+ * have made, so anything with a space or other prose in it is dropped.
+ */
+export const bareName = (v: unknown): string | undefined => (typeof v === 'string' && /^[\w.,-]{1,40}$/.test(v) ? v : undefined);

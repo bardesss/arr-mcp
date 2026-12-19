@@ -10,7 +10,7 @@ import type { IndexInput } from '../core/resolver.ts';
 import { embyToken } from '../core/auth.ts';
 import { ServiceError } from '../core/errors.ts';
 import { ServiceHttp } from '../core/http.ts';
-import { fenceText } from '../core/fence.ts';
+import { bareName, fenceText } from '../core/fence.ts';
 import { article } from '../core/labels.ts';
 import { logger } from '../core/logger.ts';
 import {
@@ -122,13 +122,6 @@ const ticksToSeconds = (ticks: number | undefined): number | undefined =>
     typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_SECOND) : undefined;
 
 const PLAY_METHODS: Record<string, PlaybackStream['method']> = { DirectPlay: 'direct_play', DirectStream: 'direct_stream', Transcode: 'transcode' };
-
-/**
- * A codec, container (`mov,mp4,m4a`) or reason as a bare name. They reach the
- * model outside a fence, and a codec or container comes off a file anyone may
- * have made, so anything with a space or other prose in it is dropped.
- */
-const bareName = (v: unknown): string | undefined => (typeof v === 'string' && /^[\w.,-]{1,40}$/.test(v) ? v : undefined);
 
 /** The fields that hold a value, so an absent one is left out rather than `undefined`. */
 const present = <T extends object>(fields: T): { [K in keyof T]?: Exclude<T[K], undefined> } =>

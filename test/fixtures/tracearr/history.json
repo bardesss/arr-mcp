@@ -1,0 +1,197 @@
+{
+  "data": [
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 1",
+      "show_title": null,
+      "year": 2020,
+      "started_at": "2026-01-28T00:00:00.000Z",
+      "media_type": "movie",
+      "is_transcode": true,
+      "video_decision": "transcode",
+      "audio_decision": "copy",
+      "source_video_codec": "H264",
+      "source_audio_codec": "AAC",
+      "resolution": "1080p",
+      "product": "Jellyfin Web",
+      "transcode_info": {
+        "speed": 14.7,
+        "reasons": [
+          "ContainerBitrateExceedsLimit"
+        ],
+        "progress": 90.93938721697002,
+        "hwEncoding": "qsv",
+        "hwRequested": true,
+        "streamContainer": "MP4"
+      },
+      "subtitle_info": null,
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    },
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 2",
+      "show_title": "Some Show",
+      "year": 2020,
+      "started_at": "2026-01-27T00:00:00.000Z",
+      "media_type": "episode",
+      "is_transcode": true,
+      "video_decision": "transcode",
+      "audio_decision": "transcode",
+      "source_video_codec": "HEVC",
+      "source_audio_codec": "EAC3",
+      "resolution": "4K",
+      "product": "Jellyfin Web",
+      "transcode_info": {
+        "reasons": [
+          "ContainerNotSupported",
+          "AudioCodecNotSupported",
+          "VideoRangeTypeNotSupported"
+        ],
+        "hwEncoding": "qsv",
+        "hwRequested": true,
+        "streamContainer": "MP4"
+      },
+      "subtitle_info": {
+        "codec": "SUBRIP",
+        "language": "nld"
+      },
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    },
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 3",
+      "show_title": null,
+      "year": 2020,
+      "started_at": "2026-01-26T00:00:00.000Z",
+      "media_type": "movie",
+      "is_transcode": false,
+      "video_decision": "directplay",
+      "audio_decision": "directplay",
+      "source_video_codec": "HEVC",
+      "source_audio_codec": "EAC3",
+      "resolution": "4K",
+      "product": "Wholphin",
+      "transcode_info": null,
+      "subtitle_info": {
+        "codec": "SUBRIP",
+        "language": "nld"
+      },
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    },
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 4",
+      "show_title": "Some Show",
+      "year": 2020,
+      "started_at": "2026-01-25T00:00:00.000Z",
+      "media_type": "episode",
+      "is_transcode": false,
+      "video_decision": "directplay",
+      "audio_decision": "directplay",
+      "source_video_codec": "HEVC",
+      "source_audio_codec": "EAC3",
+      "resolution": "4K",
+      "product": "Wholphin",
+      "transcode_info": null,
+      "subtitle_info": {
+        "codec": "SUBRIP",
+        "language": "nld"
+      },
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    },
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 5",
+      "show_title": "Some Show",
+      "year": 2020,
+      "started_at": "2026-01-24T00:00:00.000Z",
+      "media_type": "episode",
+      "is_transcode": false,
+      "video_decision": "directplay",
+      "audio_decision": "directplay",
+      "source_video_codec": "HEVC",
+      "source_audio_codec": "EAC3",
+      "resolution": "4K",
+      "product": "Wholphin",
+      "transcode_info": null,
+      "subtitle_info": {
+        "codec": "SUBRIP",
+        "language": "nld"
+      },
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    },
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 6",
+      "show_title": "Some Show",
+      "year": 2020,
+      "started_at": "2026-01-23T00:00:00.000Z",
+      "media_type": "episode",
+      "is_transcode": false,
+      "video_decision": "directplay",
+      "audio_decision": "directplay",
+      "source_video_codec": "HEVC",
+      "source_audio_codec": "EAC3",
+      "resolution": "4K",
+      "product": "Wholphin",
+      "transcode_info": null,
+      "subtitle_info": {
+        "codec": "SUBRIP",
+        "language": "nld"
+      },
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    },
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "media_title": "Title 7",
+      "show_title": "Some Show",
+      "year": 2020,
+      "started_at": "2026-01-22T00:00:00.000Z",
+      "media_type": "episode",
+      "is_transcode": false,
+      "video_decision": "directplay",
+      "audio_decision": "directplay",
+      "source_video_codec": "HEVC",
+      "source_audio_codec": "EAC3",
+      "resolution": "4K",
+      "product": "Wholphin",
+      "transcode_info": null,
+      "subtitle_info": {
+        "codec": "SUBRIP",
+        "language": "nld"
+      },
+      "user": {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "server_user_id": "00000000-0000-4000-8002-000000000001",
+        "username": "user1"
+      }
+    }
+  ],
+  "meta": {
+    "nextCursor": null
+  }
+}

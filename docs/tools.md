@@ -1563,7 +1563,8 @@ that differs, or a name that shares nothing with the title.
 
 ## `get_playback`
 
-`scope` picks which of three reads answers the call, and defaults to `active`.
+`scope` picks which read answers the call, and defaults to `active`. `transcodes`
+is offered only with Tracearr configured.
 
 `scope: "active"` (the default): what can be continued, from Jellyfin's
 `/UserItems/Resume`. Each entry carries `percentComplete`, `positionSeconds` and
@@ -1662,6 +1663,34 @@ stored the moment the server counts it watched, and a song too if you opt in
 stored rows. The Plays tab on the Logs page of the config UI shows how many
 plays are kept per media server and user, when each server last synced and the
 newest plays, and can clear the store.
+
+`scope: "transcodes"`: what the media server had to transcode, from
+[Tracearr](configuration.md#tracearr)'s history, films and episodes only. `since`
+sets the period and defaults to 90 days back; the other scopes refuse it.
+`summary` holds the totals:
+
+| Field | Meaning |
+| --- | --- |
+| `plays`, `transcodes`, `directStreams`, `directPlays` | As Tracearr recorded them. A resumed play counts once, by its first session. `unknownMethod` counts plays recorded without a method |
+| `reasons` | Each reason with the transcodes that carry it; one transcode can have several |
+| `videoCodecs`, `audioCodecs`, `resolutions`, `players` | Plays beside transcodes, for the file's codecs and the app that played it |
+| `user` | Whose plays these are. Absent when they are everyone's |
+| `since`, `oldestPlay`, `incomplete` | The period asked for, the oldest play in it, and whether only the newest 2,000 plays were read |
+
+`items` lists the titles that transcoded, most transcodes first, a series as one
+row; its codecs, resolutions and reasons are those of the transcoded plays. Compare
+plays with transcodes before blaming a file: when the same codec also plays
+direct elsewhere, the player is the cause. Tracearr does not record the container
+of a directly played file, so there is no rate per container, only the reasons
+that name it.
+
+The plays are the configured user's. With `allow_other_users` on and no `user`,
+they are everyone's on that media server, as totals without names. The user is
+matched on the id the media server gave them, for Plex on the username. A user
+Tracearr does not know gets a `note`, and an unreachable Tracearr is named in
+`degraded`, so neither reads as "nothing transcoded".
+
+**Unverified live** (Tracearr): the `transcodes` scope on Plex and Emby, and a history longer than one page. It was checked against a Tracearr that watches one Jellyfin, with 79 plays.
 
 Truncation is decided by `limit` (default 50) and reported through `truncated`.
 

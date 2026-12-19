@@ -41,7 +41,7 @@ const EventTypeSchema = z
  * one: `last week` would read as the epoch and keep everything.
  */
 const SINCE_FORMAT = 'must be an ISO 8601 date or time, e.g. "2026-08-01" or "2026-08-01T00:00:00Z"';
-const SinceSchema = z
+export const SinceSchema = z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}/, SINCE_FORMAT)
     .refine(v => Number.isFinite(Date.parse(v)), SINCE_FORMAT)

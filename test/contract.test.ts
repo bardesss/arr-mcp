@@ -1303,6 +1303,16 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v2/public/servers',
                 fixture: 'test/fixtures/tracearr/servers.json',
                 fields: ['tracearr_version', 'data.server_name', 'data.status', 'data.reason', 'data.historical']
+            },
+            {
+                path: '/api/v2/public/users',
+                fixture: 'test/fixtures/tracearr/users.json',
+                fields: ['data.id', 'data.accounts.server_id', 'data.accounts.server_type', 'data.accounts.server_user_id', 'data.accounts.external_user_id', 'data.accounts.username', 'meta.nextCursor']
+            },
+            {
+                path: '/api/v2/public/history',
+                fixture: 'test/fixtures/tracearr/history.json',
+                fields: ['data.media_type', 'data.media_title', 'data.show_title', 'data.year', 'data.started_at', 'data.product', 'data.is_transcode', 'data.video_decision', 'data.audio_decision', 'data.source_video_codec', 'data.source_audio_codec', 'data.resolution', 'data.transcode_info.reasons', 'data.user.server_user_id']
             }
         ]
     },

@@ -522,7 +522,9 @@ off whatever the file says. Needs Tracearr 2.7.0 or newer. Single instance only,
 because one Tracearr records every media server of a household.
 
 `get_stack_health` reports its version and any media server it cannot reach,
-since plays there go unrecorded.
+since plays there go unrecorded. `get_playback` with `scope: "transcodes"` says
+what had to be transcoded and why
+([details](tools.md#get_playback)).
 
 ## Dispatcharr
 

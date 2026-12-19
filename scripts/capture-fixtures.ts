@@ -1553,7 +1553,9 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
     // Behind the owner's bearer key, except /health. Server names and ids become stand-ins.
     tracearr: [
         { name: 'health', path: '/health' },
-        { name: 'servers', path: '/api/v2/public/servers', anonymise: anonymiseTracearrServers }
+        { name: 'servers', path: '/api/v2/public/servers', anonymise: anonymiseTracearrServers },
+        { name: 'users', path: '/api/v2/public/users?pageSize=100', anonymise: anonymiseTracearrUsers },
+        { name: 'history', path: '/api/v2/public/history?pageSize=100', anonymise: anonymiseTracearrHistory }
     ],
     dispatcharr: [
         { name: 'version', path: '/api/core/version/' },
@@ -1670,6 +1672,39 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
 function anonymiseTracearrServers(body: unknown): unknown {
     const b = body as Row & { data?: Row[] };
     return { ...b, data: (b.data ?? []).map((s, i) => ({ ...s, server_id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, server_name: `Server ${i + 1}` })) };
+}
+
+/** Only the fields that link an account to its media server, with stand-ins for every id and name. */
+function anonymiseTracearrUsers(body: unknown): unknown {
+    const b = body as { data?: { accounts?: Row[] }[]; meta?: unknown };
+    const id = (kind: number, n: number) => `00000000-0000-4000-${8000 + kind}-${String(n + 1).padStart(12, '0')}`;
+    return {
+        data: (b.data ?? []).map((u, i) => ({
+            id: id(1, i),
+            username: `user${i + 1}`,
+            accounts: (u.accounts ?? []).map(a => ({ server_id: id(0, 0), server_type: a['server_type'], server_user_id: id(2, i), external_user_id: String(i + 1).padStart(32, '0'), username: `user${i + 1}`, removed_at: null }))
+        })),
+        meta: { nextCursor: null }
+    };
+}
+
+/** How plays were delivered, never who watched what or when: every transcode and five others, titles and dates replaced. */
+function anonymiseTracearrHistory(body: unknown): unknown {
+    const rows = (body as { data?: Row[] }).data ?? [];
+    const kept = [...rows.filter(r => r['is_transcode'] === true).slice(0, 5), ...rows.filter(r => r['is_transcode'] !== true).slice(0, 5)];
+    const keep = ['media_type', 'is_transcode', 'video_decision', 'audio_decision', 'source_video_codec', 'source_audio_codec', 'resolution', 'product', 'transcode_info', 'subtitle_info'];
+    return {
+        data: kept.map((r, i) => ({
+            server_id: '00000000-0000-4000-8000-000000000001',
+            media_title: `Title ${i + 1}`,
+            show_title: r['media_type'] === 'episode' ? 'Some Show' : null,
+            year: 2020,
+            started_at: new Date(Date.UTC(2026, 0, 28 - i)).toISOString(),
+            ...Object.fromEntries(keep.map(k => [k, r[k]])),
+            user: { id: '00000000-0000-4000-8001-000000000001', server_user_id: '00000000-0000-4000-8002-000000000001', username: 'user1' }
+        })),
+        meta: { nextCursor: null }
+    };
 }
 
 /** SuggestArr names the media server's users; the ids and names become stand-ins, kept apart by first sight. */
