@@ -7960,7 +7960,7 @@ export interface paths {
                      * @description New status
                      * @example available
                      */
-                    status: "available" | "partial" | "processing" | "pending" | "unknown" | "deleted";
+                    status: "available" | "partial" | "processing" | "pending" | "unknown";
                 };
                 cookie?: never;
             };
