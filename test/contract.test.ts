@@ -1296,6 +1296,16 @@ const CONTRACTS: Record<string, ServiceContract> = {
             { path: '/api/releases/download', fixture: 'test/fixtures/shelfmark/download.json', fields: ['status'] }
         ]
     },
+    // Captured live from v3.3.3 (2026-12-19). Tracearr serves its OpenAPI at runtime, behind the key.
+    tracearr: {
+        dependencies: [
+            {
+                path: '/api/v2/public/servers',
+                fixture: 'test/fixtures/tracearr/servers.json',
+                fields: ['tracearr_version', 'data.server_name', 'data.status', 'data.reason', 'data.historical']
+            }
+        ]
+    },
     // Hand-written against fixtures captured live from v3.5.0 (2026-11-27). The public /api/v1 serves OpenAPI
     // at runtime; the adapter reads few enough fields that it is not vendored.
     suggestarr: {

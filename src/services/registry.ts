@@ -14,6 +14,7 @@ import { ProfilarrAdapter } from './profilarr.ts';
 import { ReclaimerrAdapter } from './reclaimerr.ts';
 import { MaintainerrAdapter } from './maintainerr.ts';
 import { SuggestarrAdapter } from './suggestarr.ts';
+import { TracearrAdapter } from './tracearr.ts';
 import { ProwlarrAdapter } from './prowlarr.ts';
 import { QbittorrentAdapter } from './qbittorrent.ts';
 import { RadarrAdapter } from './radarr.ts';
@@ -107,5 +108,7 @@ function buildAdapter(instance: ServiceInstance): ServiceAdapter {
             return new WhisparrAdapter(instance.config);
         case 'suggestarr':
             return new SuggestarrAdapter(instance.config);
+        case 'tracearr':
+            return new TracearrAdapter(instance.config);
     }
 }

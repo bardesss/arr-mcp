@@ -251,7 +251,7 @@ does have**, so an answer is never mistaken for one where it had been honoured.
 
 Every tool's name, description and schemas sit in the client's context from the
 moment it connects, before anyone has asked anything. One server in front of
-twenty-three services could spend that budget carelessly, so the bill is measured
+twenty-four services could spend that budget carelessly, so the bill is measured
 (`node scripts/measure-tool-surface.ts` prints it per stack) and capped by the
 tests:
 
@@ -744,9 +744,9 @@ credentials runs beside `config.yaml` and imports `loadConfig`.
 `failures` carries what each service says is wrong with itself. Radarr,
 Sonarr, Whisparr, Lidarr, Prowlarr and Bazarr report their own health checks,
 NZBGet its `systemhealth` alerts (v26 and later), and Cleanuparr, Reclaimerr,
-Maintainerr, Dispatcharr, Shelfmark and SuggestArr their own status (see
-[Dispatcharr](#dispatcharr), [Shelfmark](#shelfmark) and
-[SuggestArr](#suggestarr) below). Grimmory reports unreachable libraries, old
+Maintainerr, Dispatcharr, Shelfmark, SuggestArr and Tracearr their own status (see
+[Dispatcharr](#dispatcharr), [Shelfmark](#shelfmark),
+[SuggestArr](#suggestarr) and [Tracearr](#tracearr) below). Grimmory reports unreachable libraries, old
 Bookdrop files and a newer release (see [Grimmory](#grimmory) below).
 
 Sonarr adds one of its own: a warning, from one read of its naming config, when
@@ -1050,6 +1050,22 @@ this month and in total. The summary line names each enabled job and its limits.
 SuggestArr's API reports no version, so its row in `services` has none.
 
 **Unverified live** (SuggestArr): the delivery-queue read being skipped for a key that is not an administrator.
+
+### Tracearr
+
+With Tracearr configured, its findings say whether plays are being recorded:
+
+| Finding | Level |
+|---|---|
+| Tracearr cannot reach a media server, with a rejected login named as the cause when it is | error |
+| Tracearr has had no recent contact with a media server | warning |
+| No media server is connected to Tracearr | warning |
+
+A server switched to historical in Tracearr is left out: it keeps its history and
+is no longer contacted. These are what Tracearr last saw, so a media server can
+be up for arr-mcp and unreachable for Tracearr.
+
+**Unverified live** (Tracearr): every finding in the table. The server it was tested on had one media server, and it was up.
 
 ### Dispatcharr
 

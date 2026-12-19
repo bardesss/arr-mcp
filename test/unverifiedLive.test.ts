@@ -35,7 +35,8 @@ const DISPLAY: Record<ServiceId, string> = {
     dispatcharr: 'Dispatcharr',
     shelfmark: 'Shelfmark',
     grimmory: 'Grimmory',
-    suggestarr: 'SuggestArr'
+    suggestarr: 'SuggestArr',
+    tracearr: 'Tracearr'
 };
 
 const read = (p: string): string => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');

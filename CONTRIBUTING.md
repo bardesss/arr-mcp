@@ -323,6 +323,16 @@ service in no slot at all is a different product.
 
 **Beside the chain: what playback says about the next download**
 
+- **Tracearr: the plays themselves.** The adapter has shipped, read-only, by
+  maintainer waiver on 2026-12-19, with its health in `get_stack_health`. It
+  missed two checks above: only the maintainer asked for it, and play tracking
+  never passes through the chain `diagnose_media` walks. The waiver rests on the
+  same reason as Tautulli's, next: what transcodes, and what nobody watches,
+  is a reason to change what Radarr and Sonarr keep and download. Jellyfin keeps
+  no record of a past transcode either. What comes next reads its history for
+  that and nothing else: account rules, stream limits and per-person statistics
+  stay out, and another person's plays need `allow_other_users`.
+
 - **Tautulli: help wanted, read-only.** Accepted by maintainer waiver on
   2026-12-19, and not built yet. It misses one check above: watch analytics never
   pass through the chain `diagnose_media` walks. The waiver rests on
@@ -437,7 +447,7 @@ around them.
    `get_library`'s `presence` join reads, because that join needs a single
    counterparty.
 6. **Decide whether it can be configured twice**, and say so in the adapter.
-   Ten of the twenty-three services can be. Copying `plex.ts` gets you
+   Ten of the twenty-four services can be. Copying `plex.ts` gets you
    `readonly id: string = '<type>'`, the *single*-instance shape, which fails
    closed if wrong. Making it multi-instance is four moves:
 
@@ -495,7 +505,7 @@ tasks whose names contain "Refresh", only one of which is the library scan, and
 Jellyfin's task names are localised (a Dutch server returns "Mediabibliotheek
 scannen").
 
-Nine of the twenty-three services publish no usable OpenAPI spec, and five more
+Nine of the twenty-four services publish no usable OpenAPI spec, and six more
 have hand-written adapters anyway, so the adapter interface is defined by us and
 must stay hand-writable. Code generation is an implementation detail inside an
 adapter, never the shape of the contract.
@@ -599,7 +609,8 @@ fixtures captured from 0.33.0 and pins the minor it was written for instead.
 Shelfmark publishes no spec, only a written API page, and is hand-written
 against fixtures captured from v1.6.1. SuggestArr serves OpenAPI at runtime on
 its public `/api/v1`, and its adapter reads few enough fields that it is not
-vendored either, against fixtures captured from v3.5.0. Maintainerr serves
+vendored either, against fixtures captured from v3.5.0. Tracearr serves OpenAPI
+at runtime too, behind its API key, and its adapter reads one route. Maintainerr serves
 OpenAPI only at
 runtime (`/api/swagger-json`), so its adapter is hand-written against fixtures
 captured from 3.33.0. Emby serves its swagger only from the running server, so

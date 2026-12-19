@@ -101,7 +101,9 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     grimmory: '3.5.0',
     // 2.11.0 (2026-08-03) added the public /api/v1 and named API keys, the only routes this adapter
     // reads besides /api/health. Neither reports a version, so this floor goes unchecked on a live server.
-    suggestarr: '2.11.0'
+    suggestarr: '2.11.0',
+    // 2.7.0 (2026-10-07) added /api/v2/public/servers, the one route health and the version come from.
+    tracearr: '2.7.0'
 };
 
 /** Digits only; a build suffix such as Transmission's "(838877323f)" is dropped. */

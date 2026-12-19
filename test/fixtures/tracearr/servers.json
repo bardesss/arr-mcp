@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "server_id": "00000000-0000-4000-8000-000000000001",
+      "server_name": "Server 1",
+      "status": "up",
+      "reason": null,
+      "server_type": "jellyfin",
+      "historical": false,
+      "active_streams": 0,
+      "version": "12.4.0"
+    }
+  ],
+  "tracearr_version": "v3.3.3"
+}

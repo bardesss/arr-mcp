@@ -238,6 +238,18 @@ export const CATALOG: readonly CatalogEntry[] = [
         identify: r => (asObject(jsonObject(r)?.data)?.service === 'SuggestArr' ? matched() : undefined)
     },
     {
+        type: 'tracearr',
+        port: 3000,
+        containerNames: ['tracearr'],
+        // Needs no key. Port 3000 is common and `status: ok` says little, so the
+        // keys only Tracearr reports together are what name it. It gives no version.
+        path: '/health',
+        identify: r => {
+            const o = jsonObject(r);
+            return o !== undefined && o.mode === 'ready' && ['db', 'redis', 'geoip', 'tailscale', 'timescale'].every(k => Object.hasOwn(o, k)) ? matched() : undefined;
+        }
+    },
+    {
         type: 'dispatcharr',
         port: 9191,
         containerNames: ['dispatcharr'],

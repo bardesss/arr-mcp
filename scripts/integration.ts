@@ -43,6 +43,7 @@ import { CleanuparrAdapter } from '../src/services/cleanuparr.ts';
 import { ReclaimerrAdapter } from '../src/services/reclaimerr.ts';
 import { MaintainerrAdapter } from '../src/services/maintainerr.ts';
 import { SuggestarrAdapter } from '../src/services/suggestarr.ts';
+import { TracearrAdapter } from '../src/services/tracearr.ts';
 import { DispatcharrAdapter } from '../src/services/dispatcharr.ts';
 import { ShelfmarkAdapter } from '../src/services/shelfmark.ts';
 import { BOOK_MATCH_THRESHOLD, GrimmoryAdapter } from '../src/services/grimmory.ts';
@@ -1138,6 +1139,25 @@ if (config.services?.suggestarr !== undefined) {
     }
 } else {
     console.log('SKIP suggestarr: not configured.');
+}
+
+/** Tracearr, read only: the key check with its version, and whether it reaches the media servers it records. */
+if (config.services?.tracearr !== undefined) {
+    const started = performance.now();
+    try {
+        const tracearr = new TracearrAdapter(config.services.tracearr);
+        const connection = await tracearr.testConnection();
+        if (!connection.ok) throw new Error(connection.error?.detail ?? 'connection failed');
+        const findings = await tracearr.getFailedHealthChecks();
+        const ms = Math.round(performance.now() - started);
+        console.log(`PASS tracearr ${connection.version ?? '?'}: ${findings.length} finding(s) (${ms}ms)`);
+        passes += 1;
+    } catch (err) {
+        console.error(`FAIL tracearr: ${redactHosts((err as Error).message, hosts)}`);
+        failures += 1;
+    }
+} else {
+    console.log('SKIP tracearr: not configured.');
 }
 
 /**
