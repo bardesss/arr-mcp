@@ -1230,6 +1230,21 @@ export interface CalendarCapable {
 export const hasCalendar = (a: ServiceAdapter): a is ServiceAdapter & CalendarCapable =>
     typeof (a as Partial<CalendarCapable>).getCalendar === 'function';
 
+/**
+ * How a running session is being delivered. The codecs are those of the file
+ * and of the tracks in use; `transcode` is only what the server changed, so a
+ * track it passes through untouched is absent there. `reasons` are the
+ * server's own names, such as `VideoCodecNotSupported`.
+ */
+export type PlaybackStream = {
+    method: 'direct_play' | 'direct_stream' | 'transcode';
+    container?: string;
+    videoCodec?: string;
+    audioCodec?: string;
+    subtitleCodec?: string;
+    transcode?: { container?: string; videoCodec?: string; audioCodec?: string; reasons?: string[] };
+};
+
 export type PlaybackEntry = {
     service: string;
     kind: 'now_playing' | 'resume' | 'next_up' | 'watched' | 'partially_watched';
@@ -1257,6 +1272,8 @@ export type PlaybackEntry = {
     percentComplete?: number;
     lastPlayed?: string;
     device?: string;
+    /** Only on `now_playing` rows, and only where the server names a play method. */
+    stream?: PlaybackStream;
     /**
      * A film history row's release year, for the play-history store only:
      * Plex keeps it on a row whose item is deleted, when nothing else is left

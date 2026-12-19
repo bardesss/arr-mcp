@@ -178,6 +178,10 @@ export function playbackLine(entry: PlaybackEntry): string {
     const facts = [entry.kind, entry.user];
     if (entry.percentComplete !== undefined) facts.push(`${Math.round(entry.percentComplete)}%`);
     if (entry.device !== undefined && entry.device !== '') facts.push(entry.device);
+    if (entry.stream !== undefined) {
+        const reasons = entry.stream.transcode?.reasons;
+        facts.push(`${entry.stream.method.replace('_', ' ')}${reasons === undefined ? '' : ` (${reasons.join(', ')})`}`);
+    }
     // Said on the row: an `activity_log` play is the server's log, not its
     // played flag, and a cleanup tool keyed on that flag will not see it.
     if (entry.source === 'activity_log')
@@ -211,7 +215,7 @@ export function registerGetPlayback(server: McpServer, servers: MediaServers, pl
             title: 'Playback activity',
             annotations: READ_ONLY,
             description:
-                'What a media-server user is watching, has next, or has watched; watch state exists only on the media server. `scope: "active"` (default): now playing and resumable, with position. `"next_up"`: the next unwatched episode of each series in progress. `"history"`: plays newest first, kept by arr-mcp after the server forgets them (a deleted title, an old play); [[jellyfin|emby: on {{or: jellyfin=Jellyfin; emby=Emby}} also plays from its activity log never marked played (an offline client syncing back), tagged `source: "activity_log"`.]] Defaults to the configured user; another needs allow_other_users. With no media server configured every scope is empty and `note` says why: report that rather than saying nothing is playing. Field reference: arr://docs/get_playback.' +
+                'What a media-server user is watching, has next, or has watched; watch state exists only on the media server. `scope: "active"` (default): now playing (direct play or transcode, and why) and resumable, with position. `"next_up"`: the next unwatched episode of each series in progress. `"history"`: plays newest first, kept by arr-mcp after the server forgets them (a deleted title, an old play); [[jellyfin|emby: on {{or: jellyfin=Jellyfin; emby=Emby}} also plays from its activity log never marked played (an offline client syncing back), tagged `source: "activity_log"`.]] Defaults to the configured user; another needs allow_other_users. With no media server configured every scope is empty and `note` says why: report that rather than saying nothing is playing. Field reference: arr://docs/get_playback.' +
                 withBoth(
                     bothIds(servers),
                     'With two media servers configured, `service` picks one; it defaults to the primary. Call once per server for everything playing everywhere.'

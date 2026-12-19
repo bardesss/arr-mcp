@@ -1555,6 +1555,24 @@ that differs, or a name that shares nothing with the title.
 progress, at position zero; those rows are left to `next_up`, so `active` holds
 only what was started.
 
+A `kind: "now_playing"` row from Jellyfin or Emby also carries `stream`, at every
+detail but `minimal`:
+
+| Field | Meaning |
+| --- | --- |
+| `method` | `direct_play`, `direct_stream` or `transcode`. A player reports it with a short delay, so a running transcode overrules a reported direct play |
+| `container`, `videoCodec`, `audioCodec`, `subtitleCodec` | The file, and the audio and subtitle track in use. A track the session does not point at is left out |
+| `transcode.container`, `transcode.videoCodec`, `transcode.audioCodec` | What the server delivers instead. A track passed through untouched is absent |
+| `transcode.reasons` | The server's own reasons, such as `VideoCodecNotSupported` |
+
+It exists only while something plays: neither server keeps it in its activity
+log. It says how this device plays the file, not how another would. Plex rows
+do not carry it.
+
+**Unverified live** (Emby): everything under `transcode`, and the codecs of the
+tracks. The captured session was a direct play, so only `method` and
+`container` are proven.
+
 To find films you are partway through: keep only `kind: "resume"`, keep entries
 with no `seriesTitle`, `season` or `episode` (those three appear only on an
 episode), then compare `percentComplete` yourself: arr-mcp does not filter by
