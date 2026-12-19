@@ -31,11 +31,11 @@ services:
     password: "…"
 ```
 
-All twenty-three service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
+All twenty-four service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
 `prowlarr`, `bazarr`, `jellyfin`, `emby`, `seerr`, `sabnzbd`, `nzbget`,
 `transmission`, `qbittorrent`, `deluge`, `plex`, `profilarr`, `cleanuparr`,
 `reclaimerr`, `maintainerr`, `dispatcharr`, `shelfmark`, `grimmory`,
-`suggestarr`. Configure only what you run. Running more than one torrent
+`suggestarr`, `tracearr`. Configure only what you run. Running more than one torrent
 client at once is supported; their queues merge, each item labelled with the
 client it came from.
 
@@ -506,6 +506,24 @@ request limits and last run, and how many are enabled. `get_history` lists
 the requests it filed, and `diagnose_media` says on the request step that
 SuggestArr requested the title and why, matched on the title's TMDB id.
 
+## Tracearr
+
+```yaml
+services:
+  tracearr:
+    url: http://192.168.1.20:3000
+    api_key: "trr_pub_…"
+```
+
+Generate the key in Tracearr under Settings → Data & API → API, signed in as the
+owner. Tracearr has one kind of key, and it can also stop streams, so treat it
+as a secret; arr-mcp sends only GET requests with it and reads `permissions` as
+off whatever the file says. Needs Tracearr 2.7.0 or newer. Single instance only,
+because one Tracearr records every media server of a household.
+
+`get_stack_health` reports its version and any media server it cannot reach,
+since plays there go unrecorded.
+
 ## Dispatcharr
 
 ```yaml
@@ -650,13 +668,13 @@ which instance you meant. See [writes](writes.md#with-more-than-one-instance-wri
 **Permissions are per instance**: each entry carries its own `permissions`
 block.
 
-**Thirteen services stay single.** Jellyfin, Emby and Plex because each is one
+**Fourteen services stay single.** Jellyfin, Emby and Plex because each is one
 server ([running two](#two-media-servers) is a different thing). Seerr
 because a request carries the identity of the person who made it. Whisparr
 because the one deployment that wants two is V2 beside V3 (Eros), and Eros is a
 different API with no adapter. Profilarr because it owns profile config.
-Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory and
-SuggestArr for the reasons in their own sections.
+Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory,
+SuggestArr and Tracearr for the reasons in their own sections.
 
 Everything else takes a list: Radarr, Sonarr, Lidarr, Bazarr, Prowlarr, SABnzbd,
 NZBGet, Transmission, qBittorrent and Deluge.

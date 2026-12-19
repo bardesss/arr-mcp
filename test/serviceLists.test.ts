@@ -28,6 +28,7 @@ const DISPLAY: Record<ServiceId, string> = {
   shelfmark: 'Shelfmark',
   grimmory: 'Grimmory',
   suggestarr: 'SuggestArr',
+  tracearr: 'Tracearr',
 };
 const NAMES = Object.values(DISPLAY);
 

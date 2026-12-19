@@ -1550,6 +1550,11 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         },
         { name: 'collection-logs', path: captured => maintainerrCollection(captured, 'movie', id => `/api/collections/logs/${id}/content/1?size=100&filter=1`) }
     ],
+    // Behind the owner's bearer key, except /health. Server names and ids become stand-ins.
+    tracearr: [
+        { name: 'health', path: '/health' },
+        { name: 'servers', path: '/api/v2/public/servers', anonymise: anonymiseTracearrServers }
+    ],
     dispatcharr: [
         { name: 'version', path: '/api/core/version/' },
         // Scrubbed in lib/dispatcharrCapture.ts: these bodies hold IPTV provider credentials.
@@ -1660,6 +1665,12 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'installation-stats', path: '/api/v1/installation/stats' }
     ]
 };
+
+/** Server names are whatever the owner typed, and the ids are this install's own. */
+function anonymiseTracearrServers(body: unknown): unknown {
+    const b = body as Row & { data?: Row[] };
+    return { ...b, data: (b.data ?? []).map((s, i) => ({ ...s, server_id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, server_name: `Server ${i + 1}` })) };
+}
 
 /** SuggestArr names the media server's users; the ids and names become stand-ins, kept apart by first sight. */
 const suggestarrUsers = new Map<string, string>();
@@ -1857,7 +1868,7 @@ function strategyFor(id: ServiceId, service: NonNullable<Config['services'][Serv
     if (id === 'plex') return plexToken(key);
     if (id === 'sabnzbd') return queryParamKey('apikey', key);
     if (id === 'bazarr') return apiKeyHeader('X-API-KEY', key);
-    if (id === 'reclaimerr') return apiKeyHeader('Authorization', `Bearer ${key}`);
+    if (id === 'reclaimerr' || id === 'tracearr') return apiKeyHeader('Authorization', `Bearer ${key}`);
     if (id === 'dispatcharr') return apiKeyHeader('X-API-Key', key);
     return apiKeyHeader('X-Api-Key', key);
 }

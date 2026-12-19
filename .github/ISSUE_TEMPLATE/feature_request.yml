@@ -75,6 +75,7 @@ body:
         - label: Shelfmark
         - label: Grimmory
         - label: SuggestArr
+        - label: Tracearr
 
   - type: input
     id: unsupported-service

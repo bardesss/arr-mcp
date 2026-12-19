@@ -668,7 +668,8 @@ describe('what the server says about itself at initialize', () => {
         bazarr: 'Bazarr', jellyfin: 'Jellyfin', emby: 'Emby', seerr: 'Seerr', sabnzbd: 'SABnzbd', nzbget: 'NZBGet',
         transmission: 'Transmission', qbittorrent: 'qBittorrent', deluge: 'Deluge', plex: 'Plex', profilarr: 'Profilarr',
         cleanuparr: 'Cleanuparr', reclaimerr: 'Reclaimerr', maintainerr: 'Maintainerr', dispatcharr: 'Dispatcharr', shelfmark: 'Shelfmark', grimmory: 'Grimmory',
-        suggestarr: 'SuggestArr'
+        suggestarr: 'SuggestArr',
+        tracearr: 'Tracearr'
     };
 
     it('names every service arr-mcp has an adapter for', async () => {
