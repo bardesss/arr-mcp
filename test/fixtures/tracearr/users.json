@@ -1,0 +1,63 @@
+{
+  "data": [
+    {
+      "id": "00000000-0000-4000-8001-000000000001",
+      "username": "user1",
+      "accounts": [
+        {
+          "server_id": "00000000-0000-4000-8000-000000000001",
+          "server_type": "jellyfin",
+          "server_user_id": "00000000-0000-4000-8002-000000000001",
+          "external_user_id": "00000000000000000000000000000001",
+          "username": "user1",
+          "removed_at": null
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000002",
+      "username": "user2",
+      "accounts": [
+        {
+          "server_id": "00000000-0000-4000-8000-000000000001",
+          "server_type": "jellyfin",
+          "server_user_id": "00000000-0000-4000-8002-000000000002",
+          "external_user_id": "00000000000000000000000000000002",
+          "username": "user2",
+          "removed_at": null
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000003",
+      "username": "user3",
+      "accounts": [
+        {
+          "server_id": "00000000-0000-4000-8000-000000000001",
+          "server_type": "jellyfin",
+          "server_user_id": "00000000-0000-4000-8002-000000000003",
+          "external_user_id": "00000000000000000000000000000003",
+          "username": "user3",
+          "removed_at": null
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000004",
+      "username": "user4",
+      "accounts": [
+        {
+          "server_id": "00000000-0000-4000-8000-000000000001",
+          "server_type": "jellyfin",
+          "server_user_id": "00000000-0000-4000-8002-000000000004",
+          "external_user_id": "00000000000000000000000000000004",
+          "username": "user4",
+          "removed_at": null
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "nextCursor": null
+  }
+}

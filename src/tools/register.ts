@@ -9,6 +9,7 @@ import { IdentityResolver } from '../core/identity.ts';
 import type { ServiceInstance } from '../config/instances.ts';
 import { permissionSourceFrom } from '../core/permissions.ts';
 import { SeerrAdapter } from '../services/seerr.ts';
+import { TracearrAdapter } from '../services/tracearr.ts';
 import {
     hasBookMetadata,
     hasBookMetadataIssues,
@@ -200,7 +201,7 @@ export function registerAllTools(server: McpServer, context: ToolContext): void 
     registerGetReleases(server, adapters, library);
     registerGetBlocklist(server, adapters);
     registerGetCalendar(server, adapters);
-    registerGetPlayback(server, context.mediaServers, context.plays);
+    registerGetPlayback(server, context.mediaServers, context.plays, adapters.find((a): a is TracearrAdapter => a instanceof TracearrAdapter));
     registerGetRequests(server, seerr, seerrIdentity);
     registerGetMediaDetails(server, adapters, library, dataset, bothIds(context.mediaServers), context.mediaCards);
     registerGetMetadataIssues(server, context.mediaServers, write.permissions, library, adapters.find(hasBookMetadataIssues));

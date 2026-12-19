@@ -10,6 +10,7 @@ import { Runtime } from '../src/core/runtime.ts';
 import { hashPassword } from '../src/core/session.ts';
 import { EmbyAdapter } from '../src/services/emby.ts';
 import { JellyfinAdapter } from '../src/services/jellyfin.ts';
+import { TracearrAdapter } from '../src/services/tracearr.ts';
 import { LidarrAdapter } from '../src/services/lidarr.ts';
 import { PlexAdapter } from '../src/services/plex.ts';
 import { RadarrAdapter } from '../src/services/radarr.ts';
@@ -531,6 +532,13 @@ describe('the advertised tool surface', () => {
 
     it(`keeps the whole tool list under ${SURFACE_BYTES_CAP} bytes`, async () => {
         expect(Buffer.byteLength(JSON.stringify(await listTools()))).toBeLessThanOrEqual(SURFACE_BYTES_CAP);
+    });
+
+    it('stays under both caps with Tracearr, which adds a scope and a parameter to get_playback', async () => {
+        const tracearr = new TracearrAdapter({ url: 'http://192.0.2.10:3000', api_key: 'k', timeout_ms: 5000, permissions: { safe_write: false, destructive: false } });
+        const tools = await listToolsOf(appWith(config, [tracearr]));
+        expect(tools.find(t => t.name === 'get_playback')?.inputSchema?.properties).toHaveProperty('since');
+        expect(Buffer.byteLength(JSON.stringify(tools))).toBeLessThanOrEqual(SURFACE_BYTES_CAP);
     });
 
     /** Sent with every write tool; the conditional fields arrive in `structuredContent` all the same. */

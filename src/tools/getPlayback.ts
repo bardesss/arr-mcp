@@ -8,6 +8,9 @@ import { NO_MEDIA_SERVER_NOTE, type MediaServerAdapter, type PlaybackEntry, type
 import { bothIds, byMediaServers, pickMediaServer, serviceInput, withBoth, type MediaServers } from './mediaServers.ts';
 import { episodeCode } from '../core/labels.ts';
 import { playsFrom, type PlayHistory } from '../core/playHistory.ts';
+import type { TracearrAdapter } from '../services/tracearr.ts';
+import { SinceSchema } from './getHistory.ts';
+import { buildTranscodes, summarizeTranscodes, transcodeLine } from './transcodes.ts';
 
 type GetPlaybackResult = {
     items: PlaybackEntry[];
@@ -30,15 +33,18 @@ export const UserSchema = z
 
 type PlaybackScope = 'active' | 'next_up' | 'history';
 
-const ScopeSchema = z
-    .enum(['active', 'next_up', 'history'])
-    .default('active')
-    .describe(
+const SCOPES = ['active', 'next_up', 'history'] as const;
+const SCOPE_TEXT =
         '`active` (default): now playing and what can be resumed. `next_up`: the next unwatched episode of every ' +
             "series this user has in progress, your media server's own answer to what to watch next. `history`: " +
             'watched movies and episodes, newest first, including ones the server has since forgotten, on {{or: jellyfin=Jellyfin; emby=Emby; else=Jellyfin}} ' +
-            'also plays its activity log holds that never got marked played, such as an offline client syncing back.'
-    );
+            'also plays its activity log holds that never got marked played, such as an offline client syncing back.';
+const ScopeSchema = z.enum(SCOPES).default('active').describe(SCOPE_TEXT);
+/** `transcodes` is offered only with Tracearr, the one service that keeps how a play was delivered. */
+const TracearrScopeSchema = z
+    .enum([...SCOPES, 'transcodes'])
+    .default('active')
+    .describe(`${SCOPE_TEXT} \`transcodes\`: what had to be transcoded and why, from Tracearr.`);
 
 const project = ({ releaseYear: _store, ...e }: PlaybackEntry, detail: DetailLevel): PlaybackEntry => {
     // `releaseYear` is for the play store's matching, not an answer field.
@@ -190,6 +196,16 @@ export function playbackLine(entry: PlaybackEntry): string {
     return `${name}: ${facts.join(', ')}`;
 }
 
+type PlaybackArgs = {
+    detail: DetailLevel;
+    limit: number;
+    offset: number;
+    user?: string | undefined;
+    scope: PlaybackScope | 'transcodes';
+    service?: string | undefined;
+    since?: string | undefined;
+};
+
 const getPlaybackInput = byMediaServers(ids => toolInput({
     detail: DetailSchema,
     limit: LimitSchema,
@@ -199,7 +215,15 @@ const getPlaybackInput = byMediaServers(ids => toolInput({
     ...serviceInput(ids)
 }));
 
+const getPlaybackTracearrInput = byMediaServers(ids =>
+    getPlaybackInput(ids).extend({
+        scope: TracearrScopeSchema,
+        since: SinceSchema.describe('Only for `scope: "transcodes"`. ISO 8601; defaults to 90 days back.')
+    })
+);
+
 const GetPlaybackOutput = PagedOutputSchema.extend({
+    summary: z.looseObject({}).optional().describe('Totals of `scope: "transcodes"`.'),
     note: z
         .string()
         .optional()
@@ -208,23 +232,40 @@ const GetPlaybackOutput = PagedOutputSchema.extend({
         )
 });
 
-export function registerGetPlayback(server: McpServer, servers: MediaServers, plays?: PlayHistory): void {
+export function registerGetPlayback(server: McpServer, servers: MediaServers, plays?: PlayHistory, tracearr?: TracearrAdapter): void {
     server.registerTool(
         'get_playback',
         {
             title: 'Playback activity',
             annotations: READ_ONLY,
             description:
-                'What a media-server user is watching, has next, or has watched; watch state exists only on the media server. `scope: "active"` (default): now playing (direct play or transcode, and why) and resumable, with position. `"next_up"`: the next unwatched episode of each series in progress. `"history"`: plays newest first, kept by arr-mcp after the server forgets them (a deleted title, an old play); [[jellyfin|emby: on {{or: jellyfin=Jellyfin; emby=Emby}} also plays from its activity log never marked played (an offline client syncing back), tagged `source: "activity_log"`.]] Defaults to the configured user; another needs allow_other_users. With no media server configured every scope is empty and `note` says why: report that rather than saying nothing is playing. Field reference: arr://docs/get_playback.' +
+                'What a media-server user is watching, has next, or has watched; watch state exists only on the media server. `scope: "active"` (default): now playing (direct play or transcode, and why) and resumable, with position. `"next_up"`: the next unwatched episode of each series in progress. `"history"`: plays newest first, kept by arr-mcp after the server forgets them (a deleted title, an old play); [[jellyfin|emby: on {{or: jellyfin=Jellyfin; emby=Emby}} also plays from its activity log never marked played (an offline client syncing back), tagged `source: "activity_log"`.]][[tracearr:  `"transcodes"`: which titles, codecs and players transcoded, and why.]] Defaults to the configured user; another needs allow_other_users. With no media server configured every scope is empty and `note` says why: report that rather than saying nothing is playing. Field reference: arr://docs/get_playback.' +
                 withBoth(
                     bothIds(servers),
                     'With two media servers configured, `service` picks one; it defaults to the primary. Call once per server for everything playing everywhere.'
                 ),
             outputSchema: GetPlaybackOutput,
-            inputSchema: getPlaybackInput(bothIds(servers))
+            inputSchema: tracearr === undefined ? getPlaybackInput(bothIds(servers)) : getPlaybackTracearrInput(bothIds(servers))
         },
-        async ({ detail, limit, offset, user, scope, service }) => {
+        async (args: PlaybackArgs) => {
+            const { detail, limit, offset, user, scope, service, since } = args;
             const chosen = pickMediaServer(servers, service);
+            if (scope === 'transcodes' && tracearr !== undefined) {
+                const result = await buildTranscodes(tracearr, chosen?.adapter, chosen?.identity, {
+                    detail,
+                    limit,
+                    offset,
+                    ...(user === undefined ? {} : { user }),
+                    ...(since === undefined ? {} : { since })
+                });
+                return {
+                    content: [{ type: 'text', text: listText(summarizeTranscodes(result), result.items, transcodeLine) }],
+                    structuredContent: result
+                };
+            }
+            if (scope === 'transcodes' || since !== undefined) {
+                throw new Error('since applies only to scope: "transcodes", which needs Tracearr. Drop it, or ask for that scope.');
+            }
             const result = await buildGetPlayback(chosen?.adapter, chosen?.identity, {
                 detail,
                 limit,
