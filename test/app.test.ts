@@ -541,6 +541,20 @@ describe('the advertised tool surface', () => {
         expect(Buffer.byteLength(JSON.stringify(tools))).toBeLessThanOrEqual(SURFACE_BYTES_CAP);
     });
 
+    it('adds household_played to get_library only with Tracearr and other users allowed, under both caps', async () => {
+        const permissions = { safe_write: false, destructive: false };
+        const tracearr = new TracearrAdapter({ url: 'http://192.0.2.10:3000', api_key: 'k', timeout_ms: 5000, permissions });
+        const listed = async (allow_other_users: boolean) => {
+            const jellyfin = { url: 'http://192.0.2.10:8096', api_key: 'k', timeout_ms: 5000, default_user: 'sam', allow_other_users, permissions };
+            return listToolsOf(appWith({ ...config, services: { jellyfin } } as Config, [tracearr, new JellyfinAdapter(jellyfin)]));
+        };
+        const open = await listed(true);
+        const library = (tools: Advertised[]) => Object.keys(tools.find(t => t.name === 'get_library')?.inputSchema?.properties ?? {});
+        expect(library(open)).toContain('household_played');
+        expect(library(await listed(false))).not.toContain('household_played');
+        expect(Buffer.byteLength(JSON.stringify(open))).toBeLessThanOrEqual(SURFACE_BYTES_CAP);
+    });
+
     /** Sent with every write tool; the conditional fields arrive in `structuredContent` all the same. */
     it('declares only the fields every write result carries', async () => {
         const writes = (await listTools()).filter(t => t.annotations?.readOnlyHint === false);

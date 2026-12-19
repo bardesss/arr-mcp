@@ -16,6 +16,7 @@ import {
     type CrossCheckProfile,
     type CrossCheckSubject
 } from '../src/tools/crossChecks.ts';
+import type { HouseholdPlay, HouseholdPlays, HouseholdRead } from '../src/tools/household.ts';
 import { LibraryLoader } from '../src/tools/library.ts';
 
 type Source<T> = T | Error | Promise<T>;
@@ -30,6 +31,8 @@ type World = {
     degraded?: string[];
     /** A library load that never answers. */
     libraryHangs?: boolean;
+    /** What the household played; an Error for an unreachable Tracearr. */
+    household?: HouseholdRead | Error;
     /** Called with what Reclaimerr was asked. */
     asked?: (kind: string, tmdb: number) => void;
     /** Collects what Seerr was asked: `list`, or `<type>:<tmdb id>` for one title. */
@@ -99,7 +102,11 @@ function libraryFor(world: World): LibraryLoader {
 }
 
 const check = (subject: CrossCheckSubject, profile: CrossCheckProfile, world: World) =>
-    buildCrossChecker(adaptersFor(world), libraryFor(world))(subject, profile);
+    buildCrossChecker(
+        adaptersFor(world),
+        libraryFor(world),
+        world.household === undefined ? undefined : ({ read: () => settle(world.household as HouseholdRead | Error) } as unknown as HouseholdPlays)
+    )(subject, profile);
 
 const subject: CrossCheckSubject = {
     kind: 'movie',
@@ -168,6 +175,35 @@ const item = (extra: Partial<MergedItem> = {}): MergedItem => ({
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+describe('cross-checks: what the household played', () => {
+    const household = (play?: HouseholdPlay): HouseholdRead => ({ since: '2026-10-08', of: () => play, canJudge: () => true });
+
+    it('says on a delete what the household did with the title', async () => {
+        const played = await check(subject, 'delete', { household: household({ plays: 1, lastPlayed: '2026-12-01', finished: false }) });
+        expect(played.warnings).toEqual(['Alien (1979) was started but not finished by someone in the household: 1 play, last on 2026-12-01.']);
+        const none = await check(subject, 'delete', { household: household(), library: item() });
+        expect(none.warnings).toEqual([expect.stringMatching(/^No play of Alien \(1979\) by anyone in the household is recorded since 2026-10-08/)]);
+    });
+
+    it('reports an unreachable Tracearr as not checked, never as nobody played it', async () => {
+        const result = await check(subject, 'delete', { household: new Error('down') });
+        expect(result).toEqual({ warnings: [], unchecked: ['tracearr'] });
+    });
+
+    it('stays silent when the files stay, for a season, and on other writes', async () => {
+        const world = { household: household() };
+        expect((await check({ ...subject, filesStay: true }, 'delete', world)).warnings).toEqual([]);
+        expect((await check({ ...subject, kind: 'series', seasons: [1] }, 'delete', world)).warnings).toEqual([]);
+        expect((await check(subject, 'acquire', world)).warnings).toEqual([]);
+    });
+
+    it('uses the ids the delete itself carries when the library has no row', async () => {
+        const seen: unknown[] = [];
+        await check(subject, 'delete', { household: { ...household(), of: i => void seen.push(i.ids) } });
+        expect(seen[0]).toEqual({ tmdb: 348 });
+    });
 });
 
 describe('cross-checks — delete', () => {

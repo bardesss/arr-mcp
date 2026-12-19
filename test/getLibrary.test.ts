@@ -5,6 +5,7 @@ import { LibraryIndex, type IndexInput, type MergedItem } from '../src/core/reso
 import { IdentityResolver } from '../src/core/identity.ts';
 import { ImdbDataset } from '../src/metadata/imdbDataset.ts';
 import { LibraryLoader } from '../src/tools/library.ts';
+import type { HouseholdPlays, HouseholdRead } from '../src/tools/household.ts';
 import { buildGetLibrary, libraryLine, registerGetLibrary, withoutEmpty } from '../src/tools/getLibrary.ts';
 import { fenceText } from '../src/core/fence.ts';
 import { ServiceError } from '../src/core/errors.ts';
@@ -1282,5 +1283,59 @@ describe('empty media-server series (#535)', () => {
     it('drops it where a service manages the series, which has_file already covers', () => {
         expect(libraryLine(series('both'))).not.toContain('empty folder');
         expect(withoutEmpty(series('both')).playback).not.toHaveProperty('empty');
+    });
+});
+
+describe('get_library household_played', () => {
+    const PLAY = { plays: 3, lastPlayed: '2026-12-01', finished: true };
+    const read: HouseholdRead = { since: '2026-10-08', of: i => (i.ids.tmdb === 1 ? PLAY : undefined), canJudge: i => i.kind === 'movie' && i.ids.tmdb !== undefined };
+    const source = (answer: HouseholdRead | Error) =>
+        ({ read: async () => { if (answer instanceof Error) throw answer; return answer; } }) as unknown as HouseholdPlays;
+    const films = [film({ title: 'Played', ids: { tmdb: 1 } }), film({ title: 'Unplayed', ids: { tmdb: 2 } }), film({ title: 'No ids', ids: {} })];
+    const titles = (r: { items: { title: string }[] }) => r.items.map(i => i.title);
+
+    it('keeps what someone played, with the play on the row', async () => {
+        const result = await buildGetLibrary(loaderOf(films), { ...base, household_played: true }, source(read));
+        expect(result.items).toEqual([expect.objectContaining({ title: 'Played', household: PLAY })]);
+        expect(result.household).toEqual({ since: '2026-10-08', notJudged: 1 });
+    });
+
+    it('keeps what nobody played, leaving out and counting what it cannot judge', async () => {
+        const result = await buildGetLibrary(loaderOf(films), { ...base, household_played: false }, source(read));
+        expect(titles(result)).toEqual(['Unplayed']);
+        expect(result.household).toEqual({ since: '2026-10-08', notJudged: 1 });
+    });
+
+    it('does not call a film unplayed that the media server marks watched', async () => {
+        const seen: IndexInput = { kind: 'movie', title: 'Seen before Tracearr', ids: { tmdb: 2 }, playback: { user: 'Someone', itemId: 'j', watched: true } };
+        expect((await buildGetLibrary(loaderOf([seen]), { ...base, household_played: false }, source(read))).items).toEqual([]);
+        expect((await buildGetLibrary(loaderOf([seen]), { ...base, household_played: true }, source(read))).items).toHaveLength(1);
+    });
+
+    it('refuses instead of listing everything as unplayed while Tracearr cannot be read', async () => {
+        await expect(buildGetLibrary(loaderOf(films), { ...base, household_played: false }, source(new Error('down')))).rejects.toThrow(/household_played needs Tracearr/);
+    });
+
+    it.each(['artist', 'book'] as const)('refuses kind %s', async kind => {
+        await expect(buildGetLibrary(loaderOf(films), { ...base, kind, household_played: false }, source(read))).rejects.toThrow(/films and series/);
+    });
+
+    it('reads nothing from Tracearr without the filter', async () => {
+        expect(titles(await buildGetLibrary(loaderOf(films), base, source(new Error('asked'))))).toHaveLength(3);
+    });
+
+    it('offers the filter only where the household may be read, and says how far back it goes', async () => {
+        const toolOf = (household?: HouseholdPlays) => {
+            const server = new McpServer({ name: 'test', version: '0' });
+            registerGetLibrary(server, loaderOf(films), undefined, [], false, household);
+            return (server as unknown as { _registeredTools: Record<string, { inputSchema: z.ZodType; handler: (a: unknown, c: unknown) => Promise<{ content: { text: string }[] }> }> })._registeredTools.get_library!;
+        };
+        expect(toolOf().inputSchema.safeParse({ household_played: false }).success).toBe(false);
+        const tool = toolOf(source(read));
+        expect(tool.inputSchema.safeParse({ household_played: false }).success).toBe(true);
+        // The refusal names what is accepted, so a parameter missing there is one a model never finds.
+        expect(tool.inputSchema.safeParse({ nonsense: 1 }).error?.message).toMatch(/accepts: .*household_played/);
+        const text = (await tool.handler({ ...base, household_played: false }, {})).content[0]?.text;
+        expect(text).toContain('Plays are known since 2026-10-08; an earlier one is not seen. 1 item(s) could not be matched and are left out.');
     });
 });

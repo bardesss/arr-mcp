@@ -1231,6 +1231,34 @@ Each parameter is described in one sentence in the tool list. The detail
 `missing_from` exclude or rescale, and how they combine) is in the
 `arr://docs/get_library` resource.
 
+### What nobody in the household played
+
+`household_played` is offered with [Tracearr](configuration.md#tracearr)
+configured and `allow_other_users` on for every media server. `true` keeps the
+films and series anyone played or started, `false` those nobody did. It never
+says who. Each row with plays carries `household`:
+
+| Field | Meaning |
+| --- | --- |
+| `plays`, `lastPlayed` | Everyone's plays together, and the last UTC day with one |
+| `finished` | Films: someone saw it to the end |
+| `episodesPlayed`, `episodesFinished` | Series: how many episodes someone started, and saw to the end |
+
+`false` is a list to look at, not proof. Tracearr knows plays only since
+`household.since`, the day its history starts, so a film seen before that day
+looks unplayed unless the media server marks it played, which also counts. A
+title without a tmdb, tvdb or imdb id is in neither answer and counted in
+`household.notJudged`. When Tracearr cannot be read the filter is refused,
+because everything would look unplayed.
+
+The `delete_media` preview says the same about the one title when its files go
+too, and lists `tracearr` as not checked when it cannot be read.
+
+Plex does not take `allow_other_users`, so this is not offered on a stack with
+Plex.
+
+**Unverified live** (Tracearr): household plays on Emby, with two media servers, and on a history older than a few months.
+
 ### The ids a write needs
 
 Every merged record carries, under `acquisition`:
