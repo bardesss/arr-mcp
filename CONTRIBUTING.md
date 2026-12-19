@@ -316,10 +316,25 @@ service in no slot at all is a different product.
   Jellyfin servers arr-mcp already watches get their live TV, so a failing
   playlist or guide is a fault in the stack `get_stack_health` is asked about. That
   precedent does not extend to analytics or other services that merely sit
-  near a media server, which is why Tautulli stays below. Building
+  near a media server; Tautulli, next, has a waiver of its own. Building
   playlists, that is channel profiles, needs its own case: it spends at least
   one new tool against the ceiling, and its writes change what every client of
   that playlist sees.
+
+**Beside the chain: what playback says about the next download**
+
+- **Tautulli: help wanted, read-only.** Accepted by maintainer waiver on
+  2026-12-19, and not built yet. It misses one check above: watch analytics never
+  pass through the chain `diagnose_media` walks. The waiver rests on
+  [#780](https://github.com/bardesss/arr-mcp/issues/780): which files transcode,
+  and why, is a reason to change what Radarr and Sonarr download next, and
+  Plex's own history rows do not say whether a play was transcoded.
+
+  **The scope is narrow.** Reads only, limited to what transcodes and why, and
+  preferably in an existing tool. General watch statistics stay out, and changing
+  a profile stays a separate step. Another person's plays need
+  `allow_other_users`, as they do in `get_playback`. The maintainer runs neither
+  Plex nor Tautulli, so a pull request needs fixtures from a live instance.
 
 **Beside the chain: the books the same stack downloads**
 
@@ -354,8 +369,6 @@ Named and **not** accepted, so nobody spends a weekend finding out:
 - **Readarr.** Archived upstream. Nothing to track.
 - **Chaptarr.** Public since June 2026, so it misses on age alone: a date, not
   a no.
-- **Tautulli.** Plex watch analytics. Real and well-run, and off the chain; it
-  cannot make `diagnose_media` smarter, which makes it a second product.
 - **Recyclarr.** A config sync tool rather than a service with state worth
   asking about. There is no question `diagnose_media` would put to it.
 - **autobrr.** Sits beside the chain rather than on it; it filters releases
