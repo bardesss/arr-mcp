@@ -22,6 +22,7 @@ import {
     type MetadataInspectCapable,
     type MetadataRepairCapable,
     type PlaybackEntry,
+    type PlaybackStream,
     type PlaybackCapable,
     type ScanState,
     type ScanStateCapable,
@@ -96,8 +97,16 @@ type RawSession = {
     UserId?: string;
     UserName?: string;
     DeviceName?: string;
-    NowPlayingItem?: RawItem;
-    PlayState?: { PositionTicks?: number };
+    NowPlayingItem?: RawItem & { Container?: unknown; MediaStreams?: { Type?: string; Codec?: unknown; Index?: number }[] | null };
+    PlayState?: { PositionTicks?: number; PlayMethod?: string | null; AudioStreamIndex?: number | null; SubtitleStreamIndex?: number | null };
+    TranscodingInfo?: {
+        Container?: unknown;
+        VideoCodec?: unknown;
+        AudioCodec?: unknown;
+        IsVideoDirect?: boolean;
+        IsAudioDirect?: boolean;
+        TranscodeReasons?: unknown;
+    } | null;
 };
 type RawItemsPage = { Items?: RawItem[] };
 
@@ -111,6 +120,57 @@ const PAGE_SIZE = 500;
 const MAX_PAGES = 400;
 const ticksToSeconds = (ticks: number | undefined): number | undefined =>
     typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_SECOND) : undefined;
+
+const PLAY_METHODS: Record<string, PlaybackStream['method']> = { DirectPlay: 'direct_play', DirectStream: 'direct_stream', Transcode: 'transcode' };
+
+/**
+ * A codec, container (`mov,mp4,m4a`) or reason as a bare name. They reach the
+ * model outside a fence, and a codec or container comes off a file anyone may
+ * have made, so anything with a space or other prose in it is dropped.
+ */
+const bareName = (v: unknown): string | undefined => (typeof v === 'string' && /^[\w.,-]{1,40}$/.test(v) ? v : undefined);
+
+/** The fields that hold a value, so an absent one is left out rather than `undefined`. */
+const present = <T extends object>(fields: T): { [K in keyof T]?: Exclude<T[K], undefined> } =>
+    Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
+
+/**
+ * The player reports `PlayMethod` at its next check-in, so it can still say
+ * DirectPlay while a transcode it just asked for is running (seen live on
+ * Jellyfin 12.4.0). Jellyfin clears `TranscodingInfo` itself when a player
+ * reports direct play, so where it is present it is the newer of the two. A
+ * track with no index on the session is left out rather than guessed: a film
+ * with two audio tracks would otherwise blame the wrong codec.
+ */
+function streamOf(session: RawSession): PlaybackStream | undefined {
+    const reported = PLAY_METHODS[session.PlayState?.PlayMethod ?? ''];
+    if (reported === undefined) return undefined;
+    const info = session.TranscodingInfo ?? undefined;
+    const remuxed = info?.IsVideoDirect === true && info.IsAudioDirect === true;
+    const method = reported !== 'direct_play' || info === undefined ? reported : remuxed ? 'direct_stream' : 'transcode';
+
+    const tracks = session.NowPlayingItem?.MediaStreams ?? [];
+    const codecAt = (type: string, index: number | null | undefined) =>
+        bareName(tracks.find(t => t.Type === type && t.Index === index && index !== undefined)?.Codec);
+
+    const reasons = Array.isArray(info?.TranscodeReasons) ? info.TranscodeReasons.map(bareName).filter(r => r !== undefined) : [];
+    const transcode = present({
+        container: bareName(info?.Container),
+        videoCodec: info?.IsVideoDirect === true ? undefined : bareName(info?.VideoCodec),
+        audioCodec: info?.IsAudioDirect === true ? undefined : bareName(info?.AudioCodec),
+        reasons: reasons.length === 0 ? undefined : reasons
+    });
+    return {
+        method,
+        ...present({
+            container: bareName(session.NowPlayingItem?.Container),
+            videoCodec: bareName(tracks.find(t => t.Type === 'Video')?.Codec),
+            audioCodec: codecAt('Audio', session.PlayState?.AudioStreamIndex),
+            subtitleCodec: codecAt('Subtitle', session.PlayState?.SubtitleStreamIndex)
+        }),
+        ...(Object.keys(transcode).length === 0 ? {} : { transcode })
+    };
+}
 
 const PLAYED_ITEMS = 'SortBy=DatePlayed&SortOrder=Descending&Filters=IsPlayed&IncludeItemTypes=Episode,Movie&Recursive=true';
 
@@ -397,11 +457,13 @@ export class MediaBrowserAdapter
             .filter(s => s.UserId === user.id && s.NowPlayingItem !== undefined)
             .map(s => {
                 const item = s.NowPlayingItem as RawItem;
+                const stream = streamOf(s);
                 return {
                     ...this.#commonPlayback(user, item),
                     kind: 'now_playing' as const,
                     ...this.#progress(ticksToSeconds(s.PlayState?.PositionTicks), ticksToSeconds(item.RunTimeTicks)),
-                    ...(s.DeviceName === undefined ? {} : { device: s.DeviceName })
+                    ...(s.DeviceName === undefined ? {} : { device: s.DeviceName }),
+                    ...(stream === undefined ? {} : { stream })
                 };
             });
 
