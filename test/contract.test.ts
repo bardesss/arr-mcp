@@ -1313,6 +1313,16 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v2/public/history',
                 fixture: 'test/fixtures/tracearr/history.json',
                 fields: ['data.media_type', 'data.media_title', 'data.show_title', 'data.year', 'data.started_at', 'data.product', 'data.is_transcode', 'data.video_decision', 'data.audio_decision', 'data.source_video_codec', 'data.source_audio_codec', 'data.resolution', 'data.transcode_info.reasons', 'data.user.server_user_id']
+            },
+            {
+                path: '/api/v2/public/watched-media',
+                fixture: 'test/fixtures/tracearr/watched-movies.json',
+                fields: ['data.media_type', 'data.title', 'data.year', 'data.tmdb_id', 'data.tvdb_id', 'data.imdb_id', 'data.watched_state', 'data.plays', 'data.last_watched_day']
+            },
+            {
+                path: '/api/v2/public/watched-media',
+                fixture: 'test/fixtures/tracearr/watched-episodes.json',
+                fields: ['data.show_title', 'data.show_tmdb_id', 'data.show_tvdb_id', 'data.show_imdb_id', 'data.season_number', 'data.episode_number']
             }
         ]
     },

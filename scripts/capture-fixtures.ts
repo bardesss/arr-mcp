@@ -1555,7 +1555,9 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'health', path: '/health' },
         { name: 'servers', path: '/api/v2/public/servers', anonymise: anonymiseTracearrServers },
         { name: 'users', path: '/api/v2/public/users?pageSize=100', anonymise: anonymiseTracearrUsers },
-        { name: 'history', path: '/api/v2/public/history?pageSize=100', anonymise: anonymiseTracearrHistory }
+        { name: 'history', path: '/api/v2/public/history?pageSize=100', anonymise: anonymiseTracearrHistory },
+        { name: 'watched-movies', path: '/api/v2/public/watched-media?media_type=movie&min_state=partial&pageSize=3', anonymise: anonymiseTracearrPlayed },
+        { name: 'watched-episodes', path: '/api/v2/public/watched-media?media_type=episode&min_state=partial&pageSize=3', anonymise: anonymiseTracearrPlayed }
     ],
     dispatcharr: [
         { name: 'version', path: '/api/core/version/' },
@@ -1686,6 +1688,25 @@ function anonymiseTracearrUsers(body: unknown): unknown {
         })),
         meta: { nextCursor: null }
     };
+}
+
+/** Which titles the household played becomes numbered stand-ins; what stays is which fields are filled. */
+function anonymiseTracearrPlayed(body: unknown): unknown {
+    const rows = (body as { data?: Row[] }).data ?? [];
+    const uuid = (n: number) => `00000000-0000-4000-8003-${String(n).padStart(12, '0')}`;
+    const stand = (key: string, value: unknown, i: number): unknown => {
+        if (value === null || ['media_type', 'watched_state', 'plays'].includes(key)) return value;
+        if (key === 'media_id') return uuid(i + 1);
+        if (key === 'show_media_id') return uuid(100);
+        if (key === 'title') return `Title ${i + 1}`;
+        if (key === 'show_title') return 'Some Show';
+        if (key === 'last_watched_day') return `2026-01-${String(28 - i).padStart(2, '0')}`;
+        if (key === 'year') return 2020;
+        if (key === 'imdb_id') return `tt000000${i + 1}`;
+        if (key === 'show_imdb_id') return 'tt0000100';
+        return key.startsWith('show_') ? 100 : i + 1;
+    };
+    return { data: rows.map((r, i) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, stand(k, v, i)]))), meta: { nextCursor: null } };
 }
 
 /** How plays were delivered, never who watched what or when: every transcode and five others, titles and dates replaced. */

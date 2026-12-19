@@ -524,7 +524,10 @@ because one Tracearr records every media server of a household.
 `get_stack_health` reports its version and any media server it cannot reach,
 since plays there go unrecorded. `get_playback` with `scope: "transcodes"` says
 what had to be transcoded and why
-([details](tools.md#get_playback)).
+([details](tools.md#get_playback)). With `allow_other_users` on for every media
+server, `get_library` can filter on what nobody in the household played, and the
+`delete_media` preview says so too
+([details](tools.md#what-nobody-in-the-household-played)).
 
 ## Dispatcharr
 
@@ -968,7 +971,8 @@ On Jellyfin, Emby and Seerr, one admin-scoped API key can answer for anybody, so
 `allow_other_users` decides whether this server will deal in anyone's data but
 `default_user`'s. It governs reading (whose watch state, whose requests) and
 also whether `respond_to_request` and `delete_request` may act on a request
-somebody else made. It defaults to `false`.
+somebody else made. With Tracearr configured it also covers what the household
+played, as totals without names. It defaults to `false`.
 
 Plex has no equivalent: a Plex token is scoped to one account, so there is no
 second user to permit. `services.plex.allow_other_users: true` is refused at

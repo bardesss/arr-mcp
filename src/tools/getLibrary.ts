@@ -16,6 +16,7 @@ import {
 } from '../core/shape.ts';
 import { unfenced } from '../core/titleMatch.ts';
 import { UserSchema } from './getPlayback.ts';
+import { playedOnServer, type HouseholdPlay, type HouseholdPlays, type HouseholdRead } from './household.ts';
 import type { LibraryLoader } from './library.ts';
 import { byMediaServers, withBoth } from './mediaServers.ts';
 import { titled } from '../core/labels.ts';
@@ -94,6 +95,7 @@ type LibraryQuery = {
     has_file?: boolean;
     watched?: boolean;
     watched_by?: string;
+    household_played?: boolean;
     quality?: string;
     library?: string;
     added_since?: string;
@@ -105,7 +107,7 @@ type LibraryQuery = {
 };
 
 type GetLibraryResult = {
-    items: MergedItem[];
+    items: (MergedItem & { household?: HouseholdPlay })[];
     total: number;
     returned: number;
     offset: number;
@@ -119,6 +121,8 @@ type GetLibraryResult = {
      * `source`/`rated`/`unrated` is unaffected.
      */
     ratingCoverage?: { source: RatingSource; rated: number; unrated: number; note?: string };
+    /** Only with `household_played`: how far back plays are known, and how many items had no id to match on. */
+    household?: { since: string; notJudged: number };
     /** Carried from `LibrarySnapshot.note`; a fact about the stack's config, not this call. */
     note?: string;
 };
@@ -498,8 +502,27 @@ export function libraryLine(item: LineItem): string {
     return `${titled(item.title, item.year)}: ${facts.join(', ')}`;
 }
 
-export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery): Promise<GetLibraryResult> {
+/**
+ * Throws when Tracearr cannot be read, as `watched` does without its media
+ * server: every title would otherwise look unplayed, in answer to what can go.
+ */
+async function readHousehold(opts: LibraryQuery, household: HouseholdPlays | undefined): Promise<HouseholdRead | undefined> {
+    if (opts.household_played === undefined) return undefined;
+    if (opts.kind === 'artist' || opts.kind === 'book') {
+        throw new Error('household_played covers films and series only. Drop it, or ask for kind: "movie" or "series".');
+    }
+    try {
+        if (household === undefined) throw new Error('it is not configured for the whole household');
+        return await household.read();
+    } catch (err) {
+        throw new Error(`household_played needs Tracearr, and it could not answer: ${err instanceof Error ? err.message : String(err)}. Without it every title would look unplayed.`, { cause: err });
+    }
+}
+
+export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery, household?: HouseholdPlays): Promise<GetLibraryResult> {
     rejectImpossibleFilters(opts);
+    const played = await readHousehold(opts, household);
+    let notJudged = 0;
 
     const tag = parseTag(opts.tag);
     const { index, degraded: loadDegraded, counts, playbackFrom, note: libraryNote } = await loader.load(opts.watched_by);
@@ -572,8 +595,24 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
         // instance whose list failed) is in neither answer: `!keep` must not
         // call media nothing could have tagged "unprotected".
         if (tag !== undefined && (item.tags === undefined || carriesTag(item, tag.label) === tag.absent)) return false;
+        // Last, so `notJudged` counts only what the other filters kept.
+        if (played !== undefined) {
+            if (item.kind !== 'movie' && item.kind !== 'series') return false;
+            const seen = played.of(item) !== undefined || playedOnServer(item);
+            if (!seen && !played.canJudge(item)) {
+                notJudged += 1;
+                return false;
+            }
+            if (seen !== opts.household_played) return false;
+        }
         return true;
     });
+
+    const shape = (item: MergedItem): GetLibraryResult['items'][number] => {
+        const play = played?.of(item);
+        return { ...project(item, opts.detail, tag !== undefined), ...(play === undefined ? {} : { household: play }) };
+    };
+    const reach = played === undefined ? {} : { household: { since: played.since, notJudged } };
 
     /**
      * A rating is in play for a `min_rating` filter *or* a `sort: 'rating'`;
@@ -592,7 +631,8 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
         const shaped = applyLimit(ordered, opts.limit, opts.offset);
         return {
             ...shaped,
-            items: shaped.items.map(i => project(i, opts.detail, tag !== undefined)),
+            items: shaped.items.map(shape),
+        ...reach,
             degraded,
             counts,
             ...(libraryNote === undefined ? {} : { note: libraryNote })
@@ -623,7 +663,8 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
 
     return {
         ...shaped,
-        items: shaped.items.map(i => project(i, opts.detail, tag !== undefined)),
+        items: shaped.items.map(shape),
+        ...reach,
         degraded,
         counts,
         ratingCoverage: {
@@ -636,7 +677,7 @@ export async function buildGetLibrary(loader: LibraryLoader, opts: LibraryQuery)
     };
 }
 
-const getLibraryInput = byMediaServers(ids => toolInput({
+const libraryInput = (household: boolean) => byMediaServers(ids => toolInput({
     kind: z
         .enum(['movie', 'series', 'artist', 'book'])
         .meta({ [KINDS_KEY]: true })
@@ -697,6 +738,14 @@ const getLibraryInput = byMediaServers(ids => toolInput({
                       'Items this media server reported it does not have.'
                   )
           }),
+    ...(household
+        ? {
+              household_played: z
+                  .boolean()
+                  .optional()
+                  .describe('Films and series anyone on the media server played or started (true) or nobody did (false), from Tracearr; `household.since` is how far back it knows.')
+          }
+        : {}),
     sort: z
         .enum(SORT_FIELDS)
         .optional()
@@ -707,6 +756,9 @@ const getLibraryInput = byMediaServers(ids => toolInput({
     limit: LimitSchema,
     offset: OffsetSchema
 }, { undocumented: ['watched_by'] }));
+
+const getLibraryInput = libraryInput(false);
+const getLibraryHouseholdInput = libraryInput(true);
 
 const getLibraryOutput = byMediaServers(ids => PagedOutputSchema.extend({
     note: z
@@ -731,7 +783,9 @@ export function registerGetLibrary(
     /** Only for the cards' download state, read from the *arrs' queues. */
     adapters: readonly ServiceAdapter[] = [],
     /** `tools.media_cards`. */
-    mediaCards = true
+    mediaCards = true,
+    /** Present only where the config lets arr-mcp read the whole household. */
+    household?: HouseholdPlays
 ): void {
     server.registerTool(
         'get_library',
@@ -746,7 +800,7 @@ export function registerGetLibrary(
                     'With two media servers, `presence`, `playback` and `seasons` describe the primary, and `media_servers` says per server whether it has the item and under which `itemId`; a server missing from that map was not read. The non-primary server is matched on tmdb, tvdb or imdb ids, so an item it holds without any reads `present: false`. Items only the non-primary server has do not appear here; search_media finds them.'
                 ),
             outputSchema: getLibraryOutput(mediaServerIds),
-            inputSchema: getLibraryInput(mediaServerIds)
+            inputSchema: household === undefined ? getLibraryInput(mediaServerIds) : getLibraryHouseholdInput(mediaServerIds)
         },
         async (input, ctx) => {
             const { user, watched_by, ...rest } = input as LibraryQuery & { user?: string };
@@ -755,7 +809,7 @@ export function registerGetLibrary(
             const result = await buildGetLibrary(loader, {
                 ...rest,
                 ...(watchedBy === undefined ? {} : { watched_by: watchedBy })
-            });
+            }, household);
 
             const coverage =
                 result.ratingCoverage === undefined
@@ -772,7 +826,13 @@ export function registerGetLibrary(
             // reader who never opens `structuredContent` actually sees.
             const note = result.note === undefined ? '' : ` ${result.note}`;
 
-            const summary = `${result.returned} of ${result.total} item(s).${coverage}${missing}${note}`;
+            const reach =
+                result.household === undefined
+                    ? ''
+                    : ` Plays are known since ${result.household.since}; an earlier one is not seen.` +
+                      (result.household.notJudged === 0 ? '' : ` ${result.household.notJudged} item(s) could not be matched and are left out.`);
+
+            const summary = `${result.returned} of ${result.total} item(s).${reach}${coverage}${missing}${note}`;
 
             // Same snapshot `buildGetLibrary` just read (cached per user): the
             // items are projected copies, and the index holds their artwork

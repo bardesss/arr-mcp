@@ -206,21 +206,22 @@ type PlaybackArgs = {
     since?: string | undefined;
 };
 
-const getPlaybackInput = byMediaServers(ids => toolInput({
+/** Typed as always present, as `serviceInput` is, so the handler reads a `string | undefined`. */
+const sinceInput = (tracearr: boolean): { since: z.ZodOptional<z.ZodString> } =>
+    (tracearr ? { since: SinceSchema.describe('Only for `scope: "transcodes"`. ISO 8601; defaults to 90 days back.') } : {}) as { since: z.ZodOptional<z.ZodString> };
+
+const playbackInput = (tracearr: boolean) => byMediaServers(ids => toolInput({
     detail: DetailSchema,
     limit: LimitSchema,
     offset: OffsetSchema,
     user: UserSchema,
-    scope: ScopeSchema,
+    scope: tracearr ? TracearrScopeSchema : ScopeSchema,
+    ...sinceInput(tracearr),
     ...serviceInput(ids)
 }));
 
-const getPlaybackTracearrInput = byMediaServers(ids =>
-    getPlaybackInput(ids).extend({
-        scope: TracearrScopeSchema,
-        since: SinceSchema.describe('Only for `scope: "transcodes"`. ISO 8601; defaults to 90 days back.')
-    })
-);
+const getPlaybackInput = playbackInput(false);
+const getPlaybackTracearrInput = playbackInput(true);
 
 const GetPlaybackOutput = PagedOutputSchema.extend({
     summary: z.looseObject({}).optional().describe('Totals of `scope: "transcodes"`.'),

@@ -33,6 +33,7 @@ import { registerGetHistory, type EventLog } from './getHistory.ts';
 import { registerGetIndexers } from './getIndexers.ts';
 import { registerGetInstanceOptions } from './instanceOptions.ts';
 import { registerGetLibrary } from './getLibrary.ts';
+import { HouseholdPlays } from './household.ts';
 import { registerGetMediaDetails } from './getMediaDetails.ts';
 import { registerGetMetadataIssues } from './getMetadataIssues.ts';
 import { registerGetPlayback } from './getPlayback.ts';
@@ -66,6 +67,9 @@ import { registerUpdateMedia } from './updateMedia.ts';
 import type { WriteContext } from './write.ts';
 import { toolUsable, type SurfaceOptions } from '../mcp/toolSurface.ts';
 
+const tracearrOf = (adapters: readonly ServiceAdapter[]): TracearrAdapter | undefined =>
+    adapters.find((a): a is TracearrAdapter => a instanceof TracearrAdapter);
+
 /**
  * Identity resolvers built once, here, rather than inside the per-request
  * server factory: they cache the service's user directory, and rebuilding them
@@ -98,6 +102,8 @@ export type ToolContext = {
     instances: readonly ServiceInstance[];
     /** `tools.media_cards`: build MCP Apps poster cards at all (`mcp/apps.ts`). */
     mediaCards: boolean;
+    /** Present only with Tracearr, and every media server allowing other users. */
+    household: HouseholdPlays | undefined;
     /**
      * The write half. Built once alongside the resolvers rather than per
      * request: `ConfirmTokens` holds the signing key and the spent-token set,
@@ -145,9 +151,12 @@ export function buildToolContext(
               }
     );
 
+    const household = HouseholdPlays.from(tracearrOf(adapters), mediaServers);
+
     return {
         adapters,
         dataset,
+        household,
         instances: listInstances(config),
         mediaCards: config.tools?.media_cards !== false,
         mediaServerIdentity,
@@ -165,7 +174,7 @@ export function buildToolContext(
             confirm,
             audit,
             library,
-            crossChecks: buildCrossChecker(adapters, library)
+            crossChecks: buildCrossChecker(adapters, library, household)
         }
     };
 }
@@ -201,11 +210,11 @@ export function registerAllTools(server: McpServer, context: ToolContext): void 
     registerGetReleases(server, adapters, library);
     registerGetBlocklist(server, adapters);
     registerGetCalendar(server, adapters);
-    registerGetPlayback(server, context.mediaServers, context.plays, adapters.find((a): a is TracearrAdapter => a instanceof TracearrAdapter));
+    registerGetPlayback(server, context.mediaServers, context.plays, tracearrOf(adapters));
     registerGetRequests(server, seerr, seerrIdentity);
     registerGetMediaDetails(server, adapters, library, dataset, bothIds(context.mediaServers), context.mediaCards);
     registerGetMetadataIssues(server, context.mediaServers, write.permissions, library, adapters.find(hasBookMetadataIssues));
-    registerGetLibrary(server, library, bothIds(context.mediaServers), adapters, context.mediaCards);
+    registerGetLibrary(server, library, bothIds(context.mediaServers), adapters, context.mediaCards, context.household);
     registerGetProfileIssues(server, adapters, instances);
     registerSearchMedia(server, adapters, dataset, context.mediaCards);
     registerDiscoverMedia(server, seerr, dataset, { library, mediaServers: context.mediaServers, plays: context.plays });

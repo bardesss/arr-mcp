@@ -324,13 +324,14 @@ service in no slot at all is a different product.
 **Beside the chain: what playback says about the next download**
 
 - **Tracearr: the plays themselves.** The adapter has shipped, read-only, by
-  maintainer waiver on 2026-12-19, with its health in `get_stack_health` and
-  what transcoded in `get_playback`. It
+  maintainer waiver on 2026-12-19, with its health in `get_stack_health`,
+  what transcoded in `get_playback`, and whether anyone played a title in
+  `get_library` and the `delete_media` preview. It
   missed two checks above: only the maintainer asked for it, and play tracking
   never passes through the chain `diagnose_media` walks. The waiver rests on the
   same reason as Tautulli's, next: what transcodes, and what nobody watches,
   is a reason to change what Radarr and Sonarr keep and download. Jellyfin keeps
-  no record of a past transcode either. What comes next reads its history for
+  no record of a past transcode either. It reads its history for
   that and nothing else: account rules, stream limits and per-person statistics
   stay out, and another person's plays need `allow_other_users`.
 
@@ -611,7 +612,7 @@ Shelfmark publishes no spec, only a written API page, and is hand-written
 against fixtures captured from v1.6.1. SuggestArr serves OpenAPI at runtime on
 its public `/api/v1`, and its adapter reads few enough fields that it is not
 vendored either, against fixtures captured from v3.5.0. Tracearr serves OpenAPI
-at runtime too, behind its API key, and its adapter reads three routes. Maintainerr serves
+at runtime too, behind its API key, and its adapter reads four routes. Maintainerr serves
 OpenAPI only at
 runtime (`/api/swagger-json`), so its adapter is hand-written against fixtures
 captured from 3.33.0. Emby serves its swagger only from the running server, so

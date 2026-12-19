@@ -66,7 +66,7 @@ describe('get_playback with two media servers', () => {
 
     it('offers the transcodes scope and since only with Tracearr', async () => {
         const one = { primary: { adapter: server('jellyfin', 'jellyfin').adapter, identity: ident } };
-        const schemaOf = (tools: ReturnType<typeof toolsOf>) => (tools.get_playback as unknown as { inputSchema: { safeParse(v: unknown): { success: boolean } } }).inputSchema;
+        const schemaOf = (tools: ReturnType<typeof toolsOf>) => (tools.get_playback as unknown as { inputSchema: { safeParse(v: unknown): { success: boolean; error?: { message: string } } } }).inputSchema;
         const without = toolsOf(s => registerGetPlayback(s, one));
         const withTracearr = toolsOf(s => registerGetPlayback(s, one, undefined, {} as TracearrAdapter));
         for (const args of [{ scope: 'transcodes' }, { scope: 'transcodes', since: '2026-01-01' }]) {
@@ -74,7 +74,7 @@ describe('get_playback with two media servers', () => {
             expect(schemaOf(withTracearr).safeParse(args).success).toBe(true);
         }
         expect(schemaOf(withTracearr).safeParse({ scope: 'transcodes', since: 'last week' }).success).toBe(false);
-        expect(schemaOf(withTracearr).safeParse({ sort: 'x' }).success).toBe(false);
+        expect(schemaOf(withTracearr).safeParse({ sort: 'x' }).error?.message).toMatch(/accepts: .*since/);
         // Ignoring it would answer a question about a period with plays from outside it.
         await expect(withTracearr.get_playback!.handler({ scope: 'history', since: '2026-01-01', detail: 'standard', limit: 50, offset: 0 }, {})).rejects.toThrow(/since applies only/);
     });
