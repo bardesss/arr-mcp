@@ -28,6 +28,8 @@ import {
 } from './types.ts';
 import { compareVersions, parseVersion } from './versions.ts';
 
+const KEY_REMEDY = 'The API token is wrong or revoked. Create one in Reclaimerr under Settings → Integrations.';
+
 const RECLAIMERR_API = '/api/v1';
 
 export const TESTED_MINOR = '0.6';
@@ -155,7 +157,7 @@ export class ReclaimerrAdapter implements ServiceAdapter, HealthCheckCapable, Hi
     readonly #recentRemovals = cached(READ_TTL_MS, () => this.#removals(daysAgo(REMOVAL_WINDOW_DAYS)));
 
     constructor(config: ConfigByService['reclaimerr'], fetchImpl: typeof fetch = fetch) {
-        this.#http = new ServiceHttp(this.id, config, apiKeyHeader('Authorization', `Bearer ${config.api_key}`), fetchImpl);
+        this.#http = new ServiceHttp(this.id, config, { ...apiKeyHeader('Authorization', `Bearer ${config.api_key}`), remedy: KEY_REMEDY }, fetchImpl);
     }
 
     async getVersion(): Promise<string> {

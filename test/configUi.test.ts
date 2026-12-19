@@ -1047,6 +1047,24 @@ describe('the add dialog', () => {
         expect(only('password')).toEqual(['deluge', 'grimmory', 'nzbget', 'qbittorrent', 'transmission']);
     });
 
+    it('says for each service where its own API key is, one note per service', async () => {
+        await signIn();
+        const page = await everyConfigTab();
+        const field = /data-only="([^"]*)"[^>]*>\s*<label for="add\.api_key"[\s\S]*?<\/div>/.exec(page);
+        const notes = [...(field?.[0] ?? '').matchAll(/<p class="note" data-only="([^"]*)">([^<]*)<\/p>/g)].map(m => ({ only: m[1]!.split(' '), text: m[2]! }));
+        const noteFor = (id: string) => notes.filter(n => n.only.includes(id)).map(n => n.text);
+
+        // A service without a note leaves its reader guessing; one with two gets contradicting answers.
+        for (const id of (field?.[1] ?? '').split(' ')) expect(noteFor(id), id).toHaveLength(1);
+        expect(noteFor('radarr')[0]).toContain('Settings → General');
+        expect(noteFor('tracearr')[0]).toContain('Settings → Data &amp; API → API');
+        expect(noteFor('cleanuparr')[0]).toContain('Settings → Account');
+        expect(noteFor('reclaimerr')[0]).toContain('Settings → Integrations');
+        expect(noteFor('plex')[0]).toContain('X-Plex-Token');
+        // Without scripting every note shows at once, so each has to name its service.
+        for (const n of notes.filter(n => n.only.length === 1)) expect(n.text.toLowerCase()).toContain(n.only[0]);
+    });
+
     it('the add dialog does not call the username optional', async () => {
         await signIn();
         const page = await (await call('/ui/config?tab=services')).text();
