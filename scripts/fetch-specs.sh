@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Re-fetches the vendored OpenAPI documents. Run by `npm run specs:fetch` and
 # nightly by .github/workflows/openapi-drift.yml, which opens a PR when the
-# output changes — so an upstream breaking change arrives as a reviewable diff
+# output changes, so an upstream breaking change arrives as a reviewable diff
 # rather than as a user's bug report (design spec §18).
 set -euo pipefail
 
@@ -9,10 +9,10 @@ cd "$(dirname "$0")/.."
 mkdir -p specs
 
 # Seerr's location was design spec §21.3's open question: it carries Overseerr's
-# spec forward as `seerr-api.yml` on `develop`, and it is YAML rather than JSON —
+# spec forward as `seerr-api.yml` on `develop`, and it is YAML rather than JSON,
 # which is why the normalisation step below is not optional.
 # Whisparr's document declares `info.version: "3.0.0"` while describing the V2,
-# series-shaped API — `/series` and `/episode`, no `/movie`. It is not Eros,
+# series-shaped API: `/series` and `/episode`, no `/movie`. It is not Eros,
 # whose repo split off to Whisparr/Whisparr-Eros and is a separate service id.
 # It is fetched from the latest release rather than from the branch, because
 # Whisparr/Whisparr#1301 deleted the in-tree copy and now publishes the document
@@ -105,4 +105,4 @@ if [ -n "$failed" ]; then
   exit 1
 fi
 
-echo "done — review the diff in specs/ before committing"
+echo "done: review the diff in specs/ before committing"

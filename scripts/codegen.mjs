@@ -3,7 +3,7 @@
 // Two deliberate choices here, both forced by the environment:
 //
 // 1. A Node script rather than a shell loop in package.json. npm runs scripts
-//    through cmd.exe on Windows, where POSIX loop syntax is a syntax error —
+//    through cmd.exe on Windows, where POSIX loop syntax is a syntax error,
 //    and that is the machine this is actually run on.
 //
 // 2. `npx` with an exact version rather than a devDependency.
