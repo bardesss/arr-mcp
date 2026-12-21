@@ -39,6 +39,24 @@ diagnose_media { query: "Blade" }
 It even answers with a service down, and tells you which part it could not
 check rather than guessing across the hole.
 
+## Why not point your agent at the APIs directly?
+
+You can, and for one service it works fine. Across a whole stack, arr-mcp takes
+care of the parts that go wrong:
+
+- **Your API keys stay on the server.** An agent that calls Radarr itself has to
+  hold Radarr's key, which allows everything. Here it gets one MCP token, with
+  its own tier and expiry.
+- **Writes have brakes.** A raw API deletes on the first request. arr-mcp keeps
+  writes off until you allow them per service, shows a preview first and records
+  every attempt.
+- **The ids are already matched.** The same film has a different id in Radarr,
+  Seerr and Jellyfin. arr-mcp joins them, so the agent does not have to work that
+  out again in every conversation.
+- **Answers fit in the context.** A full library from one service can be
+  megabytes of JSON. arr-mcp trims it, pages it and says when something is
+  missing.
+
 ## Why people run it
 
 |  | |
