@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.11.0](https://github.com/bardesss/arr-mcp/compare/v2.10.0...v2.11.0) (2026-12-21)
+
+
+### Features
+
+* count every Plex user's plays when Tracearr is configured ([#795](https://github.com/bardesss/arr-mcp/issues/795)) ([5082bcb](https://github.com/bardesss/arr-mcp/commit/5082bcbcecb7bc9948529619457021bd1e45c935)), closes [#788](https://github.com/bardesss/arr-mcp/issues/788)
+
+
+### Bug Fixes
+
+* mark Cleanuparr's history total as an upper bound when a read stops early ([#792](https://github.com/bardesss/arr-mcp/issues/792)) ([4010a78](https://github.com/bardesss/arr-mcp/commit/4010a78933d0e96e062d7d5c4425f4b61720be69))
+
 ## [2.10.0](https://github.com/bardesss/arr-mcp/compare/v2.9.0...v2.10.0) (2026-12-19)
 
 
