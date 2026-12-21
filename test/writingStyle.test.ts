@@ -24,7 +24,9 @@ const files = [
         .map(name => join(root, 'docs', name)),
     ...['README.md', 'CONTRIBUTING.md', 'RELEASING.md', 'SECURITY.md'].map(name => join(root, name)),
     ...walk(join(root, '.github', 'ISSUE_TEMPLATE')),
-    join(root, 'unraid', 'arr-mcp.xml')
+    join(root, 'unraid', 'arr-mcp.xml'),
+    // The sample data in the committed screenshots.
+    join(root, 'scripts', 'lib', 'uiFixture.ts')
 ];
 
 describe('writing style', () => {
