@@ -102,7 +102,7 @@ const opts = { detail: 'full' as const, limit: 50 };
 
 /**
  * Radarr and Sonarr page their queue and default `pageSize` to 10 when the
- * caller sends none — which is why the captured fixture echoes `"pageSize": 10`.
+ * caller sends none, which is why the captured fixture echoes `"pageSize": 10`.
  * This fake enforces that default, so a request that omits the parameter sees
  * exactly what a real instance would return.
  */
@@ -191,7 +191,7 @@ describe('unknown queue items', () => {
         expect(urls[0]).not.toContain('includeUnknownMovieItems');
     });
 
-    /** The id the *arr knows the download client's item by — what a manual
+    /** The id the *arr knows the download client's item by: what a manual
      *  import is addressed with, and nothing surfaced it. */
     it('carries the download client id', async () => {
         const { impl } = recording([
@@ -381,7 +381,7 @@ describe('get_queue', () => {
     it('reads the whole queue rather than the server default first page', async () => {
         // 25 downloads against a server that hands out 10 unless asked
         // otherwise. Reporting 10 as the queue is not a truncation the caller
-        // can see — `truncated` is decided by applyLimit, which only ever sees
+        // can see: `truncated` is decided by applyLimit, which only ever sees
         // the rows that arrived.
         const result = await buildGetQueue([new RadarrAdapter(keyed(7878), pagingQueue(25))], { detail: 'full', limit: 100 });
         expect(result.total).toBe(25);

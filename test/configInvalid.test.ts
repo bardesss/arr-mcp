@@ -52,7 +52,7 @@ describe('validateConfigText', () => {
     });
 
     // The detail reaches three unauthenticated surfaces (see repair.test.ts),
-    // and the line a syntax error lands on is most often a credential — a
+    // and the line a syntax error lands on is most often a credential: a
     // value holding a `:` is the usual cause. Position, never content.
     it('locates a syntax error without quoting the line it is on', () => {
         const result = validateConfigText(`auth:\n  bearer_token: ${BEARER}\n  api_key: MY-SUPER-SECRET: oops\n`);
@@ -66,7 +66,7 @@ describe('validateConfigText', () => {
 
     // The parser appends the offending source after a colon in a handful of
     // its own messages, and an unresolved alias is a ReferenceError naming the
-    // anchor — neither of which `prettyErrors: false` alone takes out.
+    // anchor, neither of which `prettyErrors: false` alone takes out.
     it.each([
         ['a block scalar header', 'auth:\n  api_key: |MY-SUPER-SECRET\n    x\n'],
         ['an alias', 'auth:\n  api_key: *MY-SUPER-SECRET\n']
@@ -151,8 +151,8 @@ describe('validateConfigText', () => {
     // for the first time is exactly who a strict, refined OAuthSchema most
     // often catches, and that must not cost them the sign-in page too. Three
     // shapes of mistake, because each fails through a different path in
-    // OAuthSchema — an unrecognised key, a missing required field, and a
-    // custom refine — and widening `oauth` to `unknown` must swallow all
+    // OAuthSchema (an unrecognised key, a missing required field, and a
+    // custom refine), and widening `oauth` to `unknown` must swallow all
     // three, not just whichever one happens to be tested.
     it.each([
         ['a misspelled key', '  oauth:\n    issuer: https://auth.example.com\n    jwks_url: https://auth.example.com/jwks.json\n'],

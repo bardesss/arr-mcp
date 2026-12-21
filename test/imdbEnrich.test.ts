@@ -38,7 +38,7 @@ describe('enriching merged library items', () => {
     /**
      * The whole point of the phase. Radarr returns a per-source ratings map,
      * but Sonarr returns one flat value that flattenSeriesRating can only
-     * honestly record as tvdb — so `MergedRatings.imdb` was unreachable for a
+     * honestly record as tvdb, so `MergedRatings.imdb` was unreachable for a
      * series by every path there was.
      */
     it('gives a series an IMDb rating, which no service in the stack can supply', () => {
@@ -107,7 +107,7 @@ describe('enriching search hits', () => {
 
 /**
  * The wiring, end to end. The unit tests above prove the function; this
- * proves it is actually reached — enrichment lives in `LibraryLoader` so
+ * proves it is actually reached: enrichment lives in `LibraryLoader` so
  * `get_library`, `get_media_details` and `diagnose` cannot disagree about a
  * rating, and that only holds if the loader really applies it.
  */

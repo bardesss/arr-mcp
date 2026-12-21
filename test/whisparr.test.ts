@@ -15,7 +15,7 @@ const V2 = { appName: 'Whisparr', version: '2.2.0.108', instanceName: 'Whisparr'
 const EROS = { appName: 'Whisparr', version: '3.4.0.1387', instanceName: 'Whisparr' };
 
 /**
- * Dated by `releaseDate`, with no `airDateUtc` and no `episodeNumber` — the
+ * Dated by `releaseDate`, with no `airDateUtc` and no `episodeNumber`: the
  * shape a live 2.2.0.108 returns.
  */
 const CALENDAR = [
@@ -59,7 +59,7 @@ describe('WhisparrAdapter', () => {
     /**
      * The whole reason V2 and Eros are separate service ids. Nothing in the URL
      * or the credential distinguishes them, and `assertVersionSupported` only
-     * has a floor — Eros is 3.x, above it — so without this an Eros instance
+     * has a floor (Eros is 3.x, above it), so without this an Eros instance
      * connects cleanly and fails later on a `/series` route it does not serve.
      */
     it('refuses an Eros instance by name rather than failing later on /series', async () => {
@@ -80,7 +80,7 @@ describe('WhisparrAdapter', () => {
 
     /**
      * `readSonarrCalendar` drops every row missing the field it dates by, so
-     * the Sonarr default would return an empty calendar here — no error, no
+     * the Sonarr default would return an empty calendar here: no error, no
      * rows, nothing to notice. This is the test that fails if the date field
      * argument is ever dropped.
      */
@@ -92,7 +92,7 @@ describe('WhisparrAdapter', () => {
 
         expect(entries).toHaveLength(2);
         expect(entries[0]?.date).toBe('2026-09-02');
-        // Fenced, like every other title crossing this boundary — asserted by
+        // Fenced, like every other title crossing this boundary, asserted by
         // containment so the test does not pin the fence's wording.
         expect(entries[0]?.seriesTitle).toContain('Site 1');
     });

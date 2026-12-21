@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The template is a fourth copy of facts the Dockerfile already states — port,
- * config path, image name — and nothing in a normal change would notice it
+ * The template is a fourth copy of facts the Dockerfile already states (port,
+ * config path, image name), and nothing in a normal change would notice it
  * drifting. An Unraid user finds out by installing a container whose WebUI
  * button opens a closed port.
  *
@@ -50,8 +50,8 @@ describe('the Unraid Community Applications template', () => {
     /**
      * The values deliberately differ from the Dockerfile's 1000:1000: Unraid's
      * appdata share is owned by `nobody:users`, so a container running as 1000
-     * cannot write its own config. What must not drift is the variable *names*
-     * — the entrypoint is what makes them work at all.
+     * cannot write its own config. What must not drift is the variable *names*:
+     * the entrypoint is what makes them work at all.
      */
     it('declares the ownership variables the entrypoint honours, at Unraid ids', () => {
         const entrypoint = read('docker-entrypoint.sh');

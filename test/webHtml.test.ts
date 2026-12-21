@@ -148,8 +148,8 @@ describe('grouping the disks a stack reports', () => {
     /**
      * Not every service has byte precision to report.
      *
-     * SABnzbd returns disk space as gigabytes in a string — `arrRatings`' sibling
-     * comment in `sabnzbd.ts` records a live 5.0.4 answering `"4711.95"` — so its
+     * SABnzbd returns disk space as gigabytes in a string: `arrRatings`' sibling
+     * comment in `sabnzbd.ts` records a live 5.0.4 answering `"4711.95"`, so its
      * quantum is 0.01 GB, about 10.7 MB. The *arrs return exact byte counts. The
      * same filesystem therefore arrives from the two of them several megabytes
      * apart, `humanBytes` rounds both to `4.6 TB`, and a reader sees one disk

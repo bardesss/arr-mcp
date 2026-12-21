@@ -4,7 +4,7 @@ import { expect } from 'vitest';
  * Design spec §17 asks for a token budget per tool response, so §12's shaping
  * discipline is mechanical rather than aspirational.
  *
- * Every tokenizer is a proxy here — each client model tokenizes differently —
+ * Every tokenizer is a proxy here: each client model tokenizes differently,
  * so this uses serialized bytes with a documented ratio rather than a
  * multi-megabyte dependency that looks precise and is not. What matters is
  * that the number is stable and that a shaping regression makes it jump.

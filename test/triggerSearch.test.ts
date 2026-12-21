@@ -100,7 +100,7 @@ describe('SonarrAdapter.triggerSearch', () => {
 
     // These two payloads are spec-derived, not verified against a live
     // Sonarr: posting one runs a real search on the user's stack, and Sonarr
-    // accepts a command matching nothing and reports success — a probe
+    // accepts a command matching nothing and reports success, so a probe
     // cannot tell a right field name from a wrong one.
     it('posts SeasonSearch with the series id and season number for a season target', async () => {
         const { impl, sent } = recordingFetch({ '/api/v3/command': { id: 100, name: 'SeasonSearch' } });
@@ -246,7 +246,7 @@ describe('trigger_search', () => {
 
     it('refuses a configured service that has no search to trigger', async () => {
         // Present in the adapter list, so this exercises the capability check
-        // rather than falling through to "not configured" — two different
+        // rather than falling through to "not configured": two different
         // refusals with two different remedies.
         const jellyfin = {
             id: 'jellyfin' as ServiceId,
@@ -409,7 +409,7 @@ describe('trigger_search scope', () => {
     });
 
     // The token is bound to `args`, so a token issued for one scope must not
-    // authorise a write with a different one — a season-2 token replayed
+    // authorise a write with a different one: a season-2 token replayed
     // against a whole-series call is the scope-conflation failure this task
     // exists to prevent, now caught by the confirm handshake instead of Sonarr.
     it('does not let a token issued for one season apply to a whole-series search', async () => {

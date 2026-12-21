@@ -54,7 +54,7 @@ describe('readArrWanted', () => {
 
     // The bug this warns about: Sonarr's own `id` on a wanted row is the
     // episode id, not the series id. trigger_search and get_media_details
-    // both take a series id — handing back the episode's would be a write
+    // both take a series id: handing back the episode's would be a write
     // against the wrong thing.
     it('returns the series id, not the episode id', async () => {
         const [item] = await wanted(

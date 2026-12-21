@@ -5,7 +5,7 @@ import { ImdbDataset } from '../src/metadata/imdbDataset.ts';
 import { parseRatings, parseTitles } from '../src/metadata/ingest.ts';
 
 /**
- * Parsing IMDb's dumps, against hand-written fixtures in the real format —
+ * Parsing IMDb's dumps, against hand-written fixtures in the real format:
  * tab separated, `\N` for absent, a header row on top.
  */
 
@@ -20,7 +20,7 @@ let db: ImdbDataset;
 afterEach(() => db?.close());
 
 describe('parsing the dumps', () => {
-    /** Detected by position, not by matching the literal string `tconst` —
+    /** Detected by position, not by matching the literal string `tconst`,
      *  which would silently ingest the header the day IMDb capitalises it. */
     it('skips the header row rather than ingesting it as a title', () => {
         expect(titles().map(t => t.tconst)).not.toContain('tconst');
@@ -88,7 +88,7 @@ describe('loading a parsed dump', () => {
 
         expect(db.ratingsFor(['tt0903747']).get('tt0903747')).toBe(9.5);
         // Of the fixture's five rows: the short and the titleless one never
-        // parse, and Shawshank has no rating — so two survive.
+        // parse, and Shawshank has no rating, so two survive.
         expect(db.status().titles).toBe(2);
         expect(db.discover({ kind: 'movie', genre: 'Crime', limit: 10 }).map(h => h.title)).toEqual([
             'The Godfather'

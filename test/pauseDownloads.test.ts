@@ -611,7 +611,7 @@ function sabFetch(paused: { value: boolean } = { value: false }): typeof fetch {
     }) as unknown as typeof fetch;
 }
 
-// `instancesOf` deliberately ignores `name` — almost every test here wants a
+// `instancesOf` deliberately ignores `name`: almost every test here wants a
 // single unnamed instance. This reads it when present, so a config built as
 // `{ ...keyed(port), name: 'spare' }` produces the qualified id its adapter
 // actually carries, without growing that shared helper to cover a case it was
@@ -1235,7 +1235,7 @@ describe('pause_downloads', () => {
 
     it('refuses a configured service that is not a download client', async () => {
         // Radarr *is* configured here, so this is the capability refusal
-        // rather than the not-configured one — and it has to name the clients
+        // rather than the not-configured one, and it has to name the clients
         // that can be paused, or "radarr cannot be paused" leaves the caller
         // nowhere to go.
         const h = harness({

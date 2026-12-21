@@ -198,7 +198,7 @@ describe('instance join', () => {
     });
 
     it('resolves the url from the instance config when the adapter itself carries none', () => {
-        // Real ServiceAdapters carry no url — this is the path they actually
+        // Real ServiceAdapters carry no url: this is the path they actually
         // take. Both names differ from Profilarr's, so only the host resolved
         // via `instances` can pick out the right one; this fails against a
         // name-only fallback.
@@ -259,7 +259,7 @@ describe('remedy', () => {
 });
 
 /**
- * Never called — its only job is to fail `npm run typecheck` if `instances`
+ * Never called: its only job is to fail `npm run typecheck` if `instances`
  * ever becomes optional again. Omitting it silently reverts `matchArr` to
  * name-only matching, the bug this branch already had to fix once.
  */

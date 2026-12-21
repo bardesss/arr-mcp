@@ -142,7 +142,7 @@ describe('get_releases', () => {
     });
 
     // `full` is documented as intentionally the biggest response on the
-    // surface — see the tool description — so the budget guarantee is
+    // surface (see the tool description), so the budget guarantee is
     // asserted at `standard`, the actual default a caller gets without
     // opting into the larger one.
     it('stays within its token budget at the absolute maximum, at the default detail level', async () => {

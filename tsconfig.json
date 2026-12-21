@@ -13,7 +13,7 @@
 
     // Source imports carry explicit .ts extensions so Node's native type
     // stripping can run them directly (`npm run dev`); tsc rewrites them to
-    // .js on emit. Both flags are needed together — allowImportingTsExtensions
+    // .js on emit. Both flags are needed together: allowImportingTsExtensions
     // alone forbids emitting.
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,

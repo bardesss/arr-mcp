@@ -11,7 +11,7 @@ import { unfenced } from '../src/core/titleMatch.ts';
 
 // Production adapters fence every title before it reaches the resolver
 // (radarr.ts and sonarr.ts write it as `<service>.title`, mediaBrowser.ts as
-// `jellyfin.Name`) — bare-string fixtures are what let the search tiebreak
+// `jellyfin.Name`): bare-string fixtures are what let the search tiebreak
 // bug (fixed alongside these factories) hide from every existing test.
 // These factories fence too, so the merge and search tests below exercise
 // what the resolver actually receives.
@@ -104,8 +104,8 @@ describe('LibraryIndex merging', () => {
 
     it('fuses two already-separate groups when a later record bridges them on different ids', () => {
         // A Radarr record known only by tmdb, a duplicate Jellyfin library
-        // copy known only by imdb — no shared id yet, so they form two
-        // groups — and a second Jellyfin copy that carries both ids. That
+        // copy known only by imdb (no shared id yet, so they form two
+        // groups), and a second Jellyfin copy that carries both ids. That
         // third record cannot be reconciled with only one of the two
         // existing groups: keeping the first match and discarding the
         // second would silently orphan it (still counted in `all()`, no
@@ -133,7 +133,7 @@ describe('LibraryIndex merging', () => {
 
     it('lets a caller who knows the kind reach a series when a film shares its numeric id', () => {
         // TMDB's movie and TV id spaces are separate, but a recaptured Jellyfin
-        // fixture shows a Series carrying a numeric Tmdb id too — so the two
+        // fixture shows a Series carrying a numeric Tmdb id too, so the two
         // can collide by coincidence. Without `kind`, find() scans movie keys
         // first and the series is unreachable.
         const index = LibraryIndex.build([
@@ -152,7 +152,7 @@ describe('LibraryIndex byKey coherence after a bridging fuse', () => {
     // Three records: an *arr-only film known by tmdb, a Jellyfin-only record
     // known by tvdb+imdb, and a second Jellyfin record that bridges them by
     // carrying both. The bridge forces two already-separate groups to fuse
-    // mid-build — exactly the shape that used to leave a stale `#byKey` entry
+    // mid-build: exactly the shape that used to leave a stale `#byKey` entry
     // pointing at a group no longer present in `#items`.
     const bridged = () =>
         LibraryIndex.build([
@@ -191,14 +191,14 @@ describe('LibraryIndex byKey coherence after a bridging fuse', () => {
     });
 });
 
-describe('LibraryIndex — a spliced-out ghost must not win a later merge', () => {
+describe('LibraryIndex: a spliced-out ghost must not win a later merge', () => {
     it("does not let record four's evidence vanish into an object outside items()", () => {
         // Same bridging shape as above, plus a fourth record whose only shared
         // id (`imdb: 'tt7'`) is exactly the key that stopped belonging to any
         // live item once the third record's bridge fused it away. Mid-build,
         // `#byKey` still maps that key to the spliced-out ghost. If that ghost
         // were allowed to win as `matches[0]`, `mergeInto` would write this
-        // record's `playback` into an object `items` does not contain — no
+        // record's `playback` into an object `items` does not contain. No
         // new item gets created (`matches.length` is not zero), so the
         // evidence is not lost as a stale-but-visible ghost, it is lost
         // outright: nowhere in `all()`, and `find` on either of its own ids
@@ -217,7 +217,7 @@ describe('LibraryIndex — a spliced-out ghost must not win a later merge', () =
 
 describe('LibraryIndex invariants', () => {
     // Two properties a coherent index must always hold, checked against every
-    // id any *input* record ever mentioned — not just the ids the final
+    // id any *input* record ever mentioned, not just the ids the final
     // merged items still carry. A ghost is by definition reachable only
     // through a key some now-absorbed record used to own, so checking just
     // the survivors' own ids (which is all a per-item loop over `all()` could
@@ -230,7 +230,7 @@ describe('LibraryIndex invariants', () => {
             // The full biconditional, not just "presence implies fields": an
             // item holding both fields must be labelled `both`, not merely
             // `arr_only` or `jellyfin_only` with the other field's presence
-            // left unchecked — a one-directional version of this passes for
+            // left unchecked. A one-directional version of this passes for
             // an item mislabelled `arr_only` despite carrying `playback` too.
             const expectedPresence =
                 item.acquisition !== undefined && item.playback !== undefined
@@ -252,7 +252,7 @@ describe('LibraryIndex invariants', () => {
 
         for (const ids of everyId) {
             const found = index.find(ids);
-            // Undefined is fine — a superseded id is allowed to stop
+            // Undefined is fine: a superseded id is allowed to stop
             // resolving. What is never fine is resolving to an object `all()`
             // does not contain.
             if (found !== undefined) expect(all).toContain(found);
@@ -297,10 +297,10 @@ describe('LibraryIndex presence', () => {
     });
 });
 
-describe('LibraryIndex presence — a degraded or unconfigured Jellyfin must not assert arr_only (whole-phase review, item 1)', () => {
+describe('LibraryIndex presence: a degraded or unconfigured Jellyfin must not assert arr_only (whole-phase review, item 1)', () => {
     // Reproduction: a whole library read with Jellyfin contributing nothing
     // (degraded, or never configured) used to report every *arr-managed item
-    // as `arr_only` — which `get_library`'s own description reads as "Jellyfin
+    // as `arr_only`, which `get_library`'s own description reads as "Jellyfin
     // cannot see a file the *arr believes is on disk", a broken-import claim
     // for every row, when Jellyfin was in fact never asked at all.
     it('reports unknown, not arr_only, for an *arr-only item when playbackGathered is false', () => {
@@ -315,7 +315,7 @@ describe('LibraryIndex presence — a degraded or unconfigured Jellyfin must not
 
     it('defaults playbackGathered to true, so a caller that omits it keeps reporting arr_only', () => {
         // Every other call site in this codebase (and every other test in this
-        // file) does not pass BuildOptions at all — the default must not
+        // file) does not pass BuildOptions at all: the default must not
         // silently start reporting `unknown` everywhere.
         const index = LibraryIndex.build([arr()]);
         expect(index.find({ tmdb: 550 })?.presence).toBe('arr_only');
@@ -335,7 +335,7 @@ describe('LibraryIndex presence — a degraded or unconfigured Jellyfin must not
         expect(index.find({ tmdb: 550 })?.presence).toBe('both');
     });
 
-    it('leaves jellyfin_only untouched by playbackGathered — that claim never depended on the *arr half', () => {
+    it('leaves jellyfin_only untouched by playbackGathered: that claim never depended on the *arr half', () => {
         const index = LibraryIndex.build([jelly()], { playbackGathered: false });
         expect(index.find({ tmdb: 550 })?.presence).toBe('jellyfin_only');
     });
@@ -352,7 +352,7 @@ describe('LibraryIndex merge details', () => {
 
     it('prefers the *arr title even when the Jellyfin record merges in first', () => {
         // The test above feeds arr() first, so its title is already correct
-        // before jelly() merges in — that passes through mergeInto's no-op
+        // before jelly() merges in: that passes through mergeInto's no-op
         // branch (`target.title === ''` is false) and would still pass even
         // if the *arr-wins rule were deleted. Reversing the input order is
         // what actually exercises the rule: only mergeInto reading `input`'s
@@ -502,7 +502,7 @@ describe('LibraryIndex search', () => {
         expect(tieIndex.search('matrix').map(i => unfenced(i.title))).toEqual(['Matrix Alpha', 'Matrix Zulu']);
 
         // Neither input carries acquisition or playback, so this also
-        // exercises the 'unknown' presence branch — pinned here rather than
+        // exercises the 'unknown' presence branch, pinned here rather than
         // left merely reached, so a regression to 'jellyfin_only' (the old
         // fallthrough) would show up as a failure, not just as a branch this
         // test happened to execute in passing.
@@ -525,7 +525,7 @@ describe('LibraryIndex.all', () => {
     it('hands out a snapshot a caller can copy without disturbing the index', () => {
         // A caller that shares a five-minute cached snapshot across tool
         // calls (Phase 3b's LibraryLoader) must not be able to corrupt it.
-        // `assertAllIsReadonlyAtCompileTime` below (never invoked — tsc still
+        // `assertAllIsReadonlyAtCompileTime` below (never invoked; tsc still
         // checks its body) proves the compiler rejects mutating the array
         // `all()` hands out directly. This proves that a caller who instead
         // makes a copy, as `readonly` pushes them to, cannot reach back into
@@ -569,7 +569,7 @@ describe('season merging', () => {
         ]);
     });
 
-    it('merges in either order — neither source may erase the other', () => {
+    it('merges in either order: neither source may erase the other', () => {
         const forward = LibraryIndex.build([sonarrHalf, jellyfinHalf]).find({ tvdb: 292157 });
         const reverse = LibraryIndex.build([jellyfinHalf, sonarrHalf]).find({ tvdb: 292157 });
         expect(reverse?.seasons).toEqual(forward?.seasons);
@@ -599,7 +599,7 @@ describe('season merging', () => {
 });
 
 /**
- * Never called — its only job is to be type-checked by `npm run typecheck`.
+ * Never called: its only job is to be type-checked by `npm run typecheck`.
  * Each line below must fail to compile, proving `LibraryIndex.all()` returns
  * `readonly MergedItem[]` rather than `MergedItem[]`: a caller that sorts or
  * splices the array a five-minute cache handed out would corrupt the index
@@ -638,7 +638,7 @@ describe('LibraryIndex and music', () => {
         // Namespacing by kind is what makes a shared index safe: Lidarr's
         // MusicBrainz GUID and a TMDB integer are unrelated spaces. Asserted
         // through `find` on each key, because a size check would pass even if
-        // `keysOf` dropped the kind prefix — no key is shared to begin with.
+        // `keysOf` dropped the kind prefix: no key is shared to begin with.
         const index = LibraryIndex.build([arr({ ids: { tmdb: 4 } }), artist()]);
 
         expect(index.all().length).toBe(2);
@@ -672,7 +672,7 @@ describe('LibraryIndex and music', () => {
 
     describe('filmOrSeriesMatch', () => {
         // `arr` fences `title` itself, so passing a fenced string here would
-        // fence it twice and land the film on a weaker rank than the artist —
+        // fence it twice and land the film on a weaker rank than the artist,
         // which would make the preference below pass for the wrong reason.
         const film = arr({ title: 'Discovery' });
         const artistNamedDiscovery = artist({

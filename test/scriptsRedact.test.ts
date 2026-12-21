@@ -372,11 +372,11 @@ describe('redactHosts', () => {
     /**
      * The exact scenario the review flagged: `classifyFetchError` deliberately
      * embeds the host in `ServiceError.message` for a live connectivity
-     * failure (`src/core/errors.ts`) — the case scripts/integration.ts never
+     * failure (`src/core/errors.ts`), the case scripts/integration.ts never
      * exercised in its first live run, because every configured service was
      * reachable. Reproduced here with the same ECONNREFUSED shape
      * `test/errors.test.ts` uses, so the host-in-message premise is not
-     * assumed — it is the same fixture the errors suite already trusts.
+     * assumed: it is the same fixture the errors suite already trusts.
      */
     it('strips the host classifyFetchError deliberately embeds in a live connectivity failure', () => {
         const config = configWith('http://192.168.1.20:7878');
@@ -447,7 +447,7 @@ describe('redact', () => {
     });
 
     /**
-     * N2: fe80::/10 runs from fe80 through febf — the old pattern hardcoded
+     * N2: fe80::/10 runs from fe80 through febf. The old pattern hardcoded
      * the literal `fe80` first hextet, so fe81/fe90/fea0/febf (any other
      * value in the same /10) sailed straight through unredacted.
      */
@@ -458,7 +458,7 @@ describe('redact', () => {
         expect(redact('seeded from febf::1', secrets, hosts)).not.toContain('febf::1');
     });
 
-    it('leaves fe70:: and fec0:: alone — just outside the fe80::/10 range', () => {
+    it('leaves fe70:: and fec0:: alone: just outside the fe80::/10 range', () => {
         expect(redact('seeded from fe70::1', secrets, hosts)).toBe('seeded from fe70::1');
         expect(redact('seeded from fec0::1', secrets, hosts)).toBe('seeded from fec0::1');
     });
@@ -478,7 +478,7 @@ describe('redact', () => {
     /**
      * B1: a Docker service named `plex` (the common name for the container)
      * makes the old blind substring replace rewrite every `plex://` guid and
-     * every brand name containing "plex" — measured on the tester's server as
+     * every brand name containing "plex": measured on the tester's server as
      * 500 guids corrupted plus `Aniplex` becoming `Aniservice.example.test`.
      * The fix anchors on authority position (`(?<=\/\/|@)` + a delimiter
      * lookahead) instead of matching the host anywhere in the string.
@@ -530,7 +530,7 @@ describe('redact', () => {
 /**
  * C1: `capture-fixtures.ts`'s write-refusal gate used to be a blind substring
  * check (`serialised.includes(host)`) while `redact()` above had already
- * moved to authority-position matching — so a host named `plex` tripped the
+ * moved to authority-position matching, so a host named `plex` tripped the
  * gate on ordinary text like `agent: "tv.plex.agents.movie"` or
  * `scanner: "Plex Movie"`, refusing to write every endpoint after the first.
  * `hostsInAuthorityPosition` is what the gate calls instead, built from the
@@ -564,7 +564,7 @@ describe('hostsInAuthorityPosition (C1: gate and scrubber share one predicate)',
 
 /**
  * `ondeck` (resume list) and `history` (complete watch history) were captured
- * with no anonymiser at all before this fix — a stranger's viewing habits
+ * with no anonymiser at all before this fix: a stranger's viewing habits
  * would have gone straight into a public repository. Both shapes are
  * `MediaContainer.Metadata`, same as `PlexAdapter#paged` and `/status/sessions`.
  */
@@ -605,7 +605,7 @@ describe('neutralisePlexWatchState', () => {
         expect('lastViewedAt' in (row as object)).toBe(false);
     });
 
-    it('leaves ratingKey, title and accountID untouched — the adapter filters history on accountID', () => {
+    it('leaves ratingKey, title and accountID untouched: the adapter filters history on accountID', () => {
         const body = onDeck([{ ratingKey: '1', title: 'A Film', accountID: 7, viewCount: 1 }]);
         const [row] = (neutralisePlexWatchState(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -620,7 +620,7 @@ describe('neutralisePlexWatchState', () => {
     });
 
     // History rows are documented and widely observed to carry `viewedAt`,
-    // not `lastViewedAt` — if the anonymiser only checked the latter, a real
+    // not `lastViewedAt`: if the anonymiser only checked the latter, a real
     // watch timestamp would sail straight into a public fixture. Both
     // spellings are handled so the anonymiser does not depend on a guess.
     it('replaces viewedAt as well as lastViewedAt, since a live server may send either', () => {
@@ -641,7 +641,7 @@ describe('neutralisePlexWatchState', () => {
 
 /**
  * `/status/sessions/history/all` and `/library/onDeck` are records, not
- * listings — a row exists only because someone watched or is watching that
+ * listings: a row exists only because someone watched or is watching that
  * title. `neutralisePlexWatchState` alone leaves the real title standing next
  * to a fake timestamp, which is still the tester's complete viewing record.
  * `anonymisePlexHistory` additionally breaks the row-to-title association.
@@ -686,7 +686,7 @@ describe('anonymisePlexHistory', () => {
         expect(row?.viewCount).not.toBe(4);
     });
 
-    it('keeps ratingKey and accountID untouched — the adapter filters and joins on them', () => {
+    it('keeps ratingKey and accountID untouched: the adapter filters and joins on them', () => {
         const body = history([{ ratingKey: '1', title: 'A Film', accountID: 7 }]);
         const [row] = (anonymisePlexHistory(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -717,7 +717,7 @@ describe('anonymisePlexHistory', () => {
 
     /**
      * B2: the tester's server carried real values in every one of these on
-     * top of the four title fields already handled — a fixed top-level key
+     * top of the four title fields already handled: a fixed top-level key
      * list drifts the moment Plex adds a field, so these are reached by
      * recursing into the row rather than by naming each one again.
      */
@@ -760,7 +760,7 @@ describe('anonymisePlexHistory', () => {
             expect(media).toHaveLength(1);
             expect(media[0]?.Part).toHaveLength(1);
             expect(media[0]?.Part[0]?.file).not.toBe(realPath);
-            // size is not identifying — preserved so the fixture still contracts getMediaDetails' sizeBytes mapping.
+            // size is not identifying: preserved so the fixture still contracts getMediaDetails' sizeBytes mapping.
             expect(media[0]?.Part[0]?.size).toBe(123);
         });
 
@@ -784,7 +784,7 @@ describe('anonymisePlexHistory', () => {
             expect((row?.Producer as Record<string, unknown>[])[0]?.tag).not.toBe('Real Producer Name');
         });
 
-        it('leaves Genre tags alone — a category name, not personal data', () => {
+        it('leaves Genre tags alone: a category name, not personal data', () => {
             const body = history([{ ratingKey: '1', Genre: [{ tag: 'Action' }, { tag: 'Comedy' }] }]);
             const [row] = (anonymisePlexHistory(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
                 .MediaContainer.Metadata;
@@ -818,7 +818,7 @@ describe('anonymisePlexHistory', () => {
 
 /**
  * C3: `anonymiseNested` rewrote `Guid[].id` but not the top-level lowercase
- * `guid`/`parentGuid`/`grandparentGuid` — a `plex://` guid resolves to a
+ * `guid`/`parentGuid`/`grandparentGuid`: a `plex://` guid resolves to a
  * title through plex.tv, and the legacy `com.plexapp.agents.*` form names an
  * external id directly, so either re-links a row `anonymisePlexHistory`
  * exists to sever from what it names.
@@ -859,7 +859,7 @@ describe('anonymisePlexHistory scrubs top-level guid fields (C3)', () => {
 
 /**
  * I2: `Image` entries (`{alt: <title>, type, url: /library/metadata/...}`)
- * were not reached at all — `alt` is the title again, and `url` is a slug
+ * were not reached at all: `alt` is the title again, and `url` is a slug
  * that can carry a real id, the same class of leak `thumb`/`art`/`key`
  * already get.
  */
@@ -881,7 +881,7 @@ describe('anonymisePlexHistory scrubs Image alt/url (I2)', () => {
 
 /**
  * Minor: `Collection[].tag` and `Label[].tag` are user-authored names, the
- * same class of thing `Role[].tag` already gets scrubbed as — unlike
+ * same class of thing `Role[].tag` already gets scrubbed as, unlike
  * `Genre[].tag`, which is taxonomy and stays untouched.
  */
 describe('anonymisePlexHistory scrubs Collection and Label tags', () => {
@@ -905,7 +905,7 @@ describe('anonymisePlexHistory scrubs Collection and Label tags', () => {
 });
 
 /**
- * Minor: the Guid synthetic id used to be `tmdb://fixture-1` — a non-numeric
+ * Minor: the Guid synthetic id used to be `tmdb://fixture-1`, a non-numeric
  * suffix that made `externalIds()` (src/services/plex.ts) return `{}` for
  * that row, since it requires digits-only after a `tmdb`/`tvdb` scheme.
  */
@@ -923,7 +923,7 @@ describe('anonymisePlexHistory produces a numeric synthetic Guid id', () => {
 
 /**
  * Minor: `anonymiseNested`'s counter used to be reset to `{ n: 0 }` per row,
- * so every row's title collapsed onto the same placeholder — a fixture with
+ * so every row's title collapsed onto the same placeholder: a fixture with
  * several history rows read as one indistinguishable row repeated.
  */
 describe('anonymisePlexHistory gives distinguishable placeholders across rows', () => {
@@ -961,7 +961,7 @@ describe('redactPlexSessions', () => {
         expect((row?.User as Record<string, unknown>).thumb).not.toBe('https://plex.tv/users/abc123/avatar');
     });
 
-    it('leaves User.id untouched — the adapter resolves the current session by matching on it', () => {
+    it('leaves User.id untouched: the adapter resolves the current session by matching on it', () => {
         const body = sessions([{ ratingKey: '1', User: { id: '7', title: 'realname99' } }]);
         const [row] = (redactPlexSessions(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -977,7 +977,7 @@ describe('redactPlexSessions', () => {
 
     /**
      * I1: a session is a "currently watching" record, the same class of thing
-     * `anonymisePlexHistory` treats a history/onDeck row as — but
+     * `anonymisePlexHistory` treats a history/onDeck row as, but
      * `redactPlexSessions` scrubbed only `User`/`Player.remotePublicAddress`,
      * leaving the row's own title, file path and cast, plus the device's
      * name and stable id, to pass straight through untouched.
@@ -1026,7 +1026,7 @@ describe('redactPlexSessions', () => {
 /**
  * The tester's live `/accounts` returned 103 accounts, 102 with `name: ''`.
  * `replaceIfString` checks `typeof value === 'string'`, not truthiness, so an
- * empty string is still replaced — an implementation that checked `a.name ?`
+ * empty string is still replaced: an implementation that checked `a.name ?`
  * instead would leave every one of those 102 blank and call it anonymised.
  */
 describe('an anonymiser handling a blank name (regression for the /accounts edge case)', () => {
@@ -1037,15 +1037,15 @@ describe('an anonymiser handling a blank name (regression for the /accounts edge
 
 /**
  * The tester's live `/accounts` carried three rows with real plex.tv account
- * ids next to names that `anonymisePlexAccounts` already replaced — `name`
+ * ids next to names that `anonymisePlexAccounts` already replaced: `name`
  * was never the whole problem. `User.id` (sessions) and `accountID` (history)
  * are deliberately left as-is by `redactPlexSessions`/`anonymisePlexHistory`
  * because the adapter's tests join on them, but the *values* backing that
- * join don't have to be the tester's real ids — a stable mapping keeps every
+ * join don't have to be the tester's real ids: a stable mapping keeps every
  * join working while a random per-occurrence one would break it. See G2.
  */
 describe('createAccountIdMapper', () => {
-    it('keeps the owner at id 1 — PlexAdapter#listUsers matches on it exactly', () => {
+    it('keeps the owner at id 1: PlexAdapter#listUsers matches on it exactly', () => {
         const mapId = createAccountIdMapper();
         expect(mapId(1)).toBe(1);
     });
@@ -1077,7 +1077,7 @@ describe('createAccountIdMapper', () => {
     it('never produces a synthetic id equal to the real id it was given', () => {
         const mapId = createAccountIdMapper();
         mapId(4000); // 1st distinct non-owner id
-        const second = mapId(1002); // 2nd distinct non-owner id — old code: 1000+2 = 1002
+        const second = mapId(1002); // 2nd distinct non-owner id; old code: 1000+2 = 1002
         expect(second).not.toBe(1002);
     });
 
@@ -1131,7 +1131,7 @@ describe('anonymisePlexAccounts', () => {
 
     /**
      * C2: `key`/`thumb` carried real plex.tv identities the mapper/name scrub
-     * never touched — `key` re-embeds the exact real id `id` above just
+     * never touched: `key` re-embeds the exact real id `id` above just
      * remapped, and `thumb` is a stable `plex.tv/users/<uuid>/avatar` URL,
      * for this account and every other shared user on the server.
      */
@@ -1191,7 +1191,7 @@ describe('anonymisePlexHistory with an id mapper', () => {
 });
 
 /**
- * `/identity` has no anonymiser at all before this fix — the server's real
+ * `/identity` has no anonymiser at all before this fix: the server's real
  * 40-hex `machineIdentifier` was written verbatim, and the fixture gate
  * (`test/fixtures.test.ts`) refuses to commit it as a "long opaque value
  * that is not an id-named field". `PlexAdapter#getVersion` reads only
@@ -1204,7 +1204,7 @@ describe('anonymisePlexIdentity', () => {
         expect(out.MediaContainer.machineIdentifier).not.toBe('a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2');
     });
 
-    it('leaves version untouched — the only field the adapter reads', () => {
+    it('leaves version untouched: the only field the adapter reads', () => {
         const body = { MediaContainer: { machineIdentifier: 'x', version: '1.43.3.10896' } };
         const out = anonymisePlexIdentity(body) as { MediaContainer: Record<string, unknown> };
         expect(out.MediaContainer.version).toBe('1.43.3.10896');
@@ -1219,7 +1219,7 @@ describe('anonymisePlexIdentity', () => {
  * `/library/sections` names the tester's libraries by design (real names and
  * types are published, per the top-of-file design decision), but `uuid` (a
  * stable per-library identifier `#sections` never reads) and
- * `Location[].path` (the tester's real mount layout — his directory scheme
+ * `Location[].path` (the tester's real mount layout: his directory scheme
  * and 21 distinct release-group suffixes, surfaced through the section
  * roots) are not media data.
  */
@@ -1243,7 +1243,7 @@ describe('anonymisePlexSections', () => {
         expect(locations[0]?.id).toBe(1);
     });
 
-    it('leaves key and type untouched — #sections filters and joins on them', () => {
+    it('leaves key and type untouched: #sections filters and joins on them', () => {
         const body = sections([{ key: '1', type: 'movie' }]);
         const [row] = (anonymisePlexSections(body) as { MediaContainer: { Directory: Record<string, unknown>[] } })
             .MediaContainer.Directory;
@@ -1259,10 +1259,10 @@ describe('anonymisePlexSections', () => {
 
 /**
  * `search`, `section-all` and `metadata-detail` rows keep title/summary/
- * studio real, by design — a library listing, not a watch record.
+ * studio real, by design: a library listing, not a watch record.
  * `sourceTitle` (verified on the tester's server as his own Plex
  * `friendlyName`, not a media title) and `librarySectionUUID` (a stable
- * per-library identifier) are not — on the row *and* on the container itself,
+ * per-library identifier) are not, on the row *and* on the container itself,
  * since `section-all`/`metadata-detail` both send `librarySectionUUID` at
  * `MediaContainer` level, not only per-row.
  */
@@ -1284,7 +1284,7 @@ describe('redactPlexLibraryListing', () => {
     });
 
     // section-all/metadata-detail send librarySectionUUID on the
-    // MediaContainer itself, not only per-row — a plain container spread
+    // MediaContainer itself, not only per-row: a plain container spread
     // (the shape every other anonymiser here uses) lets it ride through
     // unchanged. The row-only `search` helper above cannot exercise this: its
     // container only ever holds Metadata, so both copies have to be built by
@@ -1303,7 +1303,7 @@ describe('redactPlexLibraryListing', () => {
         expect(result.MediaContainer.Metadata[0]?.librarySectionUUID).not.toBe('a1b2c3d4-real-library-uuid');
     });
 
-    it('leaves title untouched — search/section-all/metadata-detail are library listings, real by design', () => {
+    it('leaves title untouched: search/section-all/metadata-detail are library listings, real by design', () => {
         const body = search([{ ratingKey: '1', title: 'A Film' }]);
         const [row] = (redactPlexLibraryListing(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -1318,11 +1318,11 @@ describe('redactPlexLibraryListing', () => {
 
 /**
  * `search`, `section-all` and `metadata-detail` are library listings, so
- * their title/summary/studio stay real by design — but `Media[].Part[].file`
+ * their title/summary/studio stay real by design, but `Media[].Part[].file`
  * is a real on-disk path, not media data: the tester's directory scheme and
  * release-group naming. `getMediaDetails` (src/services/plex.ts) only fences
  * the string and reads `.size` separately, so present is not the same as
- * real — a synthetic path of the same shape contracts that mapping
+ * real: a synthetic path of the same shape contracts that mapping
  * identically.
  */
 describe('synthesisePlexFilePaths', () => {
@@ -1339,7 +1339,7 @@ describe('synthesisePlexFilePaths', () => {
         expect(file).not.toContain('/mnt/user/media');
     });
 
-    it('keeps size untouched — getMediaDetails reads it too', () => {
+    it('keeps size untouched: getMediaDetails reads it too', () => {
         const body = listing([{ ratingKey: '1', Media: [{ Part: [{ file: '/real/path.mkv', size: 987654321 }] }] }]);
         const [row] = (synthesisePlexFilePaths(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -1347,7 +1347,7 @@ describe('synthesisePlexFilePaths', () => {
         expect(part?.size).toBe(987654321);
     });
 
-    it('keeps a realistic path shape — getMediaDetails only fences the string, never parses it', () => {
+    it('keeps a realistic path shape: getMediaDetails only fences the string, never parses it', () => {
         const body = listing([{ ratingKey: '1', Media: [{ Part: [{ file: '/real/path.mkv', size: 1 }] }] }]);
         const [row] = (synthesisePlexFilePaths(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -1355,7 +1355,7 @@ describe('synthesisePlexFilePaths', () => {
         expect(part?.file).toMatch(/^\/library\/movies\/.+\/.+\.mkv$/);
     });
 
-    it('leaves the row title field itself untouched — search/section-all are library listings, real by design', () => {
+    it('leaves the row title field itself untouched: search/section-all are library listings, real by design', () => {
         const body = listing([{ ratingKey: '1', title: 'Real Movie Title', Media: [{ Part: [{ file: '/x.mkv' }] }] }]);
         const [row] = (synthesisePlexFilePaths(body) as { MediaContainer: { Metadata: Record<string, unknown>[] } })
             .MediaContainer.Metadata;
@@ -1424,7 +1424,7 @@ describe('synthesisePlexFilePaths', () => {
      * One show's episodes have to share a show directory. Keying the
      * placeholder on the row index gave a single show an episode per
      * directory, so a detector comparing the filename's show against the
-     * row's own `grandparentTitle` — published real — would read a mismatch
+     * row's own `grandparentTitle` (published real) would read a mismatch
      * per row in a fixture holding none.
      */
     it('puts two episodes of one show under the same show directory', () => {
@@ -1455,7 +1455,7 @@ describe('synthesisePlexFilePaths', () => {
 
     /**
      * A row carrying no `grandparentRatingKey` still needs a directory of its
-     * own, and Plex rating keys are small integers — so a keyless row falling
+     * own, and Plex rating keys are small integers, so a keyless row falling
      * back to its row index lands on another show's key as soon as the two
      * numbers meet, putting two unrelated shows in one directory. That is the
      * same self-contradiction the other way round.
@@ -1488,8 +1488,8 @@ describe('synthesisePlexFilePaths', () => {
 
 /**
  * A session's `Writer`/`Director`/`Producer`/`Role` entries already have
- * `tag` (the person's name) scrubbed by `anonymiseNested`, but `tagKey` — the
- * plex.tv person id — and `filter` (which embeds it again) survived and
+ * `tag` (the person's name) scrubbed by `anonymiseNested`, but `tagKey` (the
+ * plex.tv person id) and `filter` (which embeds it again) survived and
  * resolve straight back to the real person. Scrubbing the name while leaving
  * the id that identifies them is worse than useless.
  */
@@ -1526,7 +1526,7 @@ describe('redactPlexSessions scrubs person tagKey and filter', () => {
 });
 
 /**
- * `CommonSenseMedia[].oneLiner` is a unique sentence describing the item —
+ * `CommonSenseMedia[].oneLiner` is a unique sentence describing the item:
  * on a sessions row whose title/summary/tagline are already synthetic, this
  * was the one thing still naming what was actually being watched.
  */
@@ -1544,7 +1544,7 @@ describe('redactPlexSessions scrubs CommonSenseMedia oneLiner', () => {
     });
 });
 
-describe('one mapper shared across accounts, sessions and history — the join the tester flagged', () => {
+describe('one mapper shared across accounts, sessions and history: the join the tester flagged', () => {
     it('maps the same real account id to the same synthetic id in all three fixtures', () => {
         const mapId = createAccountIdMapper();
         const REAL = 78901234;

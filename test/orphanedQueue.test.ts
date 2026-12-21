@@ -37,10 +37,10 @@ const BLOCKED_B = {
     trackedDownloadState: 'importBlocked',
     downloadId: 'BBB222'
 };
-/** Unlinked but mid-transfer — the live Sonarr had one of these. */
+/** Unlinked but mid-transfer: the live Sonarr had one of these. */
 const ORPHAN_DOWNLOADING = { id: 731469873, title: 'Lawless.2012-CHD', status: 'downloading', trackedDownloadState: 'downloading' };
 const HEALTHY = { id: 5, title: 'Some.Film-GROUP', status: 'downloading', movieId: 1689, trackedDownloadState: 'downloading' };
-/** Blocked, but its movie is still there — a real import problem to look at, not litter. */
+/** Blocked, but its movie is still there: a real import problem to look at, not litter. */
 const BLOCKED_LINKED = {
     id: 77,
     title: 'Still.Here-GROUP',

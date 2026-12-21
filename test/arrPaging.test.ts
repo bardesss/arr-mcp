@@ -81,14 +81,14 @@ describe('pageArr', () => {
             http(async () => json(pages[call++])),
             '/api/v3/history',
             undefined,
-            // True on the first page already — the second must never be fetched.
+            // True on the first page already: the second must never be fetched.
             records => records.some(r => r.id === 2)
         );
         expect(rows.map(r => r.id)).toEqual([1, 2]);
         expect(call).toBe(1);
     });
 
-    it('never calls stopWhen once the empty-page guard has already ended it — an additional reason to stop, not a replacement', async () => {
+    it('never calls stopWhen once the empty-page guard has already ended it: an additional reason to stop, not a replacement', async () => {
         let stopWhenCalls = 0;
         const rows = await pageArr<{ id: number }>(
             http(async () => json({ records: [], totalRecords: 9999 })),

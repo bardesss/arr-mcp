@@ -219,7 +219,7 @@ describe('LibraryLoader', () => {
 
     // Whole-phase review item 5, revised: no-user-configured is a
     // configuration gap with an actionable remedy, not a reachability
-    // problem — but it is also not a reason to lose the Radarr and Sonarr
+    // problem, but it is also not a reason to lose the Radarr and Sonarr
     // halves of a read that never needed a Jellyfin user. Before this fix,
     // #resolveUser propagated NotFound whenever `requested === undefined`,
     // so this exact case (nobody named, nothing configured) threw and the
@@ -248,7 +248,7 @@ describe('LibraryLoader', () => {
         // #authorize): `default_user` is configured, but is a typo or a
         // deleted account, so the directory lookup itself comes up empty.
         // `requested` (the argument to #resolveUser) is still undefined here
-        // — nobody named anyone, the *default* was used internally — but a
+        // (nobody named anyone, the *default* was used internally), but a
         // *wrong* default_user is a config error, not the "nothing
         // configured" case the spec blesses for degrading, so this must
         // still throw the actionable error naming the bad value.
@@ -258,11 +258,11 @@ describe('LibraryLoader', () => {
         await expect(loader.load()).rejects.toThrow(/no user named "Bartsu"/);
     });
 
-    it('still propagates AuthFailed rather than degrading — a refusal is not a configuration gap', async () => {
+    it('still propagates AuthFailed rather than degrading: a refusal is not a configuration gap', async () => {
         // Guards the boundary the two tests above sit next to: AuthFailed and
         // NotFound must not collapse into the same handling just because both
         // now propagate. AuthFailed means a *configured* default exists and a
-        // different user was asked for and refused — never a case for
+        // different user was asked for and refused: never a case for
         // "set default_user", and never a case for degrading either.
         const refused = identity(new ServiceError('AuthFailed', 'jellyfin', 'not permitted to query as "Someone Else"'));
         const loader = new LibraryLoader([radarr(), jellyfin({})], refused);
@@ -271,7 +271,7 @@ describe('LibraryLoader', () => {
 
     it('degrades rather than fails when Jellyfin is unreachable, even with a user named', async () => {
         // Naming a user must not turn a plain outage into a hard failure of
-        // the whole library read — the *arr half is still worth returning.
+        // the whole library read: the *arr half is still worth returning.
         // Before this fix, #resolveUser propagated on `requested !== undefined`
         // alone, so this exact case (a named user, an Unreachable error) threw.
         const down = identity(new ServiceError('Unreachable', 'jellyfin', 'connection refused'));
@@ -282,7 +282,7 @@ describe('LibraryLoader', () => {
     });
 
     it('propagates when an explicitly named user does not exist', async () => {
-        // Unlike the no-default-configured case above, a user *was* named —
+        // Unlike the no-default-configured case above, a user *was* named:
         // degrading here would silently answer as if nobody had asked.
         const ghost = identity(new ServiceError('NotFound', 'jellyfin', 'no user named "Ghost"'));
         const loader = new LibraryLoader([radarr(), jellyfin({})], ghost);
@@ -296,7 +296,7 @@ describe('LibraryLoader', () => {
     });
 
     // Whole-phase review, item 1: presence must not assert arr_only across a
-    // Jellyfin half this loader knows it never gathered — degraded or
+    // Jellyfin half this loader knows it never gathered, degraded or
     // unconfigured alike. Reproduced against LibraryLoader (not just
     // LibraryIndex directly) because it is this class that has to notice.
     describe('presence honesty when Jellyfin cannot contribute (item 1)', () => {
@@ -313,14 +313,14 @@ describe('LibraryLoader', () => {
         });
 
         it('reports every *arr item as unknown, not arr_only, when Jellyfin is not configured at all', async () => {
-            // No jellyfin adapter at all — get_library's arr_only claim ("Jellyfin
+            // No jellyfin adapter at all, so get_library's arr_only claim ("Jellyfin
             // cannot see it") would be nonsensical here: there is no Jellyfin.
             const snapshot = await new LibraryLoader([radarr()], undefined).load();
 
             expect(snapshot.index.find({ tmdb: 550 })?.presence).toBe('unknown');
         });
 
-        it('still reports arr_only when Jellyfin is configured and healthy — the fix must not blunt the real signal', async () => {
+        it('still reports arr_only when Jellyfin is configured and healthy: the fix must not blunt the real signal', async () => {
             const snapshot = await new LibraryLoader(
                 [radarr(), jellyfin({ Someone: [] })],
                 identity(someone)
@@ -391,7 +391,7 @@ describe('the jellyfin:seasons source', () => {
         // Not "season data goes missing": the denominators come from Sonarr's
         // own library read, which this failure never touched. Only the watch
         // half and `complete`, which needs both halves to be computed at all,
-        // are absent — and absent, never `false`/`0`.
+        // are absent, and absent, never `false`/`0`.
         const loader = new LibraryLoader(
             [sonarr(), jellyfinWithSeasons({ Someone: [] }, new Error('boom'))],
             identity(someone)
@@ -410,7 +410,7 @@ describe('the jellyfin:seasons source', () => {
         expect((await loader.load()).counts).not.toHaveProperty('jellyfin:seasons');
     });
 
-    it('does not count itself as an episode source — one row per series, not per episode', async () => {
+    it('does not count itself as an episode source: one row per series, not per episode', async () => {
         // The old id, `jellyfin:episodes`, claimed an episode count while
         // `listUserSeasons` returns one row per *series*. On the tester's
         // library this reported 362 (series, minus one with no external id)
@@ -499,7 +499,7 @@ describe('a secondary media server', () => {
 
     it('does not read the media server music half without a Lidarr', async () => {
         // With no Lidarr there is no artist row to join to, so the music read
-        // would only add every artist the server holds as `jellyfin_only` —
+        // would only add every artist the server holds as `jellyfin_only`:
         // the whole music collection answering "what does no *arr manage?".
         const listUserMusic = vi.fn(async () => []);
         const snapshot = await new LibraryLoader(

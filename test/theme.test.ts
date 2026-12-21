@@ -38,7 +38,7 @@ describe('the light palette', () => {
 
     it('applies the same palette to the media query and the attribute', () => {
         // Both selectors interpolate one constant, so the count of any light
-        // token is exactly two — one per rule. A token added to only one of
+        // token is exactly two: one per rule. A token added to only one of
         // them is the failure mode being guarded.
         expect(CSS.match(/--warn: #b45309/g)).toHaveLength(2);
     });
@@ -79,7 +79,7 @@ describe('buildAppearanceConfig', () => {
 });
 
 /** `saveConfig` writes a hand-picked set of keys, and `ui` was not one of
- *  them — so the card saved nothing and the banner claimed it had. */
+ *  them, so the card saved nothing and the banner claimed it had. */
 describe('the theme through a save', () => {
     const BASE = `auth:\n  bearer_token: ${'f'.repeat(64)}\n  password_hash: scrypt$00$11\nservices: {}\n`;
     const dirs: string[] = [];
@@ -104,7 +104,7 @@ describe('the theme through a save', () => {
     });
 
     // `system` is the block being absent, so going back to it has to delete
-    // one already on disk — which a write-only fix would miss.
+    // one already on disk, which a write-only fix would miss.
     it('leaves the file with no ui block when the card chooses system', async () => {
         const dir = await dirWith(`${BASE}ui:\n  theme: dark\n`);
         const { config } = await loadConfig(dir);

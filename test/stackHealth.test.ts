@@ -530,7 +530,7 @@ describe('get_stack_health', () => {
             { detail: 'minimal', limit: 50 }
         );
 
-        // Both lists drop their payloads at minimal — Phase 1 dropped only disks.
+        // Both lists drop their payloads at minimal: Phase 1 dropped only disks.
         expect(result.disks.items).toEqual([]);
         expect(result.failures.items).toEqual([]);
         expect(result.disks.total).toBe(1);
@@ -709,7 +709,7 @@ describe('get_stack_health service and instance filter', () => {
 
 /**
  * `arr://instances` needs to say what each instance is allowed to do, and a
- * resource must mirror a tool rather than originate — a client that ignores
+ * resource must mirror a tool rather than originate: a client that ignores
  * resources must not be the only one unable to answer "what may I do here".
  * So get_stack_health reports it.
  *
@@ -724,7 +724,7 @@ describe('get_stack_health permissions', () => {
             type: id.split('/')[0],
             // `url` is not what these cases are about, but every real
             // `ServiceInstance` carries one (the config schema requires it)
-            // and `endpoints` now reads it — a stand-in that omits it is
+            // and `endpoints` now reads it: a stand-in that omits it is
             // testing a shape production cannot produce.
             config: { url: 'http://192.0.2.10:7878', permissions: { safe_write, destructive } }
         }) as unknown as ServiceInstance;
@@ -757,7 +757,7 @@ describe('get_stack_health permissions', () => {
 });
 
 /**
- * `endpoints` carries `instance`, `service` and `baseUrl` only — never
+ * `endpoints` carries `instance`, `service` and `baseUrl` only, never
  * `api_key`, `password`, `bearer_token`, or any other credential. A tool that
  * returns a key on request does not retrieve it, it publishes it: everything
  * a tool returns passes through a model's context, so the key is available to
@@ -802,7 +802,7 @@ describe('get_stack_health endpoints', () => {
 
     it('never serializes an API key, at any detail level', async () => {
         // The guard that matters. Everything a tool returns passes through a
-        // model's context — transcripts, logs, a provider. A key reaching this
+        // model's context: transcripts, logs, a provider. A key reaching this
         // response is a key published, not a key retrieved.
         for (const detail of ['minimal', 'standard', 'full'] as const) {
             const result = await buildStackHealth([fakeArr({ diagnosis: healthy })], { detail, limit: 50 }, [
@@ -824,7 +824,7 @@ describe('get_stack_health endpoints', () => {
             ]);
             const serialized = JSON.stringify(result);
             expect(serialized).not.toContain(SENTINEL);
-            // The username is a credential half too — a name is half of a
+            // The username is a credential half too: a name is half of a
             // guess, and it is no more this tool's to publish than the secret.
             expect(serialized).not.toContain('admin');
         }
@@ -987,7 +987,7 @@ describe('get_stack_health commands', () => {
         ]);
     });
 
-    it('leaves them out at minimal — a running command is not a fault', async () => {
+    it('leaves them out at minimal: a running command is not a fault', async () => {
         const result = await buildStackHealth([running([{ commandId: 1 }])], { detail: 'minimal', limit: 50 });
         expect(result.commands).toBeUndefined();
     });

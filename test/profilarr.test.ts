@@ -116,7 +116,7 @@ describe('ProfilarrAdapter', () => {
         expect(await adapter.jobStatus(8)).toEqual({ status: 'failed', result: 'failure', detail: 'no changes to pull' });
     });
 
-    it('surfaces the handler outcome separately from the queue status — a queue success can still be skipped', async () => {
+    it('surfaces the handler outcome separately from the queue status: a queue success can still be skipped', async () => {
         // The exact body observed live: the queue finished the job (`status:
         // "success"`), but the handler found nothing to pull (`result.status:
         // "skipped"`). These are two different fields for two different things.

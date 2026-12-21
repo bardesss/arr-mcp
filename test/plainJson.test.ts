@@ -13,10 +13,10 @@ import { TOOL_NAMES } from '../src/tools/register.ts';
  * reached a tool at all.
  *
  * A POST saying `Accept: application/json` was refused with `406 Not
- * Acceptable` — spec-conformant, and worth nothing on a stateless server that
+ * Acceptable`, spec-conformant, and worth nothing on a stateless server that
  * never pushes. Correcting the header then produced an SSE frame inside a
  * chunked body, whose hex chunk-size line (`2e6`) parses as the number 2×10⁶
- * and yields `Extra data: line 1 column 4 (char 3)` — the exact error in the
+ * and yields `Extra data: line 1 column 4 (char 3)`, the exact error in the
  * issue, reported there as "duplicate JSON".
  *
  * Neither is a protocol violation on this server's part. Both are a client
@@ -142,7 +142,7 @@ describe('a client that asks for JSON gets JSON', () => {
  * The last place a JSON client could still be handed something it cannot parse.
  *
  * The Hono adapter parses the body of anything declaring `application/json` and
- * answers a failure with `text/plain` "Invalid JSON" — before the request
+ * answers a failure with `text/plain` "Invalid JSON", before the request
  * reaches the transport, so nothing downstream can put it right. That is the
  * same shape of failure as the 406 and the SSE frame: a caller that asked in
  * JSON, got a non-JSON answer, and has nothing to read it with. A JSON-RPC
@@ -150,8 +150,8 @@ describe('a client that asks for JSON gets JSON', () => {
  * already has a parser for.
  *
  * It also catches a body-less GET. A client probing for a stream while sending
- * a default `Content-Type: application/json` header — which plenty of HTTP
- * libraries set on every request — was answered `400 Invalid JSON` for a body
+ * a default `Content-Type: application/json` header (which plenty of HTTP
+ * libraries set on every request) was answered `400 Invalid JSON` for a body
  * it never claimed to send, rather than the 405 that actually describes the
  * endpoint.
  */
@@ -250,7 +250,7 @@ describe('unwrapping an SSE frame', () => {
     });
 
     /**
-     * Mid-call notifications are dropped rather than concatenated — appending a
+     * Mid-call notifications are dropped rather than concatenated: appending a
      * second object to the body is precisely the "extra data" that made #103
      * unparseable, and a caller that cannot read a stream cannot read progress
      * either.

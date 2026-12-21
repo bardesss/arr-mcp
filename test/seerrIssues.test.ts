@@ -7,7 +7,7 @@ import { buildGetRequests } from '../src/tools/getRequests.ts';
 import { jsonResponse } from './helpers/serve.ts';
 
 /**
- * What a household reports as broken — "the audio is out of sync" — which
+ * What a household reports as broken ("the audio is out of sync"), which
  * nothing in this stack could report. Seerr numbers both the kind and the
  * state, and a model handed `issueType: 2` cannot say what is wrong.
  */
@@ -145,8 +145,8 @@ describe('get_requests issues', () => {
 /**
  * #577: `get_requests` at `detail: "full"` returned Seerr issues with no way
  * to tell which media they are about. The recorded fixture shows why: a real
- * `/api/v1/issue` row carries `media` as a MediaInfo — id, mediaType, tmdbId,
- * tvdbId — with no `title` at all, so the old mapper (which only read
+ * `/api/v1/issue` row carries `media` as a MediaInfo (id, mediaType, tmdbId,
+ * tvdbId) with no `title` at all, so the old mapper (which only read
  * `media.title`) emitted nothing. The title has to come from the media detail
  * endpoint, the same one `getMediaRequests` already reads.
  */
@@ -268,7 +268,7 @@ describe('Seerr issue media identity (#577)', () => {
             readFileSync(new URL('./fixtures/seerr/issue.json', import.meta.url), 'utf8')
         ) as unknown;
         // The recorded serving mock answers 404 for the movie detail, so no
-        // title is resolvable here — but the ids the payload does carry must
+        // title is resolvable here, but the ids the payload does carry must
         // still reach the caller.
         const rows = await new SeerrAdapter(config, serving(recorded)).getIssues({ limit: 50 });
         expect(rows).toHaveLength(1);
@@ -289,7 +289,7 @@ describe('Seerr issue media identity (#577)', () => {
                 // by names nothing the caller can use, so it is dropped.
                 { id: 21, issueType: 1, status: 1, media: { id: 700, mediaType: 'movie' }, comments: [] },
                 // An unknown mediaType still names the ids, but no title can
-                // be resolved for it — and a null tmdbId names nothing at
+                // be resolved for it, and a null tmdbId names nothing at
                 // all. Neither may cost a detail call.
                 { id: 22, issueType: 1, status: 1, media: { id: 701, mediaType: 'music', tmdbId: 999 }, comments: [] },
                 { id: 23, issueType: 1, status: 1, media: { tmdbId: null }, comments: [] },

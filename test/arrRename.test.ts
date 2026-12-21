@@ -31,7 +31,7 @@ type Opts = {
     history?: Record<string, unknown>[];
     /** Import history rows that appear once the first rename has been sent. */
     historyDuring?: Record<string, unknown>[];
-    /** What `/api/v3/rename` still lists at the end — files Sonarr wants named differently. */
+    /** What `/api/v3/rename` still lists at the end: files Sonarr wants named differently. */
     pending?: Record<string, unknown>[];
     /** Set on the naming config the moment the first rename is sent, as someone editing settings mid-window. */
     editedMidWindow?: Record<string, unknown>;
@@ -161,7 +161,7 @@ describe('renameThroughTemporaryFormat', () => {
 
     /** A `finally` does not run when the process is killed, so the format can
      *  be found still marked on the next call. The marker is a suffix, so the
-     *  original is recoverable from the live value alone — nothing has to be
+     *  original is recoverable from the live value alone: nothing has to be
      *  written down anywhere. */
     it('recovers a format left marked by an interrupted run', async () => {
         const s = sonarr({ naming: { standardEpisodeFormat: `${FORMAT}${RENAME_MARKER}` } });

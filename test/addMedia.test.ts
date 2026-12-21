@@ -79,13 +79,13 @@ function stack(
         if (url.pathname === '/api/v3/rootfolder') return jsonResponse(opts.folders ?? ONE_FOLDER);
         if (url.pathname === '/api/v3/tag') return jsonResponse(opts.tags ?? TAGS);
 
-        // Both services answer the term search with an array — including an
+        // Both services answer the term search with an array, including an
         // empty one for an id that resolves to nothing, which is exactly why
         // the term form is preferred over Radarr's by-id endpoint (that one
         // answers 500). Verified against a live Radarr 6.3.0.
         if (url.pathname === `/api/v3/${resource}/lookup`) return jsonResponse(opts.lookup ?? NEW_MOVIE);
         if (url.pathname === '/api/v3/movie/lookup/tmdb') {
-            throw new Error('the dedicated by-id endpoint must not be used — it 500s on an unknown id');
+            throw new Error('the dedicated by-id endpoint must not be used: it 500s on an unknown id');
         }
         if (url.pathname === `/api/v3/${resource}` && method === 'POST') {
             return jsonResponse(opts.created ?? { id: 91, title: 'The Matrix' });
@@ -221,7 +221,7 @@ describe('add_media choosing a profile and folder', () => {
      * The live regression, and the most expensive bug in this phase.
      *
      * Asking for profile id 8 selected HD-1080p (id 4), because the old
-     * predicate let the name branch fire on a digit — "hd-1080p" contains "8".
+     * predicate let the name branch fire on a digit: "hd-1080p" contains "8".
      * A real film was added and a 1080p release grabbed against an explicit
      * request for 2160p, with the preview stating the wrong profile in prose
      * that read entirely plausible.
@@ -401,7 +401,7 @@ describe('add_media when it is already there', () => {
      *
      * The harness re-runs `plan` on the confirming call, so this is caught
      * there and comes back as the same "already there" no-op rather than as an
-     * error — which is the better outcome, and the reason `plan` is not
+     * error, which is the better outcome, and the reason `plan` is not
      * skipped once a token exists. The adapter's own guard (asserted below)
      * remains the backstop for a change landing inside a single call.
      */
@@ -477,7 +477,7 @@ describe('add_media on Sonarr', () => {
 
     /**
      * Radarr's dedicated `/movie/lookup/tmdb` answers an unknown id with a
-     * **500**, which would surface as "radarr upstream error" — blaming the
+     * **500**, which would surface as "radarr upstream error", blaming the
      * service for what is really a wrong id. The term form answers `[]`.
      * Probed against a live Radarr 6.3.0; the fake throws if the by-id
      * endpoint is ever called, so a future refactor cannot quietly switch back.
@@ -505,7 +505,7 @@ describe('add_media on Sonarr', () => {
 });
 
 // Whisparr keeps Sonarr's `series` resource and TVDB id, confirmed against a
-// live-captured `series/lookup` fixture — so the shape here is Sonarr's,
+// live-captured `series/lookup` fixture, so the shape here is Sonarr's,
 // down to `seasonFolder: true`.
 describe('add_media on Whisparr', () => {
     const whisparrHarness = (opts: Parameters<typeof stack>[0] = {}) => {
@@ -528,7 +528,7 @@ describe('add_media on Whisparr', () => {
         const first = await h.call({ service: 'whisparr', external_id: '1001' });
         await h.call({ service: 'whisparr', external_id: '1001', confirm: first.structuredContent.confirm_token });
 
-        // `tpdb:`, not `tvdb:` — Whisparr V2 renamed the exact-id prefix, and
+        // `tpdb:`, not `tvdb:`: Whisparr V2 renamed the exact-id prefix, and
         // it's the only term that resolves by id rather than falling through
         // to a ranked text search.
         const lookup = s.sent.find(x => x.path === '/api/v3/series/lookup');
@@ -555,7 +555,7 @@ describe('add_media on Whisparr', () => {
  * *resolved* instance id rather than the bare service type.
  *
  * This is unit-tested rather than verified against a live server because
- * `registerWriteTool` runs `plan()` before `checkPermission` — `plan` reads
+ * `registerWriteTool` runs `plan()` before `checkPermission`: `plan` reads
  * quality profiles and root folders from the service, so against an unreachable
  * host the call fails at the network before the permission gate is ever
  * reached. A live check therefore cannot see this, and getting it wrong would
@@ -587,7 +587,7 @@ describe('add_media across two Radarr instances', () => {
         expect(allowed.structuredContent.permission.allowed).toBe(true);
         expect(allowed.structuredContent.service).toBe('radarr/hd');
 
-        // A denied live write throws rather than returning a verdict — the
+        // A denied live write throws rather than returning a verdict: the
         // refusal is the result.
         await expect(
             harness(opts).call({ service: 'radarr', instance: '4k', external_id: '603', confirm: 'x' })
@@ -596,7 +596,7 @@ describe('add_media across two Radarr instances', () => {
 
     /**
      * `services.radarr/4k.permissions` is the string an id-shaped remedy builds,
-     * and it names a key that cannot exist — a named instance lives inside a
+     * and it names a key that cannot exist: a named instance lives inside a
      * list. Someone following it would edit nothing, the write would stay
      * refused, and the remedy would look broken rather than misread.
      */
@@ -701,7 +701,7 @@ describe('add_media options', () => {
         expect(await confirmSonarr({ series_type: 'anime' })).toMatchObject({ seriesType: 'anime' });
     });
 
-    // Whisparr's own MonitorTypes enum has no `lastSeason` — it calls the same
+    // Whisparr's own MonitorTypes enum has no `lastSeason`: it calls the same
     // concept `latestSeason`. The tool keeps one word across both services and
     // renames it at the wire boundary.
     it('renames lastSeason to Whisparr\'s own latestSeason on the wire', async () => {
@@ -716,7 +716,7 @@ describe('add_media options', () => {
         });
     });
 
-    it('refuses pilot on Whisparr — a site has no pilot scene', async () => {
+    it('refuses pilot on Whisparr: a site has no pilot scene', async () => {
         const s = stack({
             resource: 'series',
             lookup: [{ id: 0, title: 'Site 1', year: 2020, tvdbId: 1001 }]

@@ -69,7 +69,7 @@ const rpcPayload = async (
  *
  * `Mcp-Method` is mandatory on Streamable HTTP POSTs as of that revision
  * (SEP-2243), and a request without it is refused -32020 whatever the body
- * says — which looks exactly like an unimplemented method if you are not
+ * says, which looks exactly like an unimplemented method if you are not
  * expecting it. The SDK has also refused a missing `MCP-Protocol-Version`
  * header the same way since 2.1.0, when the body claims the revision.
  */
@@ -81,7 +81,7 @@ const modernRpc = (body: { method: string; params?: Record<string, unknown>; nam
         Authorization: `Bearer ${TOKEN}`,
         'MCP-Protocol-Version': '2026-07-28',
         'Mcp-Method': body.method,
-        // And `Mcp-Name` alongside it whenever the body names a target — a
+        // And `Mcp-Name` alongside it whenever the body names a target: a
         // resource uri, a tool name. `resources/read` without it is refused
         // -32020 exactly like a missing `Mcp-Method`, naming the header it
         // wanted.
@@ -102,7 +102,7 @@ const modernRpc = (body: { method: string; params?: Record<string, unknown>; nam
 });
 
 describe('GET /healthz', () => {
-    it('is reachable without a token — it is a container probe, not an API', async () => {
+    it('is reachable without a token: it is a container probe, not an API', async () => {
         const res = await app().request('http://localhost:6060/healthz');
         expect(res.status).toBe(200);
         expect(await res.json()).toMatchObject({ status: 'ok', name: 'arr-mcp' });
@@ -220,7 +220,7 @@ describe('the token in the URL', () => {
     });
 
     // `logger` only ever forwards to the store `attachLogStore` last set, and
-    // that pointer is process-global — so this attaches it itself and undoes
+    // that pointer is process-global, so this attaches it itself and undoes
     // it afterward, or a leaked sink would corrupt logs in other test files.
     it('never writes the token to a log line, on a rejected request or an accepted one', async () => {
         const logs = LogStore.ephemeral();
@@ -234,7 +234,7 @@ describe('the token in the URL', () => {
 
             await app.request(`http://localhost:6060/mcp?token=${WRONG}`, rpc(toolsList));
 
-            // Proves the sink is actually wired up — without this, an
+            // Proves the sink is actually wired up: without this, an
             // unattached store would pass the assertions below vacuously.
             // Nothing logs on an accepted request, so this has to come from
             // the rejection above, not from the accepted request below.
@@ -284,7 +284,7 @@ describe('DNS rebinding protection', () => {
     // not. The stylesheet is unauthenticated but gated, so it reports honestly.
     it('serves requests when no hostnames are pinned', async () => {
         // Regression: the adapter gates its host-validation middleware on
-        // `if (allowedHosts)`, and [] is truthy — passing an empty array
+        // `if (allowedHosts)`, and [] is truthy; passing an empty array
         // installs validation with an empty allow-list and 403s everything.
         // A container that rejects 100% of traffic looks healthy until used.
         const res = await app().request('http://192.168.1.50:6060/ui/app.css');
@@ -295,7 +295,7 @@ describe('DNS rebinding protection', () => {
         const pinned = appWith(configWith({ allowed_hosts: ['arr.example.com'] }));
 
         // Hono's synthetic request helper does not derive a Host header from
-        // the URL, so set it explicitly — the validator reads the header, not
+        // the URL, so set it explicitly: the validator reads the header, not
         // the URL, and treats a missing one as invalid.
         const allowed = await pinned.request('http://arr.example.com:6060/ui/app.css', {
             headers: { Host: 'arr.example.com:6060' }
@@ -328,7 +328,7 @@ describe('DNS rebinding protection', () => {
     });
 
     /**
-     * The Dockerfile probes `localhost:${ARR_MCP_PORT}` — a name no operator
+     * The Dockerfile probes `localhost:${ARR_MCP_PORT}`, a name no operator
      * pinning their reverse-proxy hostname would list. Behind the allowlist
      * every probe 403s, the container is never healthy, and that stalls
      * `depends_on: service_healthy` and restart-loops under autoheal.
@@ -349,7 +349,7 @@ describe('DNS rebinding protection', () => {
 
     it('matches a bracketed IPv6 Host, with and without a port', async () => {
         // Splitting on the first colon to drop the port lands inside the
-        // address for `[fd00::1]:6060` and yields "[", so every request 403s —
+        // address for `[fd00::1]:6060` and yields "[", so every request 403s,
         // including the config page that is the only way to undo the pin.
         // web/origin.ts already parses this shape correctly.
         const pinned = appWith(configWith({ allowed_hosts: ['[fd00::1]'] }));
@@ -423,8 +423,8 @@ describe('the advertised tool surface', () => {
      * field is safe tier.
      *
      * `fix_metadata` is the one that destroys no *file*: it replaces metadata
-     * with `replaceAllMetadata`, so what it overwrites — including anything
-     * corrected by hand in Jellyfin — is gone. Unrecoverable is the tier test,
+     * with `replaceAllMetadata`, so what it overwrites (including anything
+     * corrected by hand in Jellyfin) is gone. Unrecoverable is the tier test,
      * not whether bytes were deleted.
      */
     const DESTRUCTIVE = [
@@ -441,7 +441,7 @@ describe('the advertised tool surface', () => {
 
     /**
      * Design spec §18: the tool surface is the public API, and renaming one
-     * breaks users' saved prompts **silently** — the model stops finding the
+     * breaks users' saved prompts **silently**: the model stops finding the
      * tool rather than raising an error. This asserts the exact set, so any
      * change to it has to be deliberate enough to edit a test.
      */
@@ -618,7 +618,7 @@ describe('the advertised tool surface', () => {
 
     /**
      * Without `readOnlyHint`, `delete_media` and `get_queue` are the same kind
-     * of thing to a client that decides what to auto-approve from annotations —
+     * of thing to a client that decides what to auto-approve from annotations,
      * so a surface with this many writes on it reads as either all safe or all
      * dangerous. The hint is the only machine-readable way to tell them apart;
      * the descriptions say so in prose, which nothing but a model can act on.
@@ -644,7 +644,7 @@ describe('the advertised tool surface', () => {
         expect(destructive.sort()).toEqual(DESTRUCTIVE);
 
         // Meaningful only when readOnlyHint is false, so a read tool must not
-        // claim it either way — the spec leaves it undefined there.
+        // claim it either way: the spec leaves it undefined there.
         const reads = tools.filter(t => t.annotations?.readOnlyHint === true);
         expect(reads.filter(t => t.annotations?.destructiveHint !== undefined).map(t => t.name)).toEqual([]);
     });
@@ -657,7 +657,7 @@ describe('the advertised tool surface', () => {
 
 /**
  * `instructions` is the one piece of documentation every client gets, whether
- * or not it surfaces prompts or resources — and this server's two rules that
+ * or not it surfaces prompts or resources, and this server's two rules that
  * are not derivable from any single tool's description live there: a list
  * reports `total` for the whole list rather than the window, and a write
  * previews before it applies.
@@ -724,7 +724,7 @@ describe('a thrown ServiceError reaches the client with its remedy', () => {
      * This is the exact path a live tool call takes: registerGetMediaDetails
      * throws a ServiceError, the MCP SDK's own dispatch loop catches it and
      * builds the tool result from `error.message` alone
-     * (`@modelcontextprotocol/server`'s `createToolError`) — it reads nothing else.
+     * (`@modelcontextprotocol/server`'s `createToolError`); it reads nothing else.
      * A remedy that does not reach `.message` is dropped here, not in
      * application code, which is why the fix has to live in the error class
      * rather than in a tool-layer catch.
@@ -758,7 +758,7 @@ describe('a thrown ServiceError reaches the client with its remedy', () => {
      * The reported bug, reproduced end to end: a request for a Radarr id that
      * does not exist. Confirmed live against the published 0.3.1 container as
      * `radarr not found: HTTP 404 at /api/v3/movie/999999` with no remedy at
-     * all. With both fixes in, the model is told a remedy, and the right one —
+     * all. With both fixes in, the model is told a remedy, and the right one:
      * a missing id, not a misconfigured base URL.
      */
     it('tells the model to check the id, not the base URL, for a 404 on a nonexistent Radarr id', async () => {
@@ -863,13 +863,13 @@ describe('get_media_details answers for a Lidarr artist', () => {
  * Reported from a live agent session (#103): a caller sent `offset`, `source`
  * and `totally_made_up` to `get_library` and got a clean 200 back. Nothing
  * objected, so the model concluded the parameters existed and that its
- * pagination was simply broken — it then reported a 243-item library as
+ * pagination was simply broken: it then reported a 243-item library as
  * unpaginable, having never learned that `limit` was the parameter it wanted.
  *
  * A dropped argument is indistinguishable from an honoured one, which makes
  * silence the worst possible answer: the caller's next move is to trust the
  * result. These run through the real HTTP path because the SDK validates
- * against the schema *before* the handler — a test that calls the handler
+ * against the schema *before* the handler: a test that calls the handler
  * directly, as `toolSurface.test.ts` does, never sees this at all.
  */
 describe('an argument this server does not have is refused, not ignored', () => {
@@ -886,7 +886,7 @@ describe('an argument this server does not have is refused, not ignored', () => 
     };
 
     /**
-     * The call from #103, minus `offset` — which that issue asked for and this
+     * The call from #103, minus `offset`, which that issue asked for and this
      * tool now has, so it is no longer an invented parameter. The other two
      * never existed and still do not.
      */
@@ -918,7 +918,7 @@ describe('an argument this server does not have is refused, not ignored', () => 
     });
 
     /**
-     * The undocumented 1.0 spellings are accepted and stay unadvertised — an
+     * The undocumented 1.0 spellings are accepted and stay unadvertised: an
      * error message that listed them would teach the old name to every caller
      * that made a typo, which is the one thing keeping them undocumented was
      * for.
@@ -933,7 +933,7 @@ describe('an argument this server does not have is refused, not ignored', () => 
 
     /**
      * `dry_run` and `confirm` are added to every write tool by
-     * `registerWriteTool`, after the tool declared its own arguments — so a
+     * `registerWriteTool`, after the tool declared its own arguments, so a
      * strictness applied only to the tool's half would refuse the two
      * parameters the write protocol itself depends on.
      */
@@ -948,7 +948,7 @@ describe('an argument this server does not have is refused, not ignored', () => 
     /**
      * The guard for tool number twenty. Strictness that has to be remembered
      * per tool is strictness that will be forgotten, and the failure mode is
-     * silent — so this asserts the property across the whole surface rather
+     * silent, so this asserts the property across the whole surface rather
      * than sampling it.
      */
     it('advertises no tool that would accept an unknown argument', async () => {
@@ -967,7 +967,7 @@ describe('an argument this server does not have is refused, not ignored', () => 
 
 /**
  * #103 reported `total` as missing from `structuredContent`. It was never
- * missing — but no tool declared an `outputSchema`, and a client that gates
+ * missing, but no tool declared an `outputSchema`, and a client that gates
  * `structuredContent` on a declared schema surfaces nothing without one, which
  * from the far side is the same thing. The reporter parsed the count out of the
  * summary sentence instead.
@@ -975,7 +975,7 @@ describe('an argument this server does not have is refused, not ignored', () => 
  * Declaring one is not free: the SDK validates `structuredContent` against it
  * and fails the *whole call* on a mismatch. On a write that means a change that
  * already landed would be reported as an error. So these drive real payloads
- * through the validating path — an empty result validates against almost
+ * through the validating path: an empty result validates against almost
  * anything, and would prove nothing.
  */
 describe('every tool declares the shape it answers in', () => {
@@ -989,7 +989,7 @@ describe('every tool declares the shape it answers in', () => {
         movieFile: { size: 4_000_000_000, quality: { quality: { name: 'Bluray-1080p' } } }
     };
 
-    /** Reachable, with one film and a scan capability — enough for a read, a
+    /** Reachable, with one film and a scan capability: enough for a read, a
      *  health answer and a write preview to all produce a real payload. */
     const radarr = (): ServiceAdapter =>
         ({
@@ -1063,7 +1063,7 @@ describe('every tool declares the shape it answers in', () => {
     /**
      * A write preview, which is where a wrong schema would cost the most: the
      * call fails *after* `apply` has run, so a completed change gets reported
-     * as an error. This one stops before `apply` — no token was presented —
+     * as an error. This one stops before `apply` (no token was presented),
      * but it exercises the same validation on the same shape.
      */
     it('validates a write preview, token and all', async () => {
@@ -1091,7 +1091,7 @@ describe('get_profile_issues', () => {
     });
 
     /** A named instance, so a drift finding's `instance` field has something
-     *  to actually carry — `sonarr()` above has none, which cannot tell
+     *  to actually carry: `sonarr()` above has none, which cannot tell
      *  attribution apart from the unattributed branch. */
     const sonarr4k = (): ServiceAdapter & ProfileDiagnosticsCapable => ({
         id: 'sonarr/4k',
@@ -1166,7 +1166,7 @@ describe('get_profile_issues', () => {
 
     /**
      * The language map is built per instance from that instance's own
-     * `/api/v3/language` — a stub returning `languages: []` (every test above
+     * `/api/v3/language`: a stub returning `languages: []` (every test above
      * this one) never exercises it, so `dialectFindings` runs against an empty
      * map and the wiring at `index.ts` connecting the two goes unverified. A
      * load-bearing Dutch-only format with both Dutch and Flemish in the
@@ -1260,7 +1260,7 @@ describe('get_profile_issues', () => {
         it('reports a certain drift finding attributed to the matched instance', async () => {
             // `sonarr/4k` in both the entry name and the fixture's `instance`
             // is the fact that distinguishes attribution from the unattributed
-            // branch — `service`/`confidence`/a detail substring alone cannot,
+            // branch: `service`/`confidence`/a detail substring alone cannot,
             // since the unattributed branch emits the same three.
             const pf = profilarr(
                 [{ id: 1, name: 'sonarr/4k', type: 'sonarr', enabled: true, drift: { lastCheckedAt: '2026-09-14T00:00:00Z', drifted: true, details: { qualityProfiles: 2, delayProfiles: 0, mediaManagement: 1 } } }],
@@ -1317,7 +1317,7 @@ describe('get_profile_issues', () => {
             // `instance: 'sonarr/4k'` matches no configured adapter at all
             // (the default `sonarr()` fixture carries no `instance`), so the
             // entry cannot be attributed. The pending note must survive that
-            // regardless — a null drift silently rendering as clean is the
+            // regardless: a null drift silently rendering as clean is the
             // exact failure the global constraint forbids.
             const pf = profilarr(
                 [{ id: 1, name: 'Sonarr', type: 'sonarr', enabled: true, drift: null }],
@@ -1454,7 +1454,7 @@ describe('prompts and resources, beside the tools rather than instead of them', 
     /**
      * The count is asserted against TOOL_NAMES rather than a literal, because a
      * literal in a test is a second place the number lives and the two drift.
-     * `CONTRIBUTING.md` caps this near forty — accuracy degrades past it — so
+     * `CONTRIBUTING.md` caps this near forty: accuracy degrades past it, so
      * the guard that matters is the ceiling, not the exact figure.
      */
     it('advertises exactly the frozen tool list, and the tool count stays within the forty-tool ceiling', async () => {
@@ -1476,7 +1476,7 @@ describe('request body limit', () => {
 
     it('refuses an oversized body on /mcp before checking the token', async () => {
         // With a declared Content-Length, hono/body-limit takes its early-return
-        // branch — the one `@hono/node-server` actually forwards the client's
+        // branch: the one `@hono/node-server` actually forwards the client's
         // header into in production. No header (the other test below) exercises
         // the streaming/counting branch instead; both need coverage.
         const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { pad: oversized } });
@@ -1537,9 +1537,9 @@ describe('list caching', () => {
 
     it('leaves the per-resource hints alone', async () => {
         // A per-resource `cacheHint` wins over the per-operation one, field by
-        // field. Both are asserted, because arr://health's deliberate 0 — a
+        // field. Both are asserted, because arr://health's deliberate 0 (a
         // dashboard showing a cached dead service is the failure that hint
-        // exists to prevent — is indistinguishable from the SDK's default 0.
+        // exists to prevent) is indistinguishable from the SDK's default 0.
         // arr://instances' hour is what proves the hints reach the wire at all.
         const read = async (uri: string) => {
             const res = await app().request(
@@ -1590,7 +1590,7 @@ describe('2026-07-28 protocol', () => {
         //
         // `clientCapabilities` is present deliberately: without it the
         // envelope itself is invalid and the refusal is -32602 before the
-        // header check ever runs — which would make this test pass for
+        // header check ever runs, which would make this test pass for
         // something other than the reason it claims.
         const res = await app().request('http://localhost:6060/mcp', {
             method: 'POST',
@@ -1674,7 +1674,7 @@ describe('2025-era back-compat', () => {
 
         const { result } = await rpcPayload(res);
         expect((result?.tools as unknown[]).length).toBe(TOOL_NAMES.length);
-        // The 2026 fields are absent on this path, by design — the 2025-era
+        // The 2026 fields are absent on this path, by design: the 2025-era
         // codec has no cache code path at all.
         expect(result?.resultType).toBeUndefined();
         expect(result?.ttlMs).toBeUndefined();
@@ -1941,7 +1941,7 @@ describe('RFC 9728 protected resource metadata', () => {
 });
 
 // jose mints the keys and the tokens, exactly as test/oauthVerifier.test.ts
-// does — real signature verification, no network. Top-level await, since
+// does: real signature verification, no network. Top-level await, since
 // key generation is async and `describe` callbacks cannot be.
 const { privateKey: oauthPrivateKey, publicKey: oauthPublicKey } = await generateKeyPair('RS256');
 const oauthJwk = { ...(await exportJWK(oauthPublicKey)), kid: 'test', alg: 'RS256' };
@@ -1995,7 +1995,7 @@ describe('OAuth tokens at /mcp', () => {
             .sign(oauthPrivateKey);
 
     // Signed with the real key, but naming an issuer this server does not
-    // trust — the same failure a stolen-and-replayed token from elsewhere
+    // trust, the same failure a stolen-and-replayed token from elsewhere
     // would produce.
     const foreign = () =>
         new SignJWT({ iss: 'https://evil.example.com', aud: OAUTH.audience, sub: 'client-1', scope: 'arr-mcp:read' })
@@ -2112,7 +2112,7 @@ describe('OAuth tokens at /mcp', () => {
     });
 
     // `/ui/config` guards on the session cookie alone (`guard(c)` in
-    // web/routes.ts never reads Authorization) — this pins that separation so
+    // web/routes.ts never reads Authorization): this pins that separation so
     // it cannot regress into treating an OAuth credential as a session.
     it('does not let an oauth token reach the config UI, which has its own credential', async () => {
         const res = await oauthApp(oauthConfig()).request('http://localhost:6060/ui/config', {
@@ -2125,7 +2125,7 @@ describe('OAuth tokens at /mcp', () => {
     /**
      * The audit's answer to "which of the two tokens deleted it" (#269).
      * `cappedTools` is the one per-request place holding `authInfo`, so the
-     * caller rides the same branch the ceiling does — and this pins that
+     * caller rides the same branch the ceiling does, and this pins that
      * wiring, because a break in it is silent: every row would read `bearer`
      * and still look like a complete trail.
      */
@@ -2144,7 +2144,7 @@ describe('OAuth tokens at /mcp', () => {
         expect(res.status).toBe(200);
 
         // No client_id claim on this token, so the verifier falls back to
-        // `sub` — the row records what it resolved, not an empty cell.
+        // `sub`: the row records what it resolved, not an empty cell.
         expect(trail.recent()[0]?.caller).toBe('oauth:client-1');
     });
 
@@ -2161,7 +2161,7 @@ describe('OAuth tokens at /mcp', () => {
     });
 
     // `logger` only ever forwards to the store `attachLogStore` last set, and
-    // that pointer is process-global — so this attaches it itself and undoes
+    // that pointer is process-global, so this attaches it itself and undoes
     // it afterward, mirroring the static-token version of this test above.
     it('logs a refused token by client id, not by its bytes', async () => {
         const logs = LogStore.ephemeral();

@@ -57,7 +57,7 @@ jobs:
 
       # release.yml publishes linux/arm64, but this job only built for the
       # runner's own platform, so the arm64 image was first executed by the user
-      # who reported 1.6.0 dying on a Raspberry Pi. Building it is not enough —
+      # who reported 1.6.0 dying on a Raspberry Pi. Building it is not enough:
       # a native addon with an unresolvable symbol only fails when loaded.
       #
       # Single platform with load:true; a multi-platform build cannot be loaded

@@ -462,7 +462,7 @@ describe('get_releases and grab_release on Lidarr', () => {
         const first = await call(args);
         await call({ ...args, confirm: first.structuredContent.confirm_token });
 
-        // The confirmation plans again, so the album is searched twice — and
+        // The confirmation plans again, so the album is searched twice, and
         // only ever the album, never the whole artist.
         const searches = sent.filter(s => s.path === '/api/v1/release' && s.method === 'GET').map(s => s.search);
         expect(searches.length).toBeGreaterThan(0);

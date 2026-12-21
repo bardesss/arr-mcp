@@ -12,7 +12,7 @@ const ROWS: LogRow[] = [
         level: 30,
         levelName: 'info',
         service: null,
-        msg: 'arr-mcp listening — open the config UI at http://<host>:6060',
+        msg: 'arr-mcp listening. Open the config UI at http://<host>:6060',
         fields: JSON.stringify({ port: 6060 })
     },
     {
@@ -84,7 +84,7 @@ describe('stacked tables', () => {
      * The live refresh rebuilds the same table client-side with createElement
      * (see `render` in assets.ts), so the class exists in two renderers that
      * share no code. Drift between them shows up only on a phone, only after
-     * the first auto-refresh tick — which is to say, never, in review.
+     * the first auto-refresh tick, which is to say, never, in review.
      */
     it('sets the class on the client-rebuilt table too', () => {
         expect(JS).toContain("table.className = 'stacked'");

@@ -177,7 +177,7 @@ describe('ServiceHttp api root', () => {
 });
 
 /**
- * A service behind a URL base — the standard arrangement behind a reverse proxy,
+ * A service behind a URL base: the standard arrangement behind a reverse proxy,
  * and what the arr apps themselves call "URL Base". Every adapter path is
  * absolute, and `new URL('/api/...', 'http://host/bazarr')` *discards* the base
  * path, so the request landed at the host root and came back as the HTML app.
@@ -239,8 +239,8 @@ describe('ServiceHttp with a url base', () => {
  * adapter suites cannot supply one: their fake fetch answers every PUT with an
  * empty 200 regardless, which makes `put(path, body, true)` and
  * `put(path, body)` indistinguishable there. So a dropped `true` at a call site
- * — the exact trap `put`'s own comment names, a successful empty-200 write
- * turning into "response was not valid JSON" — would reach production green.
+ * (the exact trap `put`'s own comment names, a successful empty-200 write
+ * turning into "response was not valid JSON") would reach production green.
  * These are the tests that can tell the two apart.
  */
 describe('ServiceHttp with credentials in the url', () => {
@@ -322,7 +322,7 @@ describe('ServiceHttp put and deleteWithBody', () => {
         await expect(client.put('/api/v3/series/7', {}, true)).resolves.toBeUndefined();
     });
 
-    it('never auto-retries a PUT — a retried write is a second write', async () => {
+    it('never auto-retries a PUT: a retried write is a second write', async () => {
         let calls = 0;
         const client = http(async () => {
             calls += 1;
@@ -384,7 +384,7 @@ describe('ServiceHttp put and deleteWithBody', () => {
         expect(seen[0]?.url).toBe('http://192.168.1.20:7878/api/movies/subtitles?radarrid=1');
     });
 
-    it('never auto-retries a PATCH — it is a write', async () => {
+    it('never auto-retries a PATCH: it is a write', async () => {
         let calls = 0;
         const client = http(async () => {
             calls += 1;
@@ -406,12 +406,12 @@ describe('ServiceHttp put and deleteWithBody', () => {
 });
 
 /**
- * A release search runs tens of seconds against a real Radarr/Sonarr — well
+ * A release search runs tens of seconds against a real Radarr/Sonarr, well
  * past the 10s default this config carries. `get`'s optional `timeoutMs`
  * exists so one caller can ask for longer without raising the adapter-wide
  * timeout, which would make every other call on a dead service wait just as
  * long. These assert the override reaches `AbortSignal.timeout` and that
- * every other call — including a plain `get` — still gets the configured
+ * every other call (including a plain `get`) still gets the configured
  * default.
  */
 describe('ServiceHttp per-call timeout override', () => {
@@ -479,7 +479,7 @@ describe('ServiceHttp per-call timeout override', () => {
 });
 
 describe('ServiceHttp error mapping', () => {
-    it('maps a 401 to AuthFailed without retrying — auth failure is not transient', async () => {
+    it('maps a 401 to AuthFailed without retrying: auth failure is not transient', async () => {
         let calls = 0;
         const client = http(async () => {
             calls += 1;
@@ -555,7 +555,7 @@ describe('ServiceHttp retry policy', () => {
         expect(calls).toBe(2);
     });
 
-    it('gives up after exactly one retry — reads do not retry forever', async () => {
+    it('gives up after exactly one retry: reads do not retry forever', async () => {
         let calls = 0;
         const client = http(async () => {
             calls += 1;
@@ -565,7 +565,7 @@ describe('ServiceHttp retry policy', () => {
         expect(calls).toBe(2);
     });
 
-    it('never auto-retries a write — a retried add is a double-add', async () => {
+    it('never auto-retries a write: a retried add is a double-add', async () => {
         let calls = 0;
         const client = http(async () => {
             calls += 1;
@@ -585,7 +585,7 @@ describe('ServiceHttp retry policy', () => {
         expect(calls).toBe(1);
     });
 
-    it('still retries a plain get() with no opts — `retry: false` is opt-in, not the new default', async () => {
+    it('still retries a plain get() with no opts: `retry: false` is opt-in, not the new default', async () => {
         let calls = 0;
         const client = http(async () => {
             calls += 1;
@@ -614,7 +614,7 @@ describe('ServiceHttp circuit breaker', () => {
         expect(calls).toBe(callsAfterFive);
     });
 
-    it('does not count a 404 towards it — a missing id is not a sick service', async () => {
+    it('does not count a 404 towards it: a missing id is not a sick service', async () => {
         // Looking up ids that do not exist is an ordinary per-request outcome,
         // not evidence the service is failing. Counting them meant five such
         // lookups in a row made a perfectly healthy Radarr unreachable for the

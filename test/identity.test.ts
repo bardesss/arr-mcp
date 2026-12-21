@@ -6,7 +6,7 @@ import type { ServiceAdapter, ServiceUser, UserDirectoryCapable } from '../src/s
 /**
  * `.message` and `.remedy` both carry the remedy text now (`.message`
  * includes it inline; `.remedy` is the field alone). This helper unwraps to
- * the `ServiceError` itself so a test can assert on `.remedy` specifically —
+ * the `ServiceError` itself so a test can assert on `.remedy` specifically,
  * useful when a test cares about the remedy's wording in isolation, not
  * about the whole formatted string.
  */

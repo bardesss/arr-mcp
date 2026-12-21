@@ -176,7 +176,7 @@ describe('WriteAudit.counts', () => {
         const record = { tool: 't', service: 'radarr', operation: 'op', tier: 'safe' as const, target: 'x', args: {}, caller: BEARER_CALLER };
         for (let i = 0; i < 60; i++) audit.settle(audit.begin(record), 'applied');
 
-        // recent() defaults to 50. The count must not inherit that window —
+        // recent() defaults to 50. The count must not inherit that window:
         // the dashboard was reporting min(total, 500) as the total.
         expect(audit.recent().length).toBe(50);
         expect(audit.counts().total).toBe(60);
@@ -186,7 +186,7 @@ describe('WriteAudit.counts', () => {
 
 /**
  * The first schema change this table has had. The case that matters is not a
- * fresh install — it is an operator who has been running arr-mcp for months
+ * fresh install: it is an operator who has been running arr-mcp for months
  * and whose `audit.db` predates the column.
  */
 describe('the caller column', () => {

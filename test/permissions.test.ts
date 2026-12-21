@@ -15,7 +15,7 @@ const service = (safe_write: boolean, destructive: boolean): AnyServiceConfig =>
 const sourceFor = (permissions: Partial<Record<ServiceId, AnyServiceConfig>>) => permissionSourceFrom(instancesOf(permissions));
 
 describe('permission tiers', () => {
-    it('refuses both tiers by default — nothing but a deliberate edit grants a write', () => {
+    it('refuses both tiers by default: nothing but a deliberate edit grants a write', () => {
         const source = sourceFor({ radarr: service(false, false) });
         expect(checkPermission(source, 'radarr', 'safe').allowed).toBe(false);
         expect(checkPermission(source, 'radarr', 'destructive').allowed).toBe(false);
@@ -40,7 +40,7 @@ describe('permission tiers', () => {
         expect(checkPermission(source, 'radarr', 'destructive').allowed).toBe(true);
     });
 
-    it('is per service — enabling Radarr does not enable Sonarr', () => {
+    it('is per service: enabling Radarr does not enable Sonarr', () => {
         const source = sourceFor({ radarr: service(true, true), sonarr: service(false, false) });
         expect(checkPermission(source, 'radarr', 'safe').allowed).toBe(true);
         expect(checkPermission(source, 'sonarr', 'safe').allowed).toBe(false);

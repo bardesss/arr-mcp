@@ -5,7 +5,7 @@ import { SonarrAdapter } from '../src/services/sonarr.ts';
 import { jsonResponse } from './helpers/serve.ts';
 
 /**
- * "It is in SABnzbd and Jellyfin still cannot see it" — the download finished
+ * "It is in SABnzbd and Jellyfin still cannot see it": the download finished
  * and the *arr never took it. A library scan does not help: the file is still
  * in the client's folder.
  */
@@ -64,7 +64,7 @@ function stack(candidates: unknown = CANDIDATES, queue: unknown[] = []) {
 }
 
 /**
- * Radarr and Sonarr answer HTTP 500 for a download that has not finished — see
+ * Radarr and Sonarr answer HTTP 500 for a download that has not finished; see
  * the note on `explainUnfinishedDownload`. These rows are what `/queue` says
  * about such a download, taken from a live Radarr 6.3.0.10514.
  */
@@ -237,7 +237,7 @@ describe('a download that has not finished', () => {
         expect(s.sent.some(x => x.method === 'POST')).toBe(false);
     });
 
-    it('explains Sonarr the same way — its copy of the method has the same hole', async () => {
+    it('explains Sonarr the same way: its copy of the method has the same hole', async () => {
         const s = stack(500, [{ ...RUNNING_ROW, movieId: undefined, seriesId: 7 }]);
         await expect(new SonarrAdapter(keyed(8989), s.impl).listImportCandidates('nzo_abc')).rejects.toThrow(
             /has not finished downloading/
@@ -418,7 +418,7 @@ const PENDING_RENAMES = [
  * A Sonarr that applies what it is told: the `ManualImport` command moves each
  * path onto the episode ids it was given, and `/api/v3/episode` answers with
  * the association that results. Modelled rather than stubbed flat, because the
- * remap now checks that what it asked for is what landed — a stub that always
+ * remap now checks that what it asked for is what landed: a stub that always
  * replays the old association would fail that check for the right reason and
  * prove nothing (#264).
  *
@@ -453,7 +453,7 @@ function seriesStack(
         if (url.pathname === '/api/v3/manualimport') return jsonResponse(SERIES_FILES);
         if (url.pathname === '/api/v3/episode') return jsonResponse(episodes);
         // Sonarr lists what still wants renaming, so once the second rename has
-        // run the answer is empty — or the remap would rightly report it undone.
+        // run the answer is empty, or the remap would rightly report it undone.
         if (url.pathname === '/api/v3/rename') {
             return jsonResponse(sent.filter(x => x.body?.name === 'RenameFiles').length >= 2 ? [] : (opts.renames ?? []));
         }
@@ -472,7 +472,7 @@ function seriesStack(
             }
             return jsonResponse({ id: 92, name: lastCommand, status: 'queued' });
         }
-        // Settles immediately — the wait itself is covered in
+        // Settles immediately: the wait itself is covered in
         // test/arrCommands.test.ts rather than re-asserted per caller.
         if (url.pathname === '/api/v3/command/92') {
             return jsonResponse({
@@ -576,7 +576,7 @@ describe('remapping episodes', () => {
 
     /**
      * The rename is part of the remap: it needs the ids Sonarr assigns while
-     * reassigning, and `RenameSeries` — what `action: "rename"` sends — would
+     * reassigning, and `RenameSeries` (what `action: "rename"` sends) would
      * rename the whole series instead of the files that moved (#264).
      */
     it('renames only the files it moved, by the ids Sonarr assigned', async () => {
@@ -598,7 +598,7 @@ describe('remapping episodes', () => {
      * The rotation from the issue: every new name is another moved file's
      * current name, so nothing has a free destination and one `RenameFiles`
      * would answer `completed` having renamed nothing. It goes through two
-     * passes under a temporary naming format instead — arrRename.test.ts
+     * passes under a temporary naming format instead: arrRename.test.ts
      * covers what that does and what bounds it.
      */
     it('renames a rotation through two passes rather than leaving the names wrong', async () => {
@@ -653,7 +653,7 @@ describe('remapping episodes', () => {
     });
 
     /** A build that stops sending the message is not a build that renamed
-     *  nothing — the two must not read the same. Sonarr accepted the command
+     *  nothing: the two must not read the same. Sonarr accepted the command
      *  and reported no fault, so the files it was given count as renamed. */
     it('does not read a missing message as nothing renamed', async () => {
         const s = seriesStack({
@@ -697,7 +697,7 @@ describe('remapping episodes', () => {
         expect(s.sent.filter(x => (x.body as { name?: string })?.name === 'RenameFiles')).toHaveLength(0);
     });
 
-    /** Nothing is lost when it happens, so the refusal has to say so — and
+    /** Nothing is lost when it happens, so the refusal has to say so, and
      *  say which episode is wrong, because that is what a repair needs. */
     it('says what is still on disk and which episode is wrong', async () => {
         const s = seriesStack({ halfApplies: true });

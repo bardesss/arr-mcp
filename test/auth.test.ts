@@ -220,7 +220,7 @@ describe('qbittorrentSession', () => {
         expect(called).toBe(false);
     });
 
-    it('recovers from 403 only — a 404 is not an expired session', async () => {
+    it('recovers from 403 only: a 404 is not an expired session', async () => {
         expect(await session().recover?.(new Response('', { status: 404 }))).toBe(false);
     });
 
@@ -242,7 +242,7 @@ describe('qbittorrentSession', () => {
     });
 
     // The port in the name is the WebUI's configured port, which a container
-    // port mapping or a reverse proxy detaches from the one we dialled — so
+    // port mapping or a reverse proxy detaches from the one we dialled, so
     // the name has to be echoed, never rebuilt.
     it('echoes the cookie name it was offered rather than deriving it', async () => {
         const impl = (async () =>

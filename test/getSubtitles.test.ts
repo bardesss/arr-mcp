@@ -103,7 +103,7 @@ describe('get_subtitles', () => {
 
     it('drops release names at detail: minimal but still says what is missing', async () => {
         // `missing` used to be replaced with `[]` here, so every row in a list
-        // of items with missing subtitles reported that nothing was missing —
+        // of items with missing subtitles reported that nothing was missing,
         // while the summary line above it counted them. Omitting a field is an
         // absence a reader can see; an empty array is a claim, and this is the
         // one field the tool exists to answer.
@@ -175,7 +175,7 @@ describe('get_subtitles', () => {
 
     it('stays within budget at the default detail, which is what a model gets unasked', async () => {
         // 500 missing subtitles is realistic for a large library, unlike 500
-        // indexers — so the default level is the one that has to be cheap.
+        // indexers, so the default level is the one that has to be cheap.
         const many = { data: repeat(MOVIES.data[0]!, 500) };
         const result = await buildGetSubtitles([adapter({ ...routes, '/api/movies/wanted': many })], {
             detail: 'standard',

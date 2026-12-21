@@ -151,7 +151,7 @@ describe('get_history', () => {
     });
 
     it('refuses a valid, configured service with no history capability rather than answering empty', async () => {
-        // Jellyfin is a real, configurable ServiceId — it just cannot answer
+        // Jellyfin is a real, configurable ServiceId; it just cannot answer
         // get_history. An empty result here would read as "this item has no
         // history" rather than "this service cannot answer that".
         const jellyfin: ServiceAdapter = {
