@@ -482,7 +482,6 @@ describe('diagnose', () => {
         const withOrigin = [
             ...deps().adapters,
             stub('suggestarr', {
-                readAutomationOverview: async () => ({ service: 'suggestarr', jobs: [] }),
                 readRequestOrigin: async (kind: string, id: number) => {
                     asked.push(`${kind}:${id}`);
                     return origin;

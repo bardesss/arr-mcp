@@ -75,6 +75,26 @@ describe('get_playback history with a play store', () => {
         expect(result.items[0]).toMatchObject({ itemId: '', title: 'Pilot', lastPlayed: '2026-02-01T00:00:00.000Z' });
     });
 
+    it('gives each title-less row its own stored title, whatever rows surround it', async () => {
+        const plays = PlayHistory.ephemeral();
+        const episode = (n: number, itemId: string, title: string) =>
+            play(itemId, title, `2026-01-0${n}T00:00:00.000Z`, { seriesTitle: 'A Show', season: 1, episode: n });
+        plays.record('jellyfin', user, [
+            { entry: episode(1, '1', 'One'), kind: 'episode' },
+            { entry: episode(2, '2', 'Two'), kind: 'episode' }
+        ]);
+        const result = await history(
+            serverReturning([play('f', 'A Film', '2026-01-09T00:00:00.000Z'), episode(2, '', ''), play('', '', '2026-01-05T00:00:00.000Z'), episode(1, '', '')]),
+            plays
+        );
+        expect(result.items.map(i => [i.episode, i.title])).toEqual([
+            [undefined, 'A Film'],
+            [undefined, ''],
+            [2, 'Two'],
+            [1, 'One']
+        ]);
+    });
+
     it('returns what the server said when the store fails', async () => {
         const plays = PlayHistory.ephemeral();
         plays.close();

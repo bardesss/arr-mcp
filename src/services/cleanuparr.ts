@@ -687,9 +687,13 @@ export class CleanuparrAdapter implements ServiceAdapter, HealthCheckCapable, Cl
                 return { items, total: items.length, ...(local && page < pages && page >= MAX_PAGES ? { atMost: true as const } : {}) };
             }
             if (opts.want !== undefined && items.length >= opts.want) {
-                // A local filter stopped early: the upstream count is a ceiling, not the matches.
-                if (local) return { items, total: Math.max(items.length, (body.totalCount ?? 0) - dropped), atMost: true };
-                return { items, total: Math.max(items.length, (body.totalCount ?? 0) - dropped) };
+                // Unless Cleanuparr filtered by type itself, its count includes rows on the
+                // pages not read that this read would leave out: a ceiling, not a count.
+                return {
+                    items,
+                    total: Math.max(items.length, (body.totalCount ?? 0) - dropped),
+                    ...(upstream === undefined ? { atMost: true as const } : {})
+                };
             }
         }
     }

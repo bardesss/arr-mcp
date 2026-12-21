@@ -108,7 +108,7 @@ export class SuggestarrAdapter implements ServiceAdapter, HealthCheckCapable, Hi
     readonly #me = cached(SHORT_READ_TTL_MS, () => this.#http.get<RawMe>('/api/v1/me'));
     readonly #jobs = cached(SHORT_READ_TTL_MS, () => this.#all<RawJob>('/api/v1/jobs'));
     readonly #runs = cached(SHORT_READ_TTL_MS, () => this.#http.get<Page<RawRun>>('/api/v1/runs?per_page=50'));
-    /** Newest first. One read serves every title a diagnose_media or a get_history looks up. */
+    /** Newest first. One read serves every title a diagnose_media looks up; `readHistory` pages for itself. */
     readonly #requests = cached(READ_TTL_MS, () => this.#all<RawRequest>('/api/v1/requests?sort=date_desc'));
 
     constructor(config: ConfigByService['suggestarr'], fetchImpl: typeof fetch = fetch) {
