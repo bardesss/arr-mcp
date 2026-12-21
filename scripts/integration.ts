@@ -1,6 +1,6 @@
 /**
  * Calls every tool against a live stack and reports pass or fail per tool.
- * Maintainer-run, never CI — it needs real services and a real config.
+ * Maintainer-run, never CI: it needs real services and a real config.
  *
  * This is not busywork. Fixtures prove the mapping and nothing else: the
  * defects that reached 0.3.0 were a null field crashing a tool outright, a
@@ -9,27 +9,27 @@
  *
  *     ARR_MCP_CONFIG_DIR=./config npm run integration
  *
- * Calls go through `buildApp` (`src/app.ts`) — the same `McpServer` and the
- * same `tools/call` JSON-RPC dispatch a real MCP client hits — driven
+ * Calls go through `buildApp` (`src/app.ts`), the same `McpServer` and the
+ * same `tools/call` JSON-RPC dispatch a real MCP client hits, driven
  * in-process via Hono's `app.request()`, exactly as `test/app.test.ts`
  * already does. No listening port, but no hand-rolled reimplementation of
  * the SDK's own argument parsing/defaulting and error-to-`isError` wrapping
  * either: an earlier version of this script called each tool's handler
  * directly against a stub `registerTool`, which meant every one of those
- * behaviours had to be reproduced by hand to get a truthful result — and one
+ * behaviours had to be reproduced by hand to get a truthful result, and one
  * (schema defaults) was missed on the first pass. Going through the real
  * dispatch removes that whole class of drift.
  *
  * Credential handling: this script reads a live config with real API keys
  * and sends an in-memory MCP token as `Authorization` on every call. It never
  * prints a header, a key, or a token. It does print each tool's own summary
- * line, which normally contains only titles, ids and counts — except that a
+ * line, which normally contains only titles, ids and counts, except that a
  * live connectivity failure's message deliberately embeds the failing
  * service's *host* (`classifyFetchError` in `src/core/errors.ts`, by
- * design — a model diagnosing a dead connection needs to know where it
+ * design: a model diagnosing a dead connection needs to know where it
  * failed). That is fine for the tool's real caller, but not for this
  * script's stricter promise never to print a service URL, so every printed
- * line — pass or fail — is passed through `redactHosts` first.
+ * line (pass or fail) is passed through `redactHosts` first.
  */
 import { loadConfig } from '../src/config/load.ts';
 import { withScriptToken } from './lib/scriptToken.ts';
@@ -59,7 +59,7 @@ type Case = { tool: ToolName; args: Record<string, unknown> };
  * cheapest one. `detail: 'full'` on at least one call per tool, because that
  * is the level whose extra fields are the ones adapters get wrong.
  *
- * get_library gets several calls — its documented filters (§5: presence,
+ * get_library gets several calls: its documented filters (§5: presence,
  * min_rating, kind) each take a different code path through the join, and a
  * fixture-only test would never exercise more than one of them for real. The
  * metacritic/rottenTomatoes pair is a standing regression case: those two
@@ -75,7 +75,7 @@ const CASES: Case[] = [
     { tool: 'get_history', args: { detail: 'full', limit: 20 } },
     { tool: 'get_wanted', args: { scope: 'missing', detail: 'full', limit: 20 } },
     { tool: 'get_wanted', args: { scope: 'upgradable', limit: 20 } },
-    // The brief's case used `days: 14`, a field this schema does not have —
+    // The brief's case used `days: 14`, a field this schema does not have:
     // get_calendar takes `days_back` and `days_ahead` separately. Using the
     // brief's field name would silently no-op back to the defaults (7/14)
     // rather than fail, which is exactly the kind of thing this script exists
@@ -99,20 +99,20 @@ const CASES: Case[] = [
 ];
 
 // Same env var src/index.ts uses, so this reads the config the container
-// does — but a different default. src/index.ts defaults to `/config`, which
+// does, but a different default. src/index.ts defaults to `/config`, which
 // is right for the container, where the volume is always mounted there; it
 // is wrong for a maintainer running this from a checkout, where `/config`
 // resolves outside the repo entirely (on Windows, to a different drive
 // root). `./config` matches capture-fixtures.ts's own local-checkout
 // default, under its own env var, for the same reason.
 const CONFIG_DIR = process.env.ARR_MCP_CONFIG_DIR ?? './config';
-// `persist: false` — a smoke run reads the user's config; it must never write
+// `persist: false`: a smoke run reads the user's config; it must never write
 // to the file holding their credentials.
 const loaded = await loadConfig(CONFIG_DIR, { persist: false });
 const { config, token: scriptToken } = withScriptToken(loaded.config);
 
 // Ephemeral on purpose: this script is a maintainer smoke run, and its dry-run
-// probes are not events the user's own audit trail — or log ring buffer —
+// probes are not events the user's own audit trail (or log ring buffer)
 // should be cluttered with.
 const app = buildApp({
     runtime: Runtime.fromConfig(config, WriteAudit.ephemeral(), { configDir: CONFIG_DIR }),
@@ -124,14 +124,14 @@ const hosts = hostsOf(config);
 /**
  * Tools the dynamic section below drives rather than the static CASES table,
  * because their arguments have to come from an earlier call's result. Listed
- * here so the coverage check counts them — without this, adding a tool that
+ * here so the coverage check counts them: without this, adding a tool that
  * needs a real id would either fail the check forever or, worse, be given a
  * made-up id just to satisfy it.
  */
 const DYNAMIC_TOOLS: ToolName[] = [
     'trigger_search',
     // Needs a guid and an indexer id that only a live get_releases can
-    // produce — inventing one would capture a 404, not a mapping.
+    // produce: inventing one would capture a 404, not a mapping.
     'grab_release',
     // Needs, respectively: a real TMDB id, a configured download client, a
     // real Jellyfin item id, and a real blocklist row. All dry runs.
@@ -149,7 +149,7 @@ const DYNAMIC_TOOLS: ToolName[] = [
     // Needs a real service+id the same way trigger_search does. Driven off
     // the same searchableHit, but kept to one call: this one polls every
     // configured indexer synchronously (up to the tool's own 120s budget),
-    // so it is the slowest thing this script runs — one conservative case at
+    // so it is the slowest thing this script runs. One conservative case at
     // a small limit is enough to prove the mapping, not a stress test.
     'get_releases',
     'remove_queue_item',
@@ -163,7 +163,7 @@ const DYNAMIC_TOOLS: ToolName[] = [
     // Needs a real Grimmory book id; dry run off its first book, skipped when
     // Grimmory is not configured.
     'update_book',
-    // Sonarr-only, and both need a real series id — the same reason as the
+    // Sonarr-only, and both need a real series id, the same reason as the
     // five above. Driven as dry runs off the first Sonarr search hit.
     'set_monitoring',
     'delete_episode_files',
@@ -174,7 +174,7 @@ const DYNAMIC_TOOLS: ToolName[] = [
     'trigger_subtitle_search',
     // Dry run off a certain floor finding from get_profile_issues; skipped when there is none.
     'fix_profile',
-    // Needs profilarr configured at all, which is optional — skipped rather
+    // Needs profilarr configured at all, which is optional; skipped rather
     // than invented on a stack that does not run it.
     'sync_database'
 ];
@@ -183,7 +183,7 @@ const missing = TOOL_NAMES.filter(
     name => !CASES.some(c => c.tool === name) && !DYNAMIC_TOOLS.includes(name)
 );
 if (missing.length > 0) {
-    // Counting tools is not calling them — the check RELEASING.md added after
+    // Counting tools is not calling them: the check RELEASING.md added after
     // 0.3.0, made mechanical.
     console.error(`No case covers: ${missing.join(', ')}`);
     process.exitCode = 1;
@@ -191,10 +191,10 @@ if (missing.length > 0) {
 
 
 /**
- * One `tools/call` JSON-RPC request, in-process through Hono — no listening
+ * One `tools/call` JSON-RPC request, in-process through Hono, with no listening
  * port. Throws on any transport- or protocol-level failure (a non-2xx HTTP
  * status, an unparsable body, or a JSON-RPC `error`); a tool-level failure is
- * not one of these — it comes back as a normal 200 with `isError: true`,
+ * not one of these: it comes back as a normal 200 with `isError: true`,
  * which the caller inspects.
  */
 /** Bound to this run's app and token, so call sites read as before. */
@@ -221,14 +221,14 @@ const listed = await (async (): Promise<Set<string>> => {
 /** Logs the skip and answers true when the stack does not list `tool`. */
 function notListed(tool: string): boolean {
     if (listed.has(tool)) return false;
-    console.log(`SKIP ${tool} — skipped (not listed on this stack)`);
+    console.log(`SKIP ${tool}: skipped (not listed on this stack)`);
     return true;
 }
 
 /** Runs one case, printing PASS/FAIL with latency and the tool's own summary line. */
 async function run(tool: string, args: Record<string, unknown>, note?: string): Promise<ToolCallResult | undefined> {
     if (notListed(tool)) return undefined;
-    const label = `${tool} ${JSON.stringify(args)}${note === undefined ? '' : ` — ${note}`}`;
+    const label = `${tool} ${JSON.stringify(args)}${note === undefined ? '' : `: ${note}`}`;
     const started = performance.now();
 
     try {
@@ -237,21 +237,21 @@ async function run(tool: string, args: Record<string, unknown>, note?: string): 
         const text = redactHosts(result.content?.[0]?.text ?? '', hosts);
 
         if (result.isError === true) {
-            console.error(`FAIL ${label} (${ms}ms) — ${text}`);
+            console.error(`FAIL ${label} (${ms}ms): ${text}`);
             failures += 1;
             return undefined;
         }
-        console.log(`PASS ${label} (${ms}ms) — ${text}`);
+        console.log(`PASS ${label} (${ms}ms): ${text}`);
         passes += 1;
         return result;
     } catch (err) {
         // Latency here is exactly as diagnostic as on a pass: it tells apart a
         // fast validation error from a multi-second timeout. Hosts get
-        // redacted here too — this is where classifyFetchError's Timeout/
+        // redacted here too: this is where classifyFetchError's Timeout/
         // Unreachable message (which embeds one by design) would otherwise
         // reach the terminal unfiltered.
         const ms = Math.round(performance.now() - started);
-        console.error(`FAIL ${label} (${ms}ms) — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL ${label} (${ms}ms): ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
         return undefined;
     }
@@ -261,7 +261,7 @@ async function run(tool: string, args: Record<string, unknown>, note?: string): 
  * Runs a case whose *correct* outcome is a refusal, and passes only when the
  * refusal is the expected one.
  *
- * Some behaviour is only worth confirming as a failure — a tool that declines
+ * Some behaviour is only worth confirming as a failure: a tool that declines
  * to guess between nine quality profiles is working, and asserting that with
  * `run` would paint a green stack red. Asserting on the message, not merely on
  * "it errored", is what keeps this from passing for the wrong reason: an
@@ -274,7 +274,7 @@ async function expectError(
     note: string
 ): Promise<void> {
     if (notListed(tool)) return;
-    const label = `${tool} ${JSON.stringify(args)} — ${note}`;
+    const label = `${tool} ${JSON.stringify(args)}: ${note}`;
     const started = performance.now();
 
     try {
@@ -283,23 +283,23 @@ async function expectError(
         const text = redactHosts(result.content?.[0]?.text ?? '', hosts);
 
         if (result.isError === true && expected.test(text)) {
-            console.log(`PASS ${label} (${ms}ms) — refused as expected: ${text}`);
+            console.log(`PASS ${label} (${ms}ms): refused as expected: ${text}`);
             passes += 1;
             return;
         }
         console.error(
-            `FAIL ${label} (${ms}ms) — ${result.isError === true ? `wrong refusal: ${text}` : `expected a refusal, got: ${text}`}`
+            `FAIL ${label} (${ms}ms): ${result.isError === true ? `wrong refusal: ${text}` : `expected a refusal, got: ${text}`}`
         );
         failures += 1;
     } catch (err) {
         const ms = Math.round(performance.now() - started);
-        console.error(`FAIL ${label} (${ms}ms) — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL ${label} (${ms}ms): ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 }
 
 /**
- * Runs a case whose whole point is that the result must not be empty —
+ * Runs a case whose whole point is that the result must not be empty:
  * `run` alone would pass just as happily against `total: 0` as against a
  * real result, which is exactly how the scoped-get_history defect (a bare
  * array from Radarr's per-item history endpoint silently read as zero
@@ -307,7 +307,7 @@ async function expectError(
  * URL, never on what came back. This is that missing assertion, made live.
  */
 async function expectNonEmpty(tool: string, args: Record<string, unknown>, note: string): Promise<void> {
-    const label = `${tool} ${JSON.stringify(args)} — ${note}`;
+    const label = `${tool} ${JSON.stringify(args)}: ${note}`;
     const started = performance.now();
 
     try {
@@ -316,21 +316,21 @@ async function expectNonEmpty(tool: string, args: Record<string, unknown>, note:
         const text = redactHosts(result.content?.[0]?.text ?? '', hosts);
 
         if (result.isError === true) {
-            console.error(`FAIL ${label} (${ms}ms) — ${text}`);
+            console.error(`FAIL ${label} (${ms}ms): ${text}`);
             failures += 1;
             return;
         }
         const total = (result.structuredContent as { total?: number } | undefined)?.total;
         if (typeof total === 'number' && total > 0) {
-            console.log(`PASS ${label} (${ms}ms) — ${text}`);
+            console.log(`PASS ${label} (${ms}ms): ${text}`);
             passes += 1;
             return;
         }
-        console.error(`FAIL ${label} (${ms}ms) — expected total > 0, got: ${text}`);
+        console.error(`FAIL ${label} (${ms}ms): expected total > 0, got: ${text}`);
         failures += 1;
     } catch (err) {
         const ms = Math.round(performance.now() - started);
-        console.error(`FAIL ${label} (${ms}ms) — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL ${label} (${ms}ms): ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 }
@@ -362,7 +362,7 @@ for (const { tool, args } of CASES) {
  * single generic query does not exercise the chain the way a maintainer
  * actually would: a title that resolves, one that plainly does not, an
  * explicit service+id (the form get_media_details hands back for a join that
- * looks wrong), and — when the library actually has one — an item present on
+ * looks wrong), and, when the library actually has one, an item present on
  * one side and not the other, which is the case diagnose exists to explain.
  */
 type LibraryItemLike = { title?: unknown; presence?: unknown; kind?: unknown; ids?: { tmdb?: number } };
@@ -372,7 +372,7 @@ const libraryItems = ((libraryResult?.structuredContent as { items?: unknown[] }
     []) as LibraryItemLike[];
 // Prefers an item present on both sides, so the "exists" case is a genuinely
 // different scenario from the "broken" one below rather than coincidentally
-// landing on the same item — get_library's own ordering put a presence:
+// landing on the same item: get_library's own ordering put a presence:
 // arr_only item first often enough that picking items[0] unconditionally
 // tested the same title twice.
 const completeItem = libraryItems.find(i => i.presence === 'both') ?? libraryItems[0];
@@ -387,7 +387,7 @@ const searchHit = searchHits[0];
 /**
  * `diagnose_media` accepts a service+id from any of the eight, so it takes items[0]
  * above. `trigger_search` reaches only Radarr and Sonarr, and the first library
- * hit is routinely a Jellyfin one — taking items[0] for both made the run fail
+ * hit is routinely a Jellyfin one: taking items[0] for both made the run fail
  * on a tool that was behaving correctly, which is a script bug that would
  * otherwise recur on every stack whose search happens to rank Jellyfin first.
  */
@@ -405,20 +405,20 @@ await run('diagnose_media', { query: 'zzz-not-a-real-title-9f3k2q' }, 'a title t
 if (typeof searchHit?.service === 'string' && searchHit.id !== undefined) {
     await run('diagnose_media', { service: searchHit.service, id: String(searchHit.id) }, 'explicit service+id');
 } else {
-    console.log('SKIP diagnose_media explicit service+id — search_media returned no library hit to take one from.');
+    console.log('SKIP diagnose_media explicit service+id: search_media returned no library hit to take one from.');
 }
 
 if (brokenTitle !== undefined) {
-    await run('diagnose_media', { query: brokenTitle }, 'presence disagrees between services — genuinely broken');
+    await run('diagnose_media', { query: brokenTitle }, 'presence disagrees between services, genuinely broken');
 } else {
-    console.log('SKIP diagnose_media "genuinely broken" case — no arr_only/jellyfin_only item in the sampled library.');
+    console.log('SKIP diagnose_media "genuinely broken" case: no arr_only/jellyfin_only item in the sampled library.');
 }
 
 /**
  * The one write tool, exercised **only as a dry run**. That is the whole reason
- * a dry run is not permission-gated: this covers the real path — resolve the
+ * a dry run is not permission-gated: this covers the real path (resolve the
  * id, read the item back from the live service, describe the effect, report the
- * permission verdict — against a maintainer's actual stack without needing
+ * permission verdict) against a maintainer's actual stack without needing
  * write permission enabled and without touching anything.
  *
  * A live confirm/apply case is deliberately absent. It would queue a real
@@ -429,14 +429,14 @@ if (typeof managedHit?.service === 'string' && managedHit.id !== undefined) {
     await run(
         'trigger_search',
         { service: managedHit.service, id: String(managedHit.id), dry_run: true },
-        'dry run only — never applied from this script'
+        'dry run only, never applied from this script'
     );
 } else {
-    console.log('SKIP trigger_search — search_media returned no *arr hit to take a service+id from.');
+    console.log('SKIP trigger_search: search_media returned no *arr hit to take a service+id from.');
 }
 
 /**
- * get_releases against the same service+id — read-only (READ_ONLY annotated,
+ * get_releases against the same service+id: read-only (READ_ONLY annotated,
  * no dry_run to gate), but the one call in this whole script that reaches
  * out to real indexers rather than just Radarr/Sonarr/Jellyfin themselves.
  * `limit: 5` keeps the response small; it does not make the search faster,
@@ -447,15 +447,15 @@ if (typeof managedHit?.service === 'string' && managedHit.id !== undefined) {
     releasesResult = await run(
         'get_releases',
         { service: managedHit.service, id: String(managedHit.id), limit: 5, detail: 'full' },
-        'slow — polls every configured indexer'
+        'slow: polls every configured indexer'
     );
 } else {
-    console.log('SKIP get_releases — search_media returned no *arr hit to take a service+id from.');
+    console.log('SKIP get_releases: search_media returned no *arr hit to take a service+id from.');
 }
 
 /**
  * grab_release, dry run, against a candidate the call above actually
- * produced. `detail: "full"` up there is what makes this possible at all —
+ * produced. `detail: "full"` up there is what makes this possible at all:
  * `guid` and `indexerId` are trimmed below it, and they are the entire
  * identity of a release.
  *
@@ -479,24 +479,24 @@ if (
             indexer_id: candidate.indexerId,
             dry_run: true
         },
-        'DRY RUN ONLY — never applied from this script; slow, the preview re-runs the search'
+        'DRY RUN ONLY, never applied from this script; slow, the preview re-runs the search'
     );
 } else {
-    console.log('SKIP grab_release — get_releases returned no candidate carrying a guid and an indexer id.');
+    console.log('SKIP grab_release: get_releases returned no candidate carrying a guid and an indexer id.');
 }
 
 /**
- * get_history, scoped to the same service+id — the exact path a live call
+ * get_history, scoped to the same service+id, the exact path a live call
  * would have caught the Critical this phase shipped with: the CASES entry
  * above only ever calls get_history unscoped, which hits `/api/v3/history`
  * and was never broken. The defect was in the *scoped* read, which hit
- * `/api/v3/history/movie|series` — an endpoint that answers a bare array,
+ * `/api/v3/history/movie|series`, an endpoint that answers a bare array,
  * not the envelope the (now-removed) code expected, so a scoped call always
  * came back empty regardless of whether the item actually had history.
  *
- * `searchableHit` is not guaranteed to have history — it is search_media's
+ * `searchableHit` is not guaranteed to have history: it is search_media's
  * first Radarr/Sonarr hit, and a freshly-added title could genuinely have
- * none yet — so this can occasionally false-fail on an otherwise-healthy
+ * none yet, so this can occasionally false-fail on an otherwise-healthy
  * stack. It is still worth more than the unscoped case above, which cannot
  * fail this way at all, so `expectNonEmpty` is used deliberately rather than
  * `run`: an assertion that would also pass against `total: 0` is exactly
@@ -506,10 +506,10 @@ if (typeof searchableHit?.service === 'string' && searchableHit.id !== undefined
     await expectNonEmpty(
         'get_history',
         { service: searchableHit.service, id: String(searchableHit.id), detail: 'full', limit: 20 },
-        'scoped — the exact path the Critical was in; searchableHit is usually, not guaranteed, non-empty'
+        'scoped: the exact path the Critical was in; searchableHit is usually, not guaranteed, non-empty'
     );
 } else {
-    console.log('SKIP scoped get_history — search_media returned no Radarr or Sonarr hit to take a service+id from.');
+    console.log('SKIP scoped get_history: search_media returned no Radarr or Sonarr hit to take a service+id from.');
 }
 
 /**
@@ -530,26 +530,26 @@ if (typeof managedHit?.service === 'string' && managedHit.id !== undefined) {
     await run(
         'delete_media',
         { service: managedHit.service, id: String(managedHit.id), delete_files: true, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP delete_media — search_media returned no Radarr, Sonarr or Whisparr hit to take a service+id from.');
+    console.log('SKIP delete_media: search_media returned no Radarr, Sonarr or Whisparr hit to take a service+id from.');
 }
 
 /**
- * The Sonarr pair, dry run only, for the same reasons — and one more.
+ * The Sonarr pair, dry run only, for the same reasons, and one more.
  *
  * `set_monitoring` is the whole-series form deliberately: a season number
  * taken from thin air is a season the series may not have, which the tool now
  * refuses, and a red line for a correct refusal is a script bug rather than a
  * finding. `delete_episode_files` has no whole-series form at all, so it takes
- * season 1 — the season essentially every series has; a series without files
+ * season 1, the season essentially every series has; a series without files
  * there answers `noop`, which is a pass, not a failure.
  *
  * Both exercise what only a live stack proves: the id resolves, the series and
- * its episodes are read back, the preview describes real state — including
+ * its episodes are read back, the preview describes real state, including
  * whether anything is still monitored, which is the warning the two-primitive
- * design leans on — and the permission verdict is reported. Neither writes.
+ * design leans on, and the permission verdict is reported. Neither writes.
  */
 const seasonedHit = searchHits.find(h => h.service === 'sonarr' || h.service === 'whisparr');
 
@@ -559,7 +559,7 @@ if (typeof seasonedHit?.service === 'string' && seasonedHit.id !== undefined) {
     await run(
         'set_monitoring',
         { service, id, monitored: false, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
     // A season the series reports, not `1`: on Whisparr a season is a release
     // year, so `1` is exactly the input delete_episode_files now refuses.
@@ -569,10 +569,10 @@ if (typeof seasonedHit?.service === 'string' && seasonedHit.id !== undefined) {
     await run(
         'delete_episode_files',
         { service, id, season, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP set_monitoring and delete_episode_files — search_media returned no Sonarr or Whisparr hit.');
+    console.log('SKIP set_monitoring and delete_episode_files: search_media returned no Sonarr or Whisparr hit.');
 }
 
 const queueItem = (queueResult?.structuredContent as { items?: unknown[] } | undefined)?.items?.[0] as
@@ -583,16 +583,16 @@ if (typeof queueItem?.service === 'string' && queueItem.id !== undefined) {
     await run(
         'remove_queue_item',
         { service: queueItem.service, id: String(queueItem.id), blocklist: true, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
     // Routine, not a failure: a healthy stack with nothing downloading has an
     // empty queue most of the time.
-    console.log('SKIP remove_queue_item — the queue is empty, so there is no real item to preview against.');
+    console.log('SKIP remove_queue_item: the queue is empty, so there is no real item to preview against.');
 }
 
 /**
- * The Seerr pair, dry run only for the same reason as the two above —
+ * The Seerr pair, dry run only for the same reason as the two above:
  * approving a request really does start a download, and deleting one really
  * does destroy the record.
  */
@@ -604,24 +604,24 @@ if (request?.id !== undefined) {
     await run(
         'respond_to_request',
         { id: String(request.id), verdict: 'approve', dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
     await run(
         'delete_request',
         { id: String(request.id), dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP respond_to_request and delete_request — get_requests returned nothing to preview against.');
+    console.log('SKIP respond_to_request and delete_request: get_requests returned nothing to preview against.');
 }
 
 /**
- * add_media, dry run only — it would otherwise add a film to a maintainer's
+ * add_media, dry run only: it would otherwise add a film to a maintainer's
  * Radarr and start downloading it on every run.
  *
  * No quality profile is named on purpose, so this exercises the refusal path:
- * a real stack has nine profiles, and the tool declining to guess between them
- * — while listing them — is the behaviour most worth confirming against live
+ * a real stack has nine profiles, and the tool declining to guess between them,
+ * while listing them, is the behaviour most worth confirming against live
  * data. `expectError` is what makes that a pass rather than a red line.
  *
  * The id is chosen at run time, because a film already in the library answers
@@ -630,7 +630,7 @@ if (request?.id !== undefined) {
  */
 const ADD_CANDIDATES = ['603', '13', '155', '27205', '680', '278', '238'];
 
-/** Decides on the already-present no-op, never on the refusal — that is the
+/** Decides on the already-present no-op, never on the refusal: that is the
  *  assertion, and it must not select its own input. */
 const alreadyHeld = async (service: string, externalId: string): Promise<boolean> => {
     try {
@@ -651,26 +651,26 @@ for (const candidate of ADD_CANDIDATES) {
 
 if (addCandidate === undefined) {
     console.log(
-        `SKIP add_media — radarr already holds every candidate (${ADD_CANDIDATES.join(', ')}), so the refuse-to-guess path cannot be reached.`
+        `SKIP add_media: radarr already holds every candidate (${ADD_CANDIDATES.join(', ')}), so the refuse-to-guess path cannot be reached.`
     );
 } else {
     await expectError(
         'add_media',
         { service: 'radarr', external_id: addCandidate, dry_run: true },
         /several quality profiles|Name one/,
-        'DRY RUN ONLY — expects the refuse-to-guess path, with the profiles listed'
+        'DRY RUN ONLY: expects the refuse-to-guess path, with the profiles listed'
     );
 }
 
 /**
  * add_media on Whisparr, dry run only, same reason and shape as the Radarr
- * case above — including the same assumption that the target stack has more
+ * case above, including the same assumption that the target stack has more
  * than one quality profile, so the refusal is the deterministic outcome.
  *
  * There is no fixed candidate list here: Whisparr has no metadata-provider
  * search by id the way TMDB gives Radarr one, so candidates are found the way
- * a caller actually would — through the same discover search search_media
- * uses — rather than invented.
+ * a caller actually would, through the same discover search search_media
+ * uses, rather than invented.
  */
 const whisparrDiscover = await run(
     'search_media',
@@ -695,19 +695,19 @@ for (const candidate of whisparrCandidates) {
 
 if (whisparrAddCandidate === undefined) {
     console.log(
-        'SKIP add_media on Whisparr — discover search returned no candidate not already in the library.'
+        'SKIP add_media on Whisparr: discover search returned no candidate not already in the library.'
     );
 } else {
     await expectError(
         'add_media',
         { service: 'whisparr', external_id: whisparrAddCandidate, dry_run: true },
         /several quality profiles|Name one/,
-        'DRY RUN ONLY — expects the refuse-to-guess path, with the profiles listed'
+        'DRY RUN ONLY: expects the refuse-to-guess path, with the profiles listed'
     );
 }
 
 /**
- * update_media, dry run only — a real call can move files on disk. Two cases:
+ * update_media, dry run only: a real call can move files on disk. Two cases:
  * a monitoring change (which is either a change or an honest no-op) and the
  * refuse-to-guess path a bare profile name takes on a multi-profile instance.
  */
@@ -715,7 +715,7 @@ if (typeof searchableHit?.service === 'string' && searchableHit.id !== undefined
     await run(
         'update_media',
         { service: searchableHit.service, id: String(searchableHit.id), monitored: true, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
     await expectError(
         'update_media',
@@ -724,7 +724,7 @@ if (typeof searchableHit?.service === 'string' && searchableHit.id !== undefined
         'refuses a call that names no field'
     );
 } else {
-    console.log('SKIP update_media — search_media returned no *arr hit to preview against.');
+    console.log('SKIP update_media: search_media returned no *arr hit to preview against.');
 }
 
 /** Lidarr's artist policy through update_media: no `id` reaches every artist. A dry run, so nothing is written. */
@@ -732,34 +732,34 @@ if ('lidarr' in (config.services ?? {})) {
     await run(
         'update_media',
         { service: 'lidarr', monitor_new_items: 'none', dry_run: true },
-        'DRY RUN ONLY — previews the policy over every artist, with the state found'
+        'DRY RUN ONLY: previews the policy over every artist, with the state found'
     );
 } else {
-    console.log('SKIP update_media on every Lidarr artist — lidarr is not configured.');
+    console.log('SKIP update_media on every Lidarr artist: lidarr is not configured.');
 }
 
 /**
- * trigger_scan and trigger_subtitle_search, dry run only — a real scan costs a
+ * trigger_scan and trigger_subtitle_search, dry run only: a real scan costs a
  * maintainer disk I/O on every run, and a real subtitle search hits providers.
  */
 const scannable = ['jellyfin', 'emby', 'radarr', 'sonarr', 'whisparr'].find(id => id in (config.services ?? {}));
 
 if (scannable === undefined) {
-    console.log('SKIP trigger_scan — no service with a library to scan is configured.');
+    console.log('SKIP trigger_scan: no service with a library to scan is configured.');
 } else {
-    await run('trigger_scan', { service: scannable, dry_run: true }, 'DRY RUN ONLY — never applied from this script');
+    await run('trigger_scan', { service: scannable, dry_run: true }, 'DRY RUN ONLY, never applied from this script');
 }
 
 if (typeof managedHit?.service === 'string' && managedHit.id !== undefined) {
     await run(
         'trigger_scan',
         { service: managedHit.service, id: String(managedHit.id), dry_run: true },
-        'DRY RUN ONLY — the per-item refresh'
+        'DRY RUN ONLY: the per-item refresh'
     );
     await run(
         'trigger_scan',
         { service: managedHit.service, id: String(managedHit.id), action: 'rename', dry_run: true },
-        'DRY RUN ONLY — the per-item rename'
+        'DRY RUN ONLY: the per-item rename'
     );
 }
 
@@ -782,7 +782,7 @@ const finished = (r: QueueRow): boolean => String(r.status).toLowerCase() === 'c
 const queueRow = withId.find(finished) ?? withId[0];
 
 if (queueRow === undefined) {
-    console.log('SKIP import_download — nothing in the queue carries a downloadId to preview against.');
+    console.log('SKIP import_download: nothing in the queue carries a downloadId to preview against.');
 } else {
     const importArgs = {
         service: (queueRow.service as string).split('/')[0],
@@ -792,13 +792,13 @@ if (queueRow === undefined) {
     };
 
     if (finished(queueRow)) {
-        await run('import_download', importArgs, 'DRY RUN ONLY — the manual import path');
+        await run('import_download', importArgs, 'DRY RUN ONLY: the manual import path');
     } else {
         await expectError(
             'import_download',
             importArgs,
             /has not finished downloading/,
-            'DRY RUN ONLY — nothing in the queue has finished, so the manual import path must say that rather than pass on the 500'
+            'DRY RUN ONLY: nothing in the queue has finished, so the manual import path must say that rather than pass on the 500'
         );
     }
 }
@@ -820,14 +820,14 @@ if (typeof gap?.kind === 'string' && gap.id !== undefined && typeof want?.code2 
             hearing_impaired: want.hearingImpaired === true,
             dry_run: true
         },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP trigger_subtitle_search — get_subtitles reported no gap to preview against.');
+    console.log('SKIP trigger_subtitle_search: get_subtitles reported no gap to preview against.');
 }
 
 // Dry run without exception: this one really does delete downloaded data.
-await run('remove_queue_item', { service: 'radarr', orphaned: true, dry_run: true }, 'DRY RUN ONLY — never applied from this script');
+await run('remove_queue_item', { service: 'radarr', orphaned: true, dry_run: true }, 'DRY RUN ONLY, never applied from this script');
 
 /**
  * The four remaining writes, all dry runs, each driven off something a
@@ -841,11 +841,11 @@ if (typeof blocklistRow?.service === 'string' && blocklistRow.id !== undefined) 
     await run(
         'remove_blocklist_item',
         { service: blocklistRow.service, id: String(blocklistRow.id), dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
     // Routine: a stack that has never had a failed grab has an empty blocklist.
-    console.log('SKIP remove_blocklist_item — the blocklist is empty, so there is no real entry to preview against.');
+    console.log('SKIP remove_blocklist_item: the blocklist is empty, so there is no real entry to preview against.');
 }
 
 const indexerRow = ((indexersResult?.structuredContent as { items?: unknown[] } | undefined)?.items ?? []).find(
@@ -860,15 +860,15 @@ if (indexerRow !== undefined) {
     await run(
         'delete_indexer',
         { id: indexerRow.id, dry_run: true, ...(instance === undefined ? {} : { instance }) },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
     await run(
         'manage_indexer',
         { id: indexerRow.id, action: 'disable', dry_run: true, ...(instance === undefined ? {} : { instance }) },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP delete_indexer — no Prowlarr indexer to preview against.');
+    console.log('SKIP delete_indexer: no Prowlarr indexer to preview against.');
 }
 
 /**
@@ -892,7 +892,7 @@ const floorFinding = (
 
 if (floorFinding === undefined) {
     // Routine: a stack whose profiles have no unreachable or knife-edge floor.
-    console.log('SKIP fix_profile — no floor finding to preview against.');
+    console.log('SKIP fix_profile: no floor finding to preview against.');
 } else if (!notListed('fix_profile')) {
     const args = {
         service: floorFinding.service,
@@ -901,22 +901,22 @@ if (floorFinding === undefined) {
         finding: floorFinding.kind,
         dry_run: true
     };
-    const label = `fix_profile ${JSON.stringify(args)} — DRY RUN ONLY — never applied from this script`;
+    const label = `fix_profile ${JSON.stringify(args)}: DRY RUN ONLY, never applied from this script`;
     try {
         const result = await callTool('fix_profile', args);
         const text = redactHosts(result.content?.[0]?.text ?? '', hosts);
         if (result.isError !== true) {
-            console.log(`PASS ${label} — ${text}`);
+            console.log(`PASS ${label}: ${text}`);
             passes += 1;
         } else if (/Profilarr/.test(text)) {
-            console.log(`PASS ${label} — refused as expected: ${text}`);
+            console.log(`PASS ${label}: refused as expected: ${text}`);
             passes += 1;
         } else {
-            console.error(`FAIL ${label} — ${text}`);
+            console.error(`FAIL ${label}: ${text}`);
             failures += 1;
         }
     } catch (err) {
-        console.error(`FAIL ${label} — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL ${label}: ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 }
@@ -947,7 +947,7 @@ if (watchableId !== undefined) {
     await run(
         'set_watched',
         { item_id: watchableId, watched: true, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
     // The refusal that is the whole reason this tool validates ids: a Radarr
     // id here has to name where a real one comes from, not 404. Emby's ids
@@ -968,7 +968,7 @@ if (watchableId !== undefined) {
         );
     }
 } else {
-    console.log('SKIP set_watched — neither get_playback nor search_media returned a media server item id.');
+    console.log('SKIP set_watched: neither get_playback nor search_media returned a media server item id.');
 }
 
 /**
@@ -980,15 +980,15 @@ if (withTmdb?.ids?.tmdb !== undefined) {
     await run(
         'request_media',
         { media_type: withTmdb.kind === 'series' ? 'tv' : 'movie', media_id: withTmdb.ids.tmdb, dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
     await run(
         'blocklist_media',
         { action: 'add', id: withTmdb.ids.tmdb, kind: withTmdb.kind === 'series' ? 'series' : 'movie', dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP request_media and blocklist_media — no library item carried a TMDB id.');
+    console.log('SKIP request_media and blocklist_media: no library item carried a TMDB id.');
 }
 
 /**
@@ -1002,14 +1002,14 @@ if (client !== undefined) {
     await run(
         'pause_downloads',
         { service: client, action: 'pause', dry_run: true },
-        'DRY RUN ONLY — never applied from this script'
+        'DRY RUN ONLY, never applied from this script'
     );
 } else {
-    console.log('SKIP pause_downloads — no download client is configured.');
+    console.log('SKIP pause_downloads: no download client is configured.');
 }
 
 /**
- * sync_database, dry run only — test against the first available database
+ * sync_database, dry run only: test against the first available database
  * discovered at runtime. A real sync pulls Profilarr's own git-tracked store;
  * the dry run proves the tool accepts that database without triggering it.
  */
@@ -1019,19 +1019,19 @@ if (config.services?.profilarr !== undefined) {
         const { databases } = await profil.status();
         const firstDb = databases[0];
         if (firstDb === undefined) {
-            console.log('SKIP sync_database — profilarr has no databases.');
+            console.log('SKIP sync_database: profilarr has no databases.');
         } else {
             await run(
                 'sync_database',
                 { database: firstDb.name, dry_run: true },
-                'DRY RUN ONLY — never applied from this script'
+                'DRY RUN ONLY, never applied from this script'
             );
         }
     } catch (err) {
-        console.log(`SKIP sync_database — profilarr unreachable: ${err instanceof Error ? err.message : String(err)}`);
+        console.log(`SKIP sync_database: profilarr unreachable: ${err instanceof Error ? err.message : String(err)}`);
     }
 } else {
-    console.log('SKIP sync_database — no profilarr is configured.');
+    console.log('SKIP sync_database: no profilarr is configured.');
 }
 
 /**
@@ -1052,11 +1052,11 @@ if (config.services?.cleanuparr !== undefined) {
         );
         passes += 1;
     } catch (err) {
-        console.error(`FAIL cleanuparr — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL cleanuparr: ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 } else {
-    console.log('SKIP cleanuparr — not configured.');
+    console.log('SKIP cleanuparr: not configured.');
 }
 
 /**
@@ -1077,11 +1077,11 @@ if (config.services?.reclaimerr !== undefined) {
         );
         passes += 1;
     } catch (err) {
-        console.error(`FAIL reclaimerr — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL reclaimerr: ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 } else {
-    console.log('SKIP reclaimerr — not configured.');
+    console.log('SKIP reclaimerr: not configured.');
 }
 
 /**
@@ -1171,18 +1171,18 @@ if (config.services?.dispatcharr !== undefined) {
     try {
         const dispatcharr = new DispatcharrAdapter(config.services.dispatcharr);
         const connection = await dispatcharr.testConnection();
-        if (!connection.ok) throw new Error(`${connection.error?.detail ?? 'connection failed'} — ${connection.error?.remedy ?? ''}`);
+        if (!connection.ok) throw new Error(`${connection.error?.detail ?? 'connection failed'}: ${connection.error?.remedy ?? ''}`);
         const findings = await dispatcharr.getFailedHealthChecks();
         const ms = Math.round(performance.now() - started);
         console.log(`PASS dispatcharr ${connection.version ?? '?'}: ${findings.length} finding(s) (${ms}ms)`);
         for (const f of findings) console.log(`     ${f.type} ${f.source}: ${redactHosts(f.message, hosts)}`);
         passes += 1;
     } catch (err) {
-        console.error(`FAIL dispatcharr — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL dispatcharr: ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 } else {
-    console.log('SKIP dispatcharr — not configured.');
+    console.log('SKIP dispatcharr: not configured.');
 }
 
 /**
@@ -1195,7 +1195,7 @@ if (config.services?.shelfmark !== undefined) {
     try {
         const shelfmark = new ShelfmarkAdapter(config.services.shelfmark);
         const connection = await shelfmark.testConnection();
-        if (!connection.ok) throw new Error(`${connection.error?.detail ?? 'connection failed'} — ${connection.error?.remedy ?? ''}`);
+        if (!connection.ok) throw new Error(`${connection.error?.detail ?? 'connection failed'}: ${connection.error?.remedy ?? ''}`);
         const findings = await shelfmark.getFailedHealthChecks();
         const queue = connection.version === undefined ? 'not read' : String((await shelfmark.getQueue()).length);
         const history = connection.version === undefined ? 'not read' : String((await shelfmark.readHistory({})).length);
@@ -1204,11 +1204,11 @@ if (config.services?.shelfmark !== undefined) {
         for (const f of findings) console.log(`     ${f.type} ${f.source}: ${redactHosts(f.message, hosts)}`);
         passes += 1;
     } catch (err) {
-        console.error(`FAIL shelfmark — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL shelfmark: ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 } else {
-    console.log('SKIP shelfmark — not configured.');
+    console.log('SKIP shelfmark: not configured.');
 }
 
 /**
@@ -1222,7 +1222,7 @@ if (config.services?.grimmory !== undefined) {
     try {
         const grimmory = new GrimmoryAdapter(config.services.grimmory);
         const connection = await grimmory.testConnection();
-        if (!connection.ok) throw new Error(`${connection.error?.detail ?? 'connection failed'} — ${connection.error?.remedy ?? ''}`);
+        if (!connection.ok) throw new Error(`${connection.error?.detail ?? 'connection failed'}: ${connection.error?.remedy ?? ''}`);
         const findings = await grimmory.getFailedHealthChecks();
         const hits = await grimmory.search('the', 'library');
         const rows = await grimmory.listLibrary();
@@ -1255,22 +1255,22 @@ if (config.services?.grimmory !== undefined) {
         for (const f of findings) console.log(`     ${f.type} ${f.source}`);
         passes += 1;
         // update_book, dry run only: the preview reads the book and sends nothing.
-        if (firstId === undefined) console.log('SKIP update_book — Grimmory has no book to preview against.');
-        else await run('update_book', { id: String(firstId), lock_fields: ['title'], dry_run: true }, 'DRY RUN ONLY — never applied from this script');
+        if (firstId === undefined) console.log('SKIP update_book: Grimmory has no book to preview against.');
+        else await run('update_book', { id: String(firstId), lock_fields: ['title'], dry_run: true }, 'DRY RUN ONLY, never applied from this script');
     } catch (err) {
-        console.error(`FAIL grimmory — ${redactHosts((err as Error).message, hosts)}`);
+        console.error(`FAIL grimmory: ${redactHosts((err as Error).message, hosts)}`);
         failures += 1;
     }
 } else {
-    console.log('SKIP grimmory — not configured.');
-    console.log('SKIP update_book — Grimmory is not configured.');
+    console.log('SKIP grimmory: not configured.');
+    console.log('SKIP update_book: Grimmory is not configured.');
 }
 
 /**
  * The config UI, against the same live stack.
  *
  * The tool cases above prove the adapters; nothing in them touches `/ui`, so
- * before this a UI regression reached a release with a green script — the
+ * before this a UI regression reached a release with a green script, the
  * shape of failure that put seven defects into 0.3.0. These are read-only:
  * they sign in, render every page against real services, and never save, so
  * running this cannot change a maintainer's configuration.
@@ -1317,7 +1317,7 @@ async function checkUi(): Promise<void> {
                 failures += 1;
             }
         } catch (err) {
-            console.error(`FAIL ui ${label} — ${redactHosts((err as Error).message, hosts)}`);
+            console.error(`FAIL ui ${label}: ${redactHosts((err as Error).message, hosts)}`);
             failures += 1;
         }
     };
@@ -1397,8 +1397,8 @@ await checkUi();
 console.log(`\n${passes}/${passes + failures} calls succeeded.`);
 if (missing.length > 0) {
     // Repeated here, not just at the top: a maintainer skimming only the last
-    // line — the one that matters most — must not be able to miss this even
+    // line (the one that matters most) must not be able to miss this even
     // though the exit code (already set above) reflects it either way.
-    console.error(`No case covers: ${missing.join(', ')} — exit code reflects this even though every call above passed.`);
+    console.error(`No case covers: ${missing.join(', ')}. Exit code reflects this even though every call above passed.`);
 }
 process.exitCode = failures > 0 ? 1 : process.exitCode;

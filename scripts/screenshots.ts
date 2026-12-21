@@ -3,7 +3,7 @@
  *
  *     npm run screenshots
  *
- * No server, no port, no config — the pages are pure functions of their
+ * No server, no port, no config: the pages are pure functions of their
  * arguments and `scripts/lib/uiFixture.ts` supplies the arguments.
  *
  * They are served through Playwright's router on a fake origin rather than
@@ -18,7 +18,7 @@
  * a diff between runs is a change to the UI rather than a reflow.
  *
  * Both colour schemes because the CSS has a `prefers-color-scheme: light` block
- * that nothing else exercises — the dark theme is the one anyone looks at, and
+ * that nothing else exercises: the dark theme is the one anyone looks at, and
  * the light one has been shipping unverified.
  */
 import { mkdir } from 'node:fs/promises';
@@ -38,7 +38,7 @@ const SCALE = 2;
 const ORIGIN = 'http://arr-mcp.fixture';
 
 /** These pages render a sign-out form, which carries a CSRF token bound to a
- *  session. There is no session here — this is a static render. */
+ *  session. There is no session here: this is a static render. */
 const SCREENSHOT_CSRF = 'screenshot';
 
 const PAGES: { name: string; html: string }[] = [

@@ -19,6 +19,7 @@ function walk(dir: string): string[] {
 
 const files = [
     ...walk(join(root, 'src')),
+    ...walk(join(root, 'scripts')),
     ...readdirSync(join(root, 'docs'))
         .filter(name => name.endsWith('.md'))
         .map(name => join(root, 'docs', name)),
@@ -28,7 +29,7 @@ const files = [
 ];
 
 describe('writing style', () => {
-    it('uses no em dashes or en dashes in source, docs or templates', () => {
+    it('uses no em dashes or en dashes in source, scripts, docs or templates', () => {
         const hits = files.flatMap(file =>
             readFileSync(file, 'utf8')
                 .split('\n')
