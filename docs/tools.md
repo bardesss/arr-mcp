@@ -1970,6 +1970,9 @@ the services below add (`subtitle`, `strike`, `protected` and the rest), and
 **Unverified live** (Whisparr): its history rows, inherited from Sonarr's spec, not captured.
 
 On a Radarr that ignores the `eventType` parameter (Radarr 4), the filter is applied here and `total` is an upper bound once the read stops early.
+Cleanuparr's `total` is one too when a read stops early, unless `event_type` is
+a type Cleanuparr can filter on itself (`stopped`, `imported`, `recovered`,
+`recategorised`): its own count includes events this tool leaves out.
 
 A failure's `reason` comes straight from the download client, fenced and
 untranslated.

@@ -4,13 +4,13 @@ import { toolListed } from '../tools/register.ts';
 import type { SurfaceOptions } from './toolSurface.ts';
 
 /**
- * The five questions this stack actually gets asked (0.9 spec ).
+ * The five questions this stack actually gets asked.
  *
  * **A prompt orchestrates tools and adds no capability.** That is what makes
  * this phase safe on a client that does not surface prompts: every sequence
  * below is one the model could have assembled itself, so what is lost is
- * discoverability, never reach. Forty tool names and no indication of which
- * question to ask is the problem this solves.
+ * discoverability, never reach. A long list of tool names and no indication
+ * of which question to ask is the problem this solves.
  *
  * **No prompt may instruct a write.** It may *offer* one. Write tools preview
  * first and hand back a single-use token precisely so a model cannot act

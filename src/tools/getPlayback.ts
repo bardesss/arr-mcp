@@ -125,13 +125,15 @@ export async function buildGetPlayback(
  */
 function withStoredPlays(server: string, user: ServiceUser, live: PlaybackEntry[], plays: PlayHistory): PlaybackEntry[] {
     try {
-        // With no library, `playsFrom` gives one record per history row, in order.
-        const kept = plays.record(server, user, playsFrom(server, user, live, []));
+        // One row at a time, so each row is tied to its own record and not to a position.
+        const rows = live.map(entry => ({ entry, play: playsFrom(server, user, [entry], [])[0] }));
+        const kept = plays.record(server, user, rows.flatMap(r => r.play ?? []));
+        const titles = new Map(kept.map(k => [k.seen, k.record.entry.title]));
         // A deleted episode's row can come without its title; the store kept
         // the one it had while the episode existed.
-        const answered = live.map((e, i) => {
-            const title = kept[i]?.record.entry.title;
-            return e.title === '' && title !== undefined && title !== '' ? { ...e, title } : e;
+        const answered = rows.map(({ entry, play }) => {
+            const title = play === undefined ? undefined : titles.get(play);
+            return entry.title === '' && title !== undefined && title !== '' ? { ...entry, title } : entry;
         });
         // Left out by the key each server row was just stored under, which for
         // a deleted item can be the row it had while it existed.

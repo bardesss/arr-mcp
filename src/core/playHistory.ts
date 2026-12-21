@@ -48,8 +48,8 @@ export function recordIds({ tmdb, tvdb, imdb }: { tmdb?: number | undefined; tvd
     return Object.keys(ids).length === 0 ? undefined : ids;
 }
 
-/** A play as `record` left it: the key it is stored under, and the record after any merge. */
-type StoredPlay = { key: string; record: PlayRecord };
+/** A play as `record` left it: its key, the record as handed over (`seen`), and that record after any merge. */
+type StoredPlay = { key: string; seen: PlayRecord; record: PlayRecord };
 
 /** A play a webhook reported, with the id of the user it is kept under. */
 export type WebhookPlay = { userId: string; record: PlayRecord };
@@ -317,7 +317,7 @@ export class PlayHistory {
                 }
                 const next = row === undefined ? sighting : merge(JSON.parse(row.record) as PlayRecord, sighting);
                 this.#write(server, user.id, key, next);
-                stored.push({ key, record: next });
+                stored.push({ key, seen, record: next });
             }
         })();
         return stored;

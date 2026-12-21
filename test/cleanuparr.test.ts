@@ -352,6 +352,18 @@ describe('CleanuparrAdapter history', () => {
         const read = (await adapter.readHistory({ eventType: 'stopped', want: 1 })) as { items: HistoryEntry[]; total: number };
         expect(read.items).toHaveLength(1);
         expect(read.total).toBe(250);
+        // Cleanuparr counted only this type, so the total is exact.
+        expect(read).not.toHaveProperty('atMost');
+    });
+
+    it('calls an unfiltered total an upper bound when want stops before the last page', async () => {
+        // The pages not read can hold Seeker events, which the upstream count includes and this read leaves out.
+        const event = (id: string, eventType: string) => ({ id, eventType, timestamp: '2026-11-09T01:00:00+00:00' });
+        const body = { items: [event('a', 'StalledStrike'), event('b', 'SearchTriggered')], totalCount: 6, totalPages: 3 };
+        const adapter = new CleanuparrAdapter(config, stub({ '/api/events': body }));
+        const read = await adapter.readHistory({ want: 1 });
+        expect(read.items).toHaveLength(1);
+        expect(read).toMatchObject({ total: 5, atMost: true });
     });
 });
 

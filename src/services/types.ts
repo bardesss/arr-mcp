@@ -792,7 +792,7 @@ export type AutomationOverview = {
     service: string;
     /** Enabled jobs first, cut to `want`; `total` counts every job. */
     jobs: Window<AutomationJob>;
-    /** Counted over every job, not only the ones `jobs` returns. */
+    /** Enabled jobs only, counted before `jobs` is cut to `want`. */
     enabled: { count: number; lastRunFailed: number };
     requests?: { today: number; thisWeek: number; thisMonth: number; total: number };
 };
