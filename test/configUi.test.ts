@@ -1745,6 +1745,8 @@ describe('the Plex repair switch', () => {
         const page = await everyConfigTab();
 
         expect(page.match(/name="allow_metadata_repair"/g)).toHaveLength(1);
+        // What the shared switch means on Plex, where the token answers for one account.
+        expect(page).toContain('Needs Tracearr. Plays are shown as totals, never by name.');
         expect(page).not.toContain('experimental');
         expect(page).toContain('needs destructive');
     });

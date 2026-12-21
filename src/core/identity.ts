@@ -61,6 +61,7 @@ export class IdentityResolver {
         }
         const [match] = matches;
         if (match === undefined) {
+            if (requested !== undefined && !this.#isDefault(requested) && this.#adapter.tokenOwnerOnly === true) throw this.#beyondToken(requested);
             const available = fenceText(users.map(u => u.name).join(', '), { service: this.#adapter.id, field: 'users' });
             throw new ServiceError('NotFound', this.#adapter.id, `no user named "${wanted}"`, {
                 remedy: available
@@ -98,8 +99,8 @@ export class IdentityResolver {
             return fallback;
         }
 
-        const sameAsDefault = fallback !== undefined && requested.toLowerCase() === fallback.toLowerCase();
-        if (!sameAsDefault && !this.#config.allow_other_users) {
+        if (!this.#isDefault(requested) && !this.#config.allow_other_users) {
+            if (this.#adapter.tokenOwnerOnly === true) throw this.#beyondToken(requested);
             throw new ServiceError('AuthFailed', this.#adapter.id, `not permitted to query as "${requested}"`, {
                 remedy:
                     `Only ${fallback ?? 'the configured default user'} may be queried. ` +
@@ -108,6 +109,17 @@ export class IdentityResolver {
             });
         }
         return requested;
+    }
+
+    #isDefault(name: string): boolean {
+        return name.toLowerCase() === this.#config.default_user?.toLowerCase();
+    }
+
+    /** `allow_other_users` cannot help here, so the refusal does not suggest it. */
+    #beyondToken(requested: string): ServiceError {
+        return new ServiceError('AuthFailed', this.#adapter.id, `not permitted to query as "${requested}"`, {
+            remedy: `This service answers only for the token's owner. Leave \`user\` out.`
+        });
     }
 
     /**

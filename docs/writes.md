@@ -392,7 +392,7 @@ exercise. Where the tool has its own section, the same path carries an
 | `get_stack_health` | `maintainerr` | Members of a season or episode collection, and the exclusion count on a non-empty list | The live instance has one movie and one show collection and no exclusions |
 | `get_queue` | `grimmory` | A file waiting in the Bookdrop | The live Bookdrop was empty at capture; the row is tested on a constructed file |
 | `get_stack_health` | `grimmory` | The warning for books left in the Bookdrop over a day | Rests on the same constructed file |
-| `get_library` | `tracearr` | Household plays on Emby, with two media servers, and on a history older than a few months | The live Tracearr watches one Jellyfin since October 2026 |
+| `get_library` | `tracearr` | Household plays on Plex and Emby, with two media servers, and on a history older than a few months | The live Tracearr watches one Jellyfin since October 2026 |
 | `get_playback` | `tracearr` | `scope: "transcodes"` for a Plex or Emby user, and a history longer than one page | The live Tracearr watches one Jellyfin and held 79 plays |
 | `get_stack_health` | `tracearr` | A media server reported `down` or `unknown`, one switched to historical, and no server at all | The live Tracearr has one media server and it was up; the states are read from Tracearr's source |
 | `get_stack_health` | `suggestarr` | Skipping the delivery-queue read for a key that is not an administrator | Only an administrator key has met a live SuggestArr, so the 403 the gate assumes was never seen |

@@ -1254,10 +1254,10 @@ because everything would look unplayed.
 The `delete_media` preview says the same about the one title when its files go
 too, and lists `tracearr` as not checked when it cannot be read.
 
-Plex does not take `allow_other_users`, so this is not offered on a stack with
-Plex.
+On Plex, `allow_other_users` covers only this and the transcode totals; see
+[configuration](configuration.md#allow_other_users).
 
-**Unverified live** (Tracearr): household plays on Emby, with two media servers, and on a history older than a few months.
+**Unverified live** (Tracearr): household plays on Plex and Emby, with two media servers, and on a history older than a few months.
 
 ### The ids a write needs
 
@@ -1738,8 +1738,9 @@ reads as resume, zero or absent as next-up.
 
 **Plex answers for one user only.** A local `X-Plex-Token` is scoped to a
 single Plex account, so every Plex row here is that account's; other users would
-need plex.tv, which this adapter does not use. `services.plex.allow_other_users:
-true` is refused at config load.
+need plex.tv, which this adapter does not use. The exception is what Tracearr
+answers: with `services.plex.allow_other_users: true`, `scope: "transcodes"` counts
+every Plex user's plays as totals. Naming another Plex user is refused either way.
 
 **Known limitation:** the Plex user list assumes the token belongs to the
 server owner (`/accounts` id `1`). A managed user's token would be mislabelled

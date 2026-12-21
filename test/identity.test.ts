@@ -208,6 +208,23 @@ describe('IdentityResolver on a token-owner-only service', () => {
         expect(listUsers).not.toHaveBeenCalled();
     });
 
+    it('refuses a named user as beyond the token, whatever allow_other_users says', async () => {
+        for (const allow_other_users of [false, true]) {
+            const { adapter } = owner();
+            const err = await new IdentityResolver(adapter, { default_user: 'Owner', allow_other_users }).resolve('Someone').catch((e: unknown) => e as ServiceError);
+            expect(err).toMatchObject({ kind: 'AuthFailed' });
+            expect((err as ServiceError).message).toMatch(/only for the token's owner/);
+            // Neither piece of advice would help: the setting does not change this, and default_user is right.
+            expect((err as ServiceError).message).not.toMatch(/to permit others|Fix default_user/);
+        }
+    });
+
+    it('still finds the owner by name with allow_other_users on', async () => {
+        const { adapter } = owner();
+        const r = new IdentityResolver(adapter, { allow_other_users: true });
+        expect(await r.resolve('owner')).toEqual({ id: '1', name: 'Owner' });
+    });
+
     it('passes on the error when the server cannot name the owner', async () => {
         const { adapter } = owner(new Error('the server did not name the token owner'));
         const r = new IdentityResolver(adapter, { allow_other_users: false });

@@ -974,9 +974,11 @@ also whether `respond_to_request` and `delete_request` may act on a request
 somebody else made. With Tracearr configured it also covers what the household
 played, as totals without names. It defaults to `false`.
 
-Plex has no equivalent: a Plex token is scoped to one account, so there is no
-second user to permit. `services.plex.allow_other_users: true` is refused at
-config load rather than accepted and ignored.
+A Plex token is scoped to one account, so Plex itself never answers for anyone
+but the token's owner. `services.plex.allow_other_users: true` governs only what
+[Tracearr](#tracearr) says about that server: everyone's plays, as totals without
+names. It is refused at config load without Tracearr, where it would do nothing,
+and Tracearr cannot be removed while it is on.
 
 ### Over stdio
 
