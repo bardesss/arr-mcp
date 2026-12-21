@@ -53,9 +53,10 @@ care of the parts that go wrong:
 - **The ids are already matched.** The same film has a different id in Radarr,
   Seerr and Jellyfin. arr-mcp joins them, so the agent does not have to work that
   out again in every conversation.
-- **Answers fit in the context.** A full library from one service can be
+- **Answers cost fewer tokens.** A full library from one service can be
   megabytes of JSON. arr-mcp trims it, pages it and says when something is
-  missing.
+  missing. The tool list itself does take up context, and
+  [What it costs your context](#what-it-costs-your-context) has the numbers.
 
 ## Why people run it
 
