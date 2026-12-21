@@ -4,7 +4,7 @@
  *
  * `classifyFetchError` (`src/core/errors.ts`) deliberately embeds the
  * configured host in `ServiceError.message` for the Timeout/Unreachable
- * cases — the right choice for a model reading a tool result, which needs to
+ * cases, the right choice for a model reading a tool result, which needs to
  * know *where* the connection failed. It is the wrong choice for these
  * scripts' own, stricter promise never to print a service URL to a
  * maintainer's terminal, so any raw error text they print is passed through
@@ -16,7 +16,7 @@ import type { Config } from '../../src/config/schema.ts';
 const PLACEHOLDER = '<configured-host>';
 
 /**
- * Every host the user configured — hostname and host:port both, longest
+ * Every host the user configured: hostname and host:port both, longest
  * first so `10.0.0.1:7878` is replaced before the bare `10.0.0.1` inside it.
  *
  * Through `listInstances` because bazarr, radarr and sonarr may each be a list
@@ -51,7 +51,7 @@ export function secretsOf(config: Config): string[] {
 /** Replaces every configured host with a placeholder, wherever it appears in `text`.
  *  Stays a blind substring replace on purpose: this feeds terminal error text
  *  (`classifyFetchError`'s messages), which embeds a bare `host:port` with no
- *  scheme to anchor on — the authority-position fix below doesn't apply here,
+ *  scheme to anchor on: the authority-position fix below doesn't apply here,
  *  and these fixed-template strings don't carry a `plex://`-style guid to
  *  collide with. */
 export function redactHosts(text: string, hosts: readonly string[]): string {
@@ -65,24 +65,24 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Builds the pattern matching a configured host only in authority position —
- * immediately after a scheme's `//` or an embedded-credential `@` — never as
+ * Builds the pattern matching a configured host only in authority position,
+ * immediately after a scheme's `//` or an embedded-credential `@`, never as
  * a bare substring anywhere in the text. The one place "in authority
  * position" is defined, shared by `redactAuthorities` below (which replaces
- * a match) and `hostsInAuthorityPosition` (which only tests for one) — a
+ * a match) and `hostsInAuthorityPosition` (which only tests for one). A
  * gate built on a second, hand-written check can drift from what this file
  * actually redacts; a gate built on this cannot. Undefined for an empty host
  * list, since `new RegExp('')` would match everywhere.
  *
  * The previous approach (`text.split(host).join(placeholder)`, same shape as
  * `redactHosts` above) is a blind substring replace, and a host named `plex`
- * — the common Docker service name — collided with two very different
+ * (the common Docker service name) collided with two very different
  * things: a `plex://<guid>` URI, whose scheme merely spells the same word,
  * and any brand name containing "plex" (`Aniplex`). Measured on the tester's
  * server: 500 guids corrupted, `Aniplex` became `Aniservice.example.test`.
- * `\b` alone cannot fix the scheme case — `plex` in `plex://movie` sits
+ * `\b` alone cannot fix the scheme case: `plex` in `plex://movie` sits
  * between two word boundaries the same as a real host would, since `:` is
- * already non-word — so the anchor is authority position, not a word edge.
+ * already non-word, so the anchor is authority position, not a word edge.
  *
  * VCR has had the identical bug open since 2012 (vcr/vcr#204: filtering the
  * username `admin` mangled `administrator`) and stays a substring replace
@@ -109,13 +109,13 @@ function redactAuthorities(text: string, hosts: readonly string[], placeholder: 
 /**
  * True when a configured host still appears in authority position in `text`.
  * `capture-fixtures.ts`'s write-refusal gate calls this rather than its own
- * substring check — the previous gate (`serialised.includes(host)`) fired on
+ * substring check: the previous gate (`serialised.includes(host)`) fired on
  * a host named `plex` sitting in ordinary text like `agent: "tv.plex.agents.
  * movie"`, because `redactAuthorities` above had already moved to
  * authority-position matching and the gate had not. See C1.
  *
- * Sharing this predicate with the gate means the two can no longer disagree
- * — but it also means the gate can no longer catch anything this misses. It
+ * Sharing this predicate with the gate means the two can no longer disagree,
+ * but it also means the gate can no longer catch anything this misses. It
  * used to be an independent check; a blind substring gate would still have
  * caught the bare-authority and percent-encoded-URL cases
  * `authorityHostPattern`'s own doc above records as a known, deliberately
@@ -131,7 +131,7 @@ export const REDACTED = '__REDACTED__';
 export const ANONYMOUS_HOST = 'service.example.test';
 
 /**
- * `session[-_]id` is not a credential — Transmission hands one to any client
+ * `session[-_]id` is not a credential: Transmission hands one to any client
  * that asks, and that handshake is the whole point. It is redacted anyway for
  * two reasons: it rotates, so leaving it in produces a spurious diff on every
  * recapture, and it looks exactly like a secret to anyone reading the fixture.
@@ -160,7 +160,7 @@ export const PRIVATE_IPV4 =
 
 /**
  * Unique-local (`fc00::/7`), link-local (`fe80::/10`) and loopback (`::1`)
- * IPv6 literals — the same class of "who and where" a service can report
+ * IPv6 literals, the same class of "who and where" a service can report
  * about itself as `PRIVATE_IPV4` catches, unproven against a live server (no
  * IPv6 was seen in the tester's captures) but cheap to cover regardless. A
  * global unicast address (`2001:...`) is left alone, same as a public IPv4.
@@ -168,13 +168,13 @@ export const PRIVATE_IPV4 =
  * `\b` doesn't fire on a `:`-`:` or `"`-`:` boundary (both non-word), so the
  * match is anchored with lookaround instead of `\b` at the leading edge.
  *
- * `fe[89ab][0-9a-fA-F]` is the first hextet's actual range for a /10 —
- * `fe80` through `febf` — not the single literal `fe80`; `fe81`, `fe90`,
+ * `fe[89ab][0-9a-fA-F]` is the first hextet's actual range for a /10
+ * (`fe80` through `febf`), not the single literal `fe80`; `fe81`, `fe90`,
  * `fea0` and `febf` are all in range and were previously missed.
  *
  * The tail (`(?::[0-9a-fA-F]{0,4}){1,7}`) allows a zero-length hextet, so
- * `fc00:` or `fd00:::` also match. Harmless for redaction — a token that
- * isn't a well-formed address just gets rewritten too — but this is a token
+ * `fc00:` or `fd00:::` also match. Harmless for redaction: a token that
+ * isn't a well-formed address just gets rewritten too, but this is a token
  * matcher, not a validator, on purpose: rejecting malformed input isn't the
  * job here.
  */
@@ -182,7 +182,7 @@ export const PRIVATE_IPV6 =
     /(?<![0-9a-fA-F:])(?:::1|(?:fe[89ab][0-9a-fA-F]|f[cd][0-9a-fA-F]{2})(?::[0-9a-fA-F]{0,4}){1,7})(?![0-9a-fA-F:])/gi;
 
 /** Secrets by exact value, configured hosts by authority position, then
- *  private IPv4 literals by shape — recursively, so a nested credential
+ *  private IPv4 literals by shape, recursively, so a nested credential
  *  cannot survive. */
 export function redact(node: unknown, secrets: string[], hosts: string[]): unknown {
     if (typeof node === 'string') {
@@ -202,7 +202,7 @@ export function redact(node: unknown, secrets: string[], hosts: string[]): unkno
     return node;
 }
 
-/** A plain JSON object — the shape every per-endpoint anonymiser in
+/** A plain JSON object, the shape every per-endpoint anonymiser in
  *  capture-fixtures.ts works with. */
 export type Row = Record<string, unknown>;
 
@@ -211,7 +211,7 @@ export const isRow = (value: unknown): value is Row =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Keeps a field present and typed, but replaces a string value. Checks
- *  `typeof`, not truthiness, so an empty string is replaced too — Plex's
+ *  `typeof`, not truthiness, so an empty string is replaced too: Plex's
  *  `/accounts` can return rows with `name: ''`. */
 export function replaceIfString(value: unknown, replacement: string): unknown {
     return typeof value === 'string' ? replacement : value;
@@ -243,8 +243,8 @@ export const ANONYMOUS_URL = 'https://indexer.example.test/';
  * Cover-art entries: the local `/MediaCover/…` path and the upstream CDN URL,
  * both of which embed a slug that resolves back to the real item.
  *
- * Shared because a nested `images[]` appears at several depths — an artist, an
- * album, and each entry of a band's `members[]` — and every one of them needs
+ * Shared because a nested `images[]` appears at several depths (an artist, an
+ * album, and each entry of a band's `members[]`), and every one of them needs
  * the same two fields replaced.
  */
 export function anonymiseImages(images: unknown): unknown {
@@ -346,7 +346,7 @@ export function anonymiseNzbgetHealth(body: unknown): unknown {
 /**
  * One NZBGet queue/history row. `Name` is only identity at row level (the
  * history's display name); inside `Parameters` it is a post-processing
- * parameter name such as `drone`, which the adapter reads by name — so those
+ * parameter name such as `drone`, which the adapter reads by name, so those
  * names are kept and only their values are anonymised.
  */
 function anonymiseNzbgetRow(row: unknown, index: number): unknown {
@@ -609,7 +609,7 @@ type MetadataContainer = { MediaContainer?: { Metadata?: Row[] } };
 
 /**
  * Maps a real Plex account id to a synthetic one, stable for the lifetime of
- * one capture run — the same real id always returns the same synthetic id,
+ * one capture run: the same real id always returns the same synthetic id,
  * so an account still joins across `accounts` (`Account.id`), `sessions`
  * (`User.id`) and `history` (`accountID`), the three separate captures that
  * each carry it in a different field.
@@ -620,7 +620,7 @@ type MetadataContainer = { MediaContainer?: { Metadata?: Row[] } };
  *
  * Synthetic ids count down from -1 rather than up from 1001. Counting up
  * from a fixed offset meant the nth distinct non-owner id survived
- * unchanged whenever its real value was exactly 1000 + n — e.g. a first id
+ * unchanged whenever its real value was exactly 1000 + n. For example, a first id
  * claims synthetic 1001, then a real second id of 1002 collides with its own
  * synthetic. Plex account ids are always positive, so negative synthetics
  * can never collide with a real one, fixed by construction rather than by
@@ -640,8 +640,8 @@ export function createAccountIdMapper(): (id: number) => number {
     };
 }
 
-/** A Plex account/session id as XML-derived JSON sends it — string or
- *  number depending on the row — mapped through `mapId` while preserving
+/** A Plex account/session id as XML-derived JSON sends it (string or
+ *  number depending on the row), mapped through `mapId` while preserving
  *  whichever shape it arrived in.
  *
  *  `Number()` has no safe-integer check, so two distinct digit strings above
@@ -656,18 +656,18 @@ function mappedId(value: unknown, mapId: (id: number) => number): unknown {
 
 /**
  * A `sessions` row is a "currently watching" record, the same class of thing
- * `anonymisePlexHistory` treats `history`/`onDeck` rows as — so it goes
+ * `anonymisePlexHistory` treats `history`/`onDeck` rows as, so it goes
  * through the same `anonymiseNested` walk first, scrubbing the row's own
  * `title`/`grandparentTitle`/`summary`, `Media[].Part[].file`, cast/crew and
  * top-level `guid` the same way. `User`/`Player` then get their
  * session-specific treatment on top: who is watching (`User.title`, a
  * username, and `User.thumb`, whose URL can embed an account id) and where
  * from (`Player.remotePublicAddress`, the viewer's public IP, and
- * `Player.title`/`Player.machineIdentifier`, the device's name and stable id
- * — outside what the private-IP regex in `redact()` reaches, since a public
+ * `Player.title`/`Player.machineIdentifier`, the device's name and stable id,
+ * outside what the private-IP regex in `redact()` reaches, since a public
  * address is by definition not in one of the private ranges it matches).
- * `User.id` is left present — the adapter resolves the current session by
- * matching on it — but its value is remapped through `mapId` when one is
+ * `User.id` is left present (the adapter resolves the current session by
+ * matching on it), but its value is remapped through `mapId` when one is
  * given, so a real plex.tv account id doesn't survive next to a scrubbed
  * `User.title`. See I1, G2.
  */
@@ -706,15 +706,15 @@ export function redactPlexSessions(body: unknown, mapId?: (id: number) => number
 
 /**
  * Resume position, watch/play counts, last-watched time and per-show
- * episode progress — the Plex analogue of `neutraliseWatchState` in
+ * episode progress: the Plex analogue of `neutraliseWatchState` in
  * capture-fixtures.ts, for the shapes that carry it: `onDeck`, `history`,
  * and any per-user library listing (`PlexAdapter#paged`, so `section-all`
- * and `metadata-detail` too — Plex embeds the requesting account's view
+ * and `metadata-detail` too: Plex embeds the requesting account's view
  * state in library rows, not only in the dedicated history endpoints).
  *
  * Unlike Jellyfin, the adapter reads all four fields directly
  * (`isResume`, `#watched`, `get_watch_history`), so each is kept present and
- * typed with a deterministic alternating value rather than stripped — a
+ * typed with a deterministic alternating value rather than stripped: a
  * fixture where nothing is ever watched would stop exercising half the
  * adapter's branches. `accountID` is left alone, same reason as `User.id`
  * above: it is what history filtering matches on.
@@ -754,18 +754,18 @@ export function neutralisePlexWatchState(body: unknown): unknown {
 const syntheticDisplayValue = (label: string, i: number): string => `Fixture ${label} ${i + 1}`;
 
 /** Cast/crew containers whose `tag` (a person's name) and `thumb` (their
- *  avatar) are personal data — unlike `Genre`/`Country`, which are taxonomy
+ *  avatar) are personal data, unlike `Genre`/`Country`, which are taxonomy
  *  and stay untouched. */
 const PERSON_ARRAY_KEYS = new Set(['Role', 'Director', 'Writer', 'Producer']);
 
 /** `Collection`/`Label` tags are user-authored names (a personal collection,
- *  a personal label), unlike `Genre`/`Country` — separate from
+ *  a personal label), unlike `Genre`/`Country`; separate from
  *  `PERSON_ARRAY_KEYS` because a collection name isn't a person's name, so it
  *  gets its own placeholder label rather than borrowing "Person". */
 const TAG_ARRAY_KEYS = new Set(['Collection', 'Label']);
 
 /** Free-text fields that name the exact title, series or place, wherever
- *  they occur — replaced with a deterministic per-occurrence placeholder.
+ *  they occur: replaced with a deterministic per-occurrence placeholder.
  *  `alt` is an `Image` entry's caption, which is the title again. */
 const IDENTIFYING_TEXT_KEYS = new Set([
     'title',
@@ -778,13 +778,13 @@ const IDENTIFYING_TEXT_KEYS = new Set([
     'studio',
     'alt',
     // A `CommonSenseMedia` entry's own descriptive sentence about the exact
-    // item — on a sessions row whose title/summary/tagline are already
+    // item: on a sessions row whose title/summary/tagline are already
     // synthetic, this was the one thing still naming what was watched.
     'oneLiner'
 ]);
 
 /** Slug/URL/on-disk-path fields that can carry a real identifier, wherever
- *  they occur — blanked, same treatment already given to top-level `thumb`.
+ *  they occur: blanked, same treatment already given to top-level `thumb`.
  *  `url` is an `Image` entry's `/library/metadata/...` path. */
 const IDENTIFYING_SLUG_KEYS = new Set([
     'thumb',
@@ -807,16 +807,16 @@ const IDENTIFYING_SLUG_KEYS = new Set([
     'librarySectionUUID'
 ]);
 
-/** Scheme-prefixed identifier fields at a row's own level — `plex://<hash>`
- *  or the legacy `com.plexapp.agents.<agent>://<id>...` form — each of which
+/** Scheme-prefixed identifier fields at a row's own level (`plex://<hash>`
+ *  or the legacy `com.plexapp.agents.<agent>://<id>...` form), each of which
  *  names the exact episode/season/series the same way `Guid[].id` does. */
 const GUID_STRING_KEYS = new Set(['guid', 'parentGuid', 'grandparentGuid']);
 
 /**
  * Rewrites a scheme-prefixed identifier (`imdb://tt123`, `plex://<hash>`,
  * `com.plexapp.agents.thetvdb://121361/1/2?lang=en`), preserving the scheme
- * — needed both by `externalIds()`'s own parse and so the fixture still
- * proves it — while the identifier half, which names the exact title,
+ * (needed both by `externalIds()`'s own parse and so the fixture still
+ * proves it), while the identifier half, which names the exact title,
  * becomes synthetic. Shared by `Guid[].id` and the top-level
  * `guid`/`parentGuid`/`grandparentGuid` string fields (`GUID_STRING_KEYS`),
  * which carry the same shape. See C3.
@@ -837,21 +837,21 @@ function scrubSchemedId(value: string, counter: { n: number }): string {
  * Recursively scrubs identifying data anywhere in a Plex metadata row, not
  * only at its top level. Plex nests the same kind of title/person/path data
  * inside `Media`/`Part`/`Role`/`Director`/`Writer`/`Producer`/`Guid`/`Image`
- * as often as it puts it at the row's own level — `Media[0].Part[0].file` is
+ * as often as it puts it at the row's own level: `Media[0].Part[0].file` is
  * the one that matters most, since a file path routinely encodes series,
- * season, episode title and release group in one string — so this walks the
+ * season, episode title and release group in one string, so this walks the
  * whole row instead of naming each field once, which drifts the moment Plex
  * adds a nested one. Keys, array lengths and value types are preserved
  * throughout, so a fixture built from this still exercises the adapter's
  * parsing.
  *
  * `counter` threads through the whole walk (not reset per key, and not reset
- * per row by callers below) so two occurrences of the same field name — in
- * one row, or across every row in a fixture — still get distinguishable
+ * per row by callers below) so two occurrences of the same field name (in
+ * one row, or across every row in a fixture) still get distinguishable
  * placeholders.
  *
- * Recursion fixes the *depth* problem — a nested field is reached the same
- * as a top-level one — but at every node this is still an allowlist:
+ * Recursion fixes the *depth* problem: a nested field is reached the same
+ * as a top-level one, but at every node this is still an allowlist:
  * `IDENTIFYING_TEXT_KEYS`, `IDENTIFYING_SLUG_KEYS`, `GUID_STRING_KEYS`,
  * `PERSON_ARRAY_KEYS` and `TAG_ARRAY_KEYS` name what to blank, not a rule
  * that describes what "identifying" means. That is exactly how `tagKey`,
@@ -870,7 +870,7 @@ function anonymiseNested(node: unknown, counter: { n: number }, parentKey?: stri
             if (isPersonEntry && key === 'tag') return [key, replaceIfString(value, syntheticDisplayValue('Person', counter.n++))];
             if (isPersonEntry && key === 'thumb') return [key, replaceIfString(value, '')];
             // `tagKey` is the plex.tv person id, and `filter` embeds it again
-            // (e.g. `writer=<tagKey>`) — scrubbing `tag` (the name) while
+            // (e.g. `writer=<tagKey>`): scrubbing `tag` (the name) while
             // leaving either behind still resolves straight back to the real
             // person. Genre/Collection/Label carry the same two field names
             // for a taxonomy id, not a person, so this is scoped to person
@@ -898,22 +898,22 @@ function anonymiseNested(node: unknown, counter: { n: number }, parentKey?: stri
  * `/status/sessions/history/all` and `/library/onDeck` are records, not
  * listings: a row exists only because someone watched, or is watching, that
  * title. `neutralisePlexWatchState` neutralises the numbers but leaves the
- * real title standing next to a fake timestamp — still the tester's complete
+ * real title standing next to a fake timestamp, still the tester's complete
  * viewing record. This additionally severs the row from what it names:
  * display strings become deterministic placeholders and thumb/art/key-style
  * fields (which can carry a real slug) are blanked. Keys and types are
  * preserved throughout, so the fixture still proves the adapter parses the
  * shape.
  *
- * Deliberately not applied to `section-all`, `search` or `metadata-detail` —
+ * Deliberately not applied to `section-all`, `search` or `metadata-detail`:
  * those are library listings, where every title appears whether or not
  * anyone watched it, so a title there is not evidence of anything.
  *
- * `accountID` is kept present — `PlexAdapter#getWatchHistory` filters on it —
+ * `accountID` is kept present (`PlexAdapter#getWatchHistory` filters on it),
  * but its value is remapped through `mapId` when one is given, the same
  * reasoning as `redactPlexSessions`'s `User.id`. See G2.
  *
- * The per-field scrubbing itself is `anonymiseNested` (above) — a recursive
+ * The per-field scrubbing itself is `anonymiseNested` (above), a recursive
  * walk rather than a list of top-level key names, so a title/person/path
  * value nested inside `Media`/`Part`/`Role`/`Director`/`Writer`/`Producer`/
  * `Guid` is reached the same as one sitting directly on the row. See B2.
@@ -944,7 +944,7 @@ export function anonymisePlexHistory(body: unknown, mapId?: (id: number) => numb
 }
 
 /**
- * The token owner's account name — the same identity as Jellyfin's `users`
+ * The token owner's account name, the same identity as Jellyfin's `users`
  * capture, anonymised for the same reason. `id` is present on every row and
  * is what `PlexAdapter#listUsers` matches the owner on, so it stays present
  * too, but its value is remapped through `mapId`: the tester's live
@@ -953,7 +953,7 @@ export function anonymisePlexHistory(body: unknown, mapId?: (id: number) => numb
  *
  * `key` and `thumb` are scrubbed too, not just `name`/`id`: `key` is
  * `/accounts/<real id>`, re-embedding the exact id `mapId` above just
- * remapped, and `thumb` is a `plex.tv/users/<uuid>/avatar` URL — a second,
+ * remapped, and `thumb` is a `plex.tv/users/<uuid>/avatar` URL, a second,
  * stable plex.tv identifier for this account and every other row on the same
  * server. `redactPlexSessions` already blanks the equivalent `User.thumb`
  * for the same reason. See C2.
@@ -982,13 +982,13 @@ export function anonymisePlexAccounts(body: unknown, mapId: (id: number) => numb
 }
 
 /**
- * `/identity` has no per-row `Metadata` to walk — it is a single object
+ * `/identity` has no per-row `Metadata` to walk: it is a single object
  * naming the *server*, not an account, so it goes through none of the
  * per-row anonymisers above. `machineIdentifier` is the server's own stable
  * 40-hex id: `PlexAdapter#getVersion` reads only `version` from this
  * endpoint, and the fixture gate (`test/fixtures.test.ts`) refuses to commit
  * a long opaque value under a non-id-named key, which `machineIdentifier`
- * is not (see `ID_WORDS` there — `identifier` isn't in it). `size` and
+ * is not (see `ID_WORDS` there; `identifier` isn't in it). `size` and
  * `claimed` are a count and a flag, neither identifying.
  */
 export function anonymisePlexIdentity(body: unknown): unknown {
@@ -1007,8 +1007,8 @@ export function anonymisePlexIdentity(body: unknown): unknown {
  * `/library/sections` publishes real library names and types by design (the
  * top-of-file comment in capture-fixtures.ts). Two fields on a section row
  * are not that kind of data even so: `uuid`, a stable per-library identifier
- * `#sections` (src/services/plex.ts) never reads — only `key`/`type`/
- * `refreshing`/`scannedAt` — and `Location[].path`, the tester's real mount
+ * `#sections` (src/services/plex.ts) never reads (only `key`/`type`/
+ * `refreshing`/`scannedAt`), and `Location[].path`, the tester's real mount
  * layout, which the same function also never reads. Each is replaced with a
  * per-row placeholder that keeps the same shape.
  */
@@ -1035,9 +1035,9 @@ export function anonymisePlexSections(body: unknown): unknown {
 }
 
 /**
- * Sanitises a whole library-listing *response* — `search`, `section-all` and
- * `metadata-detail` all share this shape, of which search is only one —
- * title/summary/studio stay real by design (see `neutralisePlexWatchState`'s
+ * Sanitises a whole library-listing *response*: `search`, `section-all` and
+ * `metadata-detail` all share this shape, of which search is only one.
+ * Title/summary/studio stay real by design (see `neutralisePlexWatchState`'s
  * doc). Two fields are not media data even so: `sourceTitle`, verified on the
  * tester's server as his own Plex `friendlyName` rather than a media title
  * and only ever sent per-row (not read by `PlexAdapter#search` either way),
@@ -1048,8 +1048,8 @@ export function anonymisePlexSections(body: unknown): unknown {
  * `librarySectionUUID` is scrubbed on the row *and* on `MediaContainer`
  * itself: `section-all`/`metadata-detail` both also send it at container
  * level (a listing scoped to one library, so the container names that
- * library), which a plain `...container` spread — the shape this function,
- * and several others in this file, build their return value with — lets ride
+ * library), which a plain `...container` spread (the shape this function,
+ * and several others in this file, build their return value with) lets ride
  * through unscrubbed. `search`'s container doesn't carry it (verified on the
  * tester's server), which is exactly why the container-level leak went
  * unnoticed here for as long as it did: this function used to run on search
@@ -1076,15 +1076,15 @@ export function redactPlexLibraryListing(body: unknown): unknown {
 }
 
 /**
- * `search`, `section-all` and `metadata-detail` are library listings —
- * title/summary/studio stay real by design — but `Media[].Part[].file` is a
+ * `search`, `section-all` and `metadata-detail` are library listings:
+ * title/summary/studio stay real by design, but `Media[].Part[].file` is a
  * real on-disk path, not media data: the tester's directory scheme and 21
  * distinct release-group suffixes. Present is not the same as real:
  * `getMediaDetails` (src/services/plex.ts) only fences the string and reads
  * `.size` separately, so a synthetic path of the same shape contracts that
  * mapping identically to the real one. Built from the same "Fixture title N"
  * placeholder `anonymiseNested` already uses for an actual `title` field
- * elsewhere, purely to keep the path internally coherent — the row's own
+ * elsewhere, purely to keep the path internally coherent. The row's own
  * `title` is untouched here, since these three endpoints publish it real.
  * `size` is left alone: `getMediaDetails` reads it too, and a byte count
  * carries nothing about the tester.
@@ -1103,8 +1103,8 @@ const syntheticMoviePath = (item: Row, i: number): string => {
  * Season and episode numbers are carried through real rather than synthesised:
  * they are the fields `readEpisodeMetadata` reads, a number identifies nobody,
  * and a path whose numbers disagreed with the row's own `parentIndex`/`index`
- * would be a fixture contradicting itself. Everything a filename can leak —
- * the tester's directory scheme, the show, the release group — is replaced.
+ * would be a fixture contradicting itself. Everything a filename can leak
+ * (the tester's directory scheme, the show, the release group) is replaced.
  *
  * The show placeholder is keyed on `grandparentRatingKey`, not the row index:
  * a section's episodes are mostly one show, and a directory per row would

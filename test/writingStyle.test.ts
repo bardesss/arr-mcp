@@ -19,18 +19,17 @@ function walk(dir: string): string[] {
 
 const files = [
     ...walk(join(root, 'src')),
+    ...walk(join(root, 'scripts')),
     ...readdirSync(join(root, 'docs'))
         .filter(name => name.endsWith('.md'))
         .map(name => join(root, 'docs', name)),
     ...['README.md', 'CONTRIBUTING.md', 'RELEASING.md', 'SECURITY.md'].map(name => join(root, name)),
     ...walk(join(root, '.github', 'ISSUE_TEMPLATE')),
-    join(root, 'unraid', 'arr-mcp.xml'),
-    // The sample data in the committed screenshots.
-    join(root, 'scripts', 'lib', 'uiFixture.ts')
+    join(root, 'unraid', 'arr-mcp.xml')
 ];
 
 describe('writing style', () => {
-    it('uses no em dashes or en dashes in source, docs or templates', () => {
+    it('uses no em dashes or en dashes in source, scripts, docs or templates', () => {
         const hits = files.flatMap(file =>
             readFileSync(file, 'utf8')
                 .split('\n')
