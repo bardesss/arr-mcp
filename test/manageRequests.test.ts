@@ -32,7 +32,7 @@ const tiered = (safe_write: boolean, destructive: boolean): AnyServiceConfig =>
 
 /**
  * Shaped like the *recorded* response, which is the point: real Seerr sends
- * **no title** on a request — `media` is ids and service metadata only. An
+ * **no title** on a request, and `media` is ids and service metadata only. An
  * earlier version of this file invented `media.title`, and every assertion
  * against it passed while the live stack printed "request 19, requested by
  * Bardesss". A fixture that is kinder than reality tests nothing.
@@ -47,7 +47,7 @@ const PENDING = {
 const APPROVED = { ...PENDING, status: 2 };
 const FAILED = { ...PENDING, status: 4 };
 
-/** What `/api/v1/movie/{tmdbId}` answers — where the title actually lives. */
+/** What `/api/v1/movie/{tmdbId}` answers, where the title actually lives. */
 const MOVIE_DETAILS = { title: 'The Matrix', releaseDate: '1999-03-30' };
 
 function recordingFetch(handlers: {
@@ -264,7 +264,7 @@ describe('SeerrAdapter request writes', () => {
     });
 
     // The live-stack regression: Seerr sends an empty releaseDate for anything
-    // TMDB has no date for, and Number(''.slice(0,4)) is 0, not NaN — so the
+    // TMDB has no date for, and Number(''.slice(0,4)) is 0, not NaN, so the
     // preview read "The Origin of Hide and Seek (0)".
     it('omits the year rather than reporting 0 when the date is empty', async () => {
         const impl = (async (input: string | URL | Request) => {
@@ -378,8 +378,8 @@ describe('respond_to_request', () => {
 
     it("refuses to act on another user's request while allow_other_users is off", async () => {
         // get_requests will not so much as list Sam's requests to a server
-        // configured for Bartus. Acting on one — and previewing its title and
-        // requester — must not be the way around that: request ids are small
+        // configured for Bartus. Acting on one (and previewing its title and
+        // requester) must not be the way around that: request ids are small
         // integers, so anything the read gate refuses is one guess away.
         const h = harness(registerRespondToRequest, { identity: otherUserConfig });
 

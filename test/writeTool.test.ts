@@ -13,7 +13,7 @@ import { rawTarget, registerWriteTool, type WritePlan, type WriteToolResult } fr
 
 /**
  * A stand-in for McpServer that keeps the one behaviour the harness depends on:
- * arguments are parsed against the declared schema — including its defaults —
+ * arguments are parsed against the declared schema (including its defaults)
  * before the handler sees them. A fake that skipped the parse would hide the
  * fact that `dry_run` gets its `false` from the schema.
  */
@@ -118,7 +118,7 @@ beforeEach(() => {
     harness = buildHarness();
 });
 
-describe('write tool harness — preview and confirm', () => {
+describe('write tool harness: preview and confirm', () => {
     it('does not apply anything on the first call, and returns a token', async () => {
         const { structuredContent } = await harness.call('delete_media', { id: '5' });
 
@@ -164,7 +164,7 @@ describe('write tool harness — preview and confirm', () => {
     });
 
     // A rejected-but-not-spent token is a caller mistake with no risk of a
-    // double-apply, so it degrades to a normal preview carrying the reason —
+    // double-apply, so it degrades to a normal preview carrying the reason,
     // more useful than an error the model then has to work backwards from.
     it('returns a fresh preview, not an error, when the token is simply wrong', async () => {
         const { structuredContent } = await harness.call('delete_media', { id: '5', confirm: 'nonsense' });
@@ -224,7 +224,7 @@ describe('write tool harness — preview and confirm', () => {
 
     // The token is the last thing in both texts on purpose. A reader clipping
     // it out takes the trailing word or the final backticked span, and prose
-    // after the token defeats both — `unwrap` strips punctuation, not a clause.
+    // after the token defeats both: `unwrap` strips punctuation, not a clause.
     it('ends both the preview and the rejection with the token itself', async () => {
         const ending = /`v2\.[\w.-]+`\.?$/u;
 
@@ -245,7 +245,7 @@ describe('write tool harness — preview and confirm', () => {
     });
 });
 
-describe('write tool harness — dry_run', () => {
+describe('write tool harness: dry_run', () => {
     it('describes the effect and changes nothing', async () => {
         const { structuredContent, content } = await harness.call('delete_media', { id: '5', dry_run: true });
 
@@ -263,8 +263,8 @@ describe('write tool harness — dry_run', () => {
         expect(structuredContent.confirm_token).toBeUndefined();
     });
 
-    // Refusing it would withhold nothing — everything in a preview is already
-    // reachable through the read tools — while making "what would I need to
+    // Refusing it would withhold nothing (everything in a preview is already
+    // reachable through the read tools) while making "what would I need to
     // enable?" unanswerable.
     it('still previews when the tier is off, and says the write would be refused', async () => {
         const denied = buildHarness({ permissions: { radarr: service(false, false) } });
@@ -277,7 +277,7 @@ describe('write tool harness — dry_run', () => {
     });
 });
 
-describe('write tool harness — permission tiers', () => {
+describe('write tool harness: permission tiers', () => {
     it('refuses a live write without resolving it first', async () => {
         const denied = buildHarness({ permissions: { radarr: service(false, false) } });
         await expect(denied.call('delete_media', { id: '5' })).rejects.toThrow(/radarr:5/);
@@ -313,7 +313,7 @@ describe('write tool harness — permission tiers', () => {
     });
 });
 
-describe('write tool harness — no-op plans', () => {
+describe('write tool harness: no-op plans', () => {
     const noopPlan: WritePlan = {
         target: '5',
         summary: 'Alien (1979) is already unmonitored in Radarr.',
@@ -333,7 +333,7 @@ describe('write tool harness — no-op plans', () => {
     });
 });
 
-describe('write tool harness — the audit trail', () => {
+describe('write tool harness: the audit trail', () => {
     it('records a preview, then the write it turned into', async () => {
         const first = await harness.call('delete_media', { id: '5' });
         await harness.call('delete_media', { id: '5', confirm: first.structuredContent.confirm_token });
@@ -363,7 +363,7 @@ describe('write tool harness — the audit trail', () => {
 
     /**
      * Which credential asked. The context is rebuilt per request, so a request
-     * that arrived on the static bearer token simply has no `caller` on it —
+     * that arrived on the static bearer token simply has no `caller` on it,
      * and that has to record as `bearer`, never as a blank. A blank means one
      * thing only: a row from before the column existed.
      */
@@ -538,7 +538,7 @@ describe('write tool harness — the audit trail', () => {
     });
 });
 
-describe('write tool harness — cache invalidation', () => {
+describe('write tool harness: cache invalidation', () => {
     it('drops the library cache after a write that landed (§16)', async () => {
         const first = await harness.call('delete_media', { id: '5' });
         await harness.call('delete_media', { id: '5', confirm: first.structuredContent.confirm_token });
@@ -561,7 +561,7 @@ describe('write tool harness — cache invalidation', () => {
     });
 });
 
-describe('write tool harness — argument binding', () => {
+describe('write tool harness: argument binding', () => {
     it('will not let a token previewed for one target apply to another', async () => {
         // Two tools over one harness would be closer to the real thing, but the
         // binding is per-plan: re-planning to a different target must invalidate
@@ -589,7 +589,7 @@ describe('write tool harness — argument binding', () => {
     });
 });
 
-describe('write tool harness — cross-checks', () => {
+describe('write tool harness: cross-checks', () => {
     const SUBJECT = { kind: 'movie' as const, label: 'Alien (1979)', ids: { tmdb: 348 } };
     const SUBJECT_PLAN: WritePlan = { ...PLAN, subject: SUBJECT };
     const WARNING = 'Seerr still has a request for Alien (1979).';

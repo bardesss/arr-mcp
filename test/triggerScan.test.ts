@@ -83,8 +83,8 @@ describe('JellyfinAdapter.startLibraryScan', () => {
         });
     });
 
-    /** The name is localised — a Dutch install returns "Mediabibliotheek
-     *  scannen" — so matching on it would work only in English. */
+    /** The name is localised (a Dutch install returns "Mediabibliotheek
+     *  scannen"), so matching on it would work only in English. */
     it('does not post when no task carries the key', async () => {
         const { impl, sent } = recordingFetch({ '/ScheduledTasks': [TASKS[0]] });
 
@@ -218,7 +218,7 @@ describe('trigger_scan', () => {
      */
     it('refuses a service with no library to scan', async () => {
         // A download client has no library at all. Prowlarr does have one
-        // action here — it syncs its indexers to the apps — so it stopped
+        // action here (it syncs its indexers to the apps), so it stopped
         // being the example of a service with nothing to do.
         const sab = {
             id: 'sabnzbd',
@@ -261,12 +261,12 @@ describe('trigger_scan', () => {
 /**
  * The first write in the Plex adapter (issue #268). Until it landed, every
  * repair this tool proposed on a Plex stack ended in "now go and scan it in
- * the Plex UI" — the same gap on the media server that `trigger_scan` was
+ * the Plex UI", the same gap on the media server that `trigger_scan` was
  * written to close on Jellyfin.
  */
 describe('trigger_scan on Plex', () => {
     /** Plex answers a refresh with a bare 200 and no `Content-Type`, so the
-     *  routes map cannot serve it — see the adapter's own probe. */
+     *  routes map cannot serve it; see the adapter's own probe. */
     const plexFetch = (refuse: string[] = []) => {
         const refreshed: string[] = [];
         const impl = (async (input: string | URL | Request) => {
@@ -339,7 +339,7 @@ describe('trigger_scan on Plex', () => {
     });
 
     /** Plex hands back no command id, so the message must not offer one to
-     *  poll — the scan is followed through each section's `refreshing` flag. */
+     *  poll: the scan is followed through each section's `refreshing` flag. */
     it('offers no command id to follow up on', async () => {
         const h = plexHarness();
         const preview = await h.call({ service: 'plex' });
@@ -444,7 +444,7 @@ describe('trigger_scan on a single item', () => {
         expect(structuredContent.effects.join(' ')).toMatch(/renames/i);
     });
 
-    it('refuses a rename with no id — there is no "rename the library"', async () => {
+    it('refuses a rename with no id: there is no "rename the library"', async () => {
         const h = radarrHarness();
         await expect(h.call({ service: 'radarr', action: 'rename', dry_run: true })).rejects.toThrow(/id/i);
     });
@@ -655,7 +655,7 @@ describe('import_download importing a finished download', () => {
         expect(structuredContent.noop).toBe(true);
     });
 
-    /** Something is there and cannot be taken — a different answer from
+    /** Something is there and cannot be taken, a different answer from
      *  "already imported", which is what a no-op would read as. */
     it('refuses when every file is rejected, naming the reasons', async () => {
         const h = importHarness([CANDIDATES[1]]);
@@ -870,7 +870,7 @@ describe('import_download remapping episodes', () => {
             // the rename needs the ids that command assigns.
             if (url.pathname === '/api/v3/command/6') {
                 // Sonarr reports the count, and the count is what the remap
-                // reads — a stub with a fixed one would pass a rename that
+                // reads: a stub with a fixed one would pass a rename that
                 // silently did less than it was asked.
                 return jsonResponse({
                     id: 6,
@@ -973,7 +973,7 @@ describe('import_download remapping episodes', () => {
     });
 
     /** Behind a long command the window is not seconds but minutes, so it is
-     *  refused rather than opened — after the reassignment, which is why the
+     *  refused rather than opened, after the reassignment, which is why the
      *  refusal has to say that the reassignment is already correct. */
     it('refuses the format change when Sonarr is busy, and says the remap still applied', async () => {
         const h = remapHarness({ renames: ROTATED, commands: [{ id: 1, name: 'RefreshSeries', status: 'started' }] });

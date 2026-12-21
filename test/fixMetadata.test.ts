@@ -384,7 +384,7 @@ describe('fix_metadata', () => {
 
         /**
          * Jellyfin ignores query parameters it does not recognise, so a wrong
-         * spelling returns 204 and changes nothing — a silent no-op reported as
+         * spelling returns 204 and changes nothing, a silent no-op reported as
          * a completed repair. The casing comes from the vendored spec.
          */
         it('spells the refresh parameters the way the server actually reads them', async () => {
@@ -518,7 +518,7 @@ describe('episodes pinned to their own provider ids', () => {
             confirm: preview.structuredContent.confirm_token
         });
 
-        // The write itself did happen — this is not a failed call.
+        // The write itself did happen: this is not a failed call.
         expect(structuredContent.applied).toBe(true);
         const result = structuredContent.result as { verified: boolean; note: string };
         expect(result.verified).toBe(false);

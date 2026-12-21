@@ -13,7 +13,7 @@ const REDACTED = '__REDACTED__';
  *
  * The threshold is 40, not 32, for a specific reason: *arr API keys are 32
  * lowercase hex characters and so are Jellyfin item and user ids. No value
- * pattern can tell those apart, so this rule deliberately does not try —
+ * pattern can tell those apart, so this rule deliberately does not try:
  * key-name matching above catches credentials that are correctly named, and
  * the exact-secret scan in scripts/capture-fixtures.ts catches the rest at
  * capture time, where the real secrets are known. This rule is the third net.
@@ -36,7 +36,7 @@ const looksDelimited = (value: string): boolean =>
  * Words that legitimately end a key holding a long opaque value: identifiers,
  * content hashes and commit SHAs. Real captures turned up `avatarETag`,
  * `commitTag` and `PrimaryImageTag`, none of which a `(^|_)word$` pattern
- * matched — it could not see a camelCase boundary.
+ * matched: it could not see a camelCase boundary.
  */
 const ID_WORDS = new Set([
     'id',
@@ -53,8 +53,8 @@ const ID_WORDS = new Set([
     'imdbid',
     'tvdbid',
     'tmdbid',
-    // `cleanTitle` is Radarr's normalised title — punctuation and spaces
-    // stripped — which is contiguous and long enough to look exactly like a
+    // `cleanTitle` is Radarr's normalised title: punctuation and spaces
+    // stripped, which is contiguous and long enough to look exactly like a
     // token. A field named *title or *slug is not a credential.
     'title',
     'slug'

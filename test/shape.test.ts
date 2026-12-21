@@ -56,7 +56,7 @@ describe('applyLimit', () => {
  *
  * `limit` alone answers "give me fewer"; it cannot answer "give me the next
  * ones", and a library past `MAX_LIMIT` was therefore unreadable in full. The
- * agent in #103 guessed at `offset` for exactly this reason — the parameter it
+ * agent in #103 guessed at `offset` for exactly this reason: the parameter it
  * reached for was the right idea against a tool that did not have it.
  */
 describe('applyLimit with an offset', () => {
@@ -173,7 +173,7 @@ describe('schemas', () => {
  * 1.0 froze the tool surface with two names inconsistent: `discover_media`
  * asked for `media_type` in a vocabulary it did not answer in, and
  * `get_library` called a Jellyfin user `watched_by` where two other tools call
- * it `user`. Both keep working forever — removing a spelling breaks a saved
+ * it `user`. Both keep working forever: removing a spelling breaks a saved
  * prompt silently, which is the failure the freeze exists to prevent.
  */
 describe('honouring an older spelling', () => {
@@ -206,8 +206,8 @@ describe('honouring an older spelling', () => {
         expect(() => of('movie', 'series')).toThrow(/media_type/);
     });
 
-    /** The alias may speak a different vocabulary — `tv` where the documented
-     *  name says `series` — so agreement is judged after translating. */
+    /** The alias may speak a different vocabulary (`tv` where the documented
+     *  name says `series`), so agreement is judged after translating. */
     it('translates the old vocabulary before comparing', () => {
         const tv = (value?: string, aliasValue?: string) =>
             preferred({
@@ -258,7 +258,7 @@ describe('listText', () => {
     /**
      * `fenceText` keeps newlines deliberately, so a release name from a public
      * indexer can carry one. In a line-per-item block that would render as an
-     * extra row no service ever reported — a forged item, in the half of the
+     * extra row no service ever reported: a forged item, in the half of the
      * response a client puts straight in front of the model.
      */
     it('keeps one item to one line when the value carries a newline', () => {

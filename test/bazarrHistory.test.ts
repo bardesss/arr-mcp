@@ -4,7 +4,7 @@ import { BazarrAdapter, bazarrTimestamp } from '../src/services/bazarr.ts';
 import { jsonResponse } from './helpers/serve.ts';
 
 /**
- * `get_subtitles` lists what is still missing; this is the other half — what
+ * `get_subtitles` lists what is still missing; this is the other half: what
  * Bazarr actually downloaded, and from which provider.
  */
 const config: KeyedServiceConfig = {

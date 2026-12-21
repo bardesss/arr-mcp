@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
  * port or dies at startup on a directory it may not create.
  *
  * So this asserts each restatement against the thing it restates. It cannot
- * say the scripts work — that needs a real PVE host and is tracked separately.
+ * say the scripts work: that needs a real PVE host and is tracked separately.
  */
 const root = join(import.meta.dirname, '..');
 const read = (p: string): string => readFileSync(join(root, p), 'utf8');
@@ -51,7 +51,7 @@ const VERSION_FILE = '/opt/arr-mcp.env';
 /** The unit's `Environment=NAME=value` lines. */
 const unitEnv = (name: string): string | undefined => new RegExp(`^Environment=${name}=(\\S+)$`, 'm').exec(install)?.[1];
 
-/** `process.env.X ?? default` in src/index.ts — what a container gets when nothing sets X. */
+/** `process.env.X ?? default` in src/index.ts: what a container gets when nothing sets X. */
 const serverDefault = (name: string): string | undefined =>
     new RegExp(`process\\.env\\.${name} \\?\\? '?([^')\\s]+)'?`).exec(entry)?.[1];
 
@@ -72,7 +72,7 @@ describe('the Proxmox LXC installer', () => {
         // The most load-bearing line in the three files. The Community Scripts
         // engine fetches install/<app>-install.sh, and bakes /usr/bin/update,
         // out of COMMUNITY_SCRIPTS_URL, which it defaults to their own
-        // repository — and theirs does not carry either file. Left unset, the
+        // repository, and theirs does not carry either file. Left unset, the
         // install dies on "Could not fetch install/arr-mcp-install.sh" before a
         // container exists: a total failure on a real host that nothing else
         // here would see.
@@ -140,7 +140,7 @@ describe('the Proxmox LXC installer', () => {
         //
         // The tag suffix is matched loosely on purpose: what the LXC has to
         // agree with is the major, not the base distribution. Pinning the
-        // suffix here would read `undefined` the moment that base moved — and
+        // suffix here would read `undefined` the moment that base moved, and
         // `undefined` is exactly what this assertion exists to catch.
         const image = /^FROM node:(\d+)-[a-z0-9.]+/m.exec(dockerfile)?.[1];
         const floor = Number(/(\d+)/.exec(pkg.engines.node)?.[1]);
@@ -164,7 +164,7 @@ describe('the Proxmox LXC installer', () => {
         // Pinning a literal into the unit would be correct for exactly one
         // release. Both scripts derive it from the deployed package.json
         // instead, so the only way this goes stale is if one of them stops
-        // writing it — which is what the pair of assertions below is for.
+        // writing it, which is what the pair of assertions below is for.
         const write = `echo "ARR_MCP_VERSION=$(node -p "require('${DEPLOY_DIR}/package.json').version")" >${VERSION_FILE}`;
 
         expect(install).toContain(write);
@@ -205,7 +205,7 @@ describe('the Proxmox LXC installer', () => {
     it('does not claim an architecture nobody has run it on', () => {
         // The convention is that an unset var_arm64 asks, and the JSON field
         // has to be absent to match. Declaring amd64 only says "arm64 is known
-        // broken", which is a stronger and different claim than the truth —
+        // broken", which is a stronger and different claim than the truth:
         // the published image has an arm64 variant and this has simply never
         // been built on one.
         expect(/^var_arm64=/m.test(ct)).toBe(false);
@@ -213,8 +213,8 @@ describe('the Proxmox LXC installer', () => {
     });
 
     it('sends testers to the same place the README does', () => {
-        // Every container the script builds repeats this URL — at each login,
-        // in its Proxmox description and on the last line of the install — so a
+        // Every container the script builds repeats this URL (at each login,
+        // in its Proxmox description and on the last line of the install), so a
         // stale one is repeated at the person best placed to report the thing
         // it is asking about.
         const testurl = /^var_testurl="\$\{var_testurl:-(\S+)\}"/m.exec(ct)?.[1];

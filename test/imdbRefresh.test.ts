@@ -9,7 +9,7 @@ import { flush } from './helpers/flush.ts';
 
 /**
  * The one file that touches the network, driven against a stubbed `fetch`
- * serving real gzipped TSV — so the streaming and decompression are exercised
+ * serving real gzipped TSV, so the streaming and decompression are exercised
  * rather than mocked away.
  */
 
@@ -69,7 +69,7 @@ describe('ingesting from the published dumps', () => {
     /**
      * The failure this ordering exists to prevent. A download that dies
      * between the first file and the third would otherwise leave today's
-     * titles standing against yesterday's ratings — a dataset that answers
+     * titles standing against yesterday's ratings: a dataset that answers
      * confidently from a mixture of two days, with nothing to show it.
      */
     it('leaves the previous dataset intact when a later download fails', async () => {
@@ -98,7 +98,7 @@ describe('ingesting from the published dumps', () => {
  * lines, and buffering them cost about 4 GB of heap and killed the process.
  * Lines are now read from a staged file a megabyte at a time.
  *
- * The subtle risk in doing that is the chunk boundary — a line straddling two
+ * The subtle risk in doing that is the chunk boundary: a line straddling two
  * reads must be stitched, not split, and getting it wrong corrupts quietly
  * rather than throwing.
  */
@@ -136,7 +136,7 @@ describe('reading a staged dump', () => {
     it('stitches a multibyte character that straddles the read boundary', () => {
         // The straddle test above uses ASCII, so it never exercised the other
         // half of the boundary problem: each 1 MiB read was decoded on its own,
-        // and a character whose bytes span two reads was two invalid halves —
+        // and a character whose bytes span two reads was two invalid halves, giving
         // U+FFFD in the title, which is what discover_media then returns as
         // the film's name. "Amélie" is exactly the kind of title this hits.
         const pad = 'x'.repeat((1 << 20) - 1);
@@ -147,7 +147,7 @@ describe('reading a staged dump', () => {
         expect(lines[1]).toBe('last');
     });
 
-    /** Lazy, not materialised — the property the crash was caused by losing. */
+    /** Lazy, not materialised: the property the crash was caused by losing. */
     it('reads lazily rather than loading the file', () => {
         const gen = linesOf(write('a\nb\nc'));
         expect(gen.next().value).toBe('a');

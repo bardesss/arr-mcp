@@ -152,7 +152,7 @@ describe('trigger_subtitle_search', () => {
     // The harness adds the prefix; a summary carrying its own doubles it.
     it('does not say "Nothing to do" twice', async () => {
         const { content } = await harness().call({ ...movie, language: 'fr', dry_run: true });
-        expect(content[0]?.text).not.toMatch(/Nothing to do — Nothing to do/);
+        expect(content[0]?.text).not.toMatch(/Nothing to do\W+Nothing to do/);
     });
 
     it('fails naming the item when Bazarr does not know the id', async () => {
@@ -199,7 +199,7 @@ describe('trigger_subtitle_search', () => {
 });
 
 /**
- * "I have Dutch subs and they are wrong" — a search Bazarr's wanted list can
+ * "I have Dutch subs and they are wrong": a search Bazarr's wanted list can
  * never justify, because the item is not missing anything.
  */
 describe('trigger_subtitle_search outside the wanted list', () => {
@@ -299,7 +299,7 @@ describe('trigger_subtitle_search outside the wanted list', () => {
         expect(h.bazarrFetch.patches()).toHaveLength(0);
     });
 
-    /** A language the item is not missing is still a no-op by default — the
+    /** A language the item is not missing is still a no-op by default: the
      *  behaviour that stops a reflexive retry becoming a replacement. */
     it('is a no-op for a language that is not missing, unless asked', async () => {
         const quiet = await harness().call({ ...movie, language: 'de', dry_run: false });

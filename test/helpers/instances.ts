@@ -6,7 +6,7 @@ import type { AnyServiceConfig, ServiceId } from '../../src/config/schema.ts';
  *
  * `permissionSourceFrom` takes a flattened instance list now, because
  * permissions are granted per instance. Almost every write test wants a single
- * unnamed instance of one or two services, which is what a bare map describes —
+ * unnamed instance of one or two services, which is what a bare map describes,
  * so this keeps those tests saying what they mean instead of restating the
  * instance shape a dozen times.
  *

@@ -3,7 +3,7 @@ dist/
 coverage/
 *.log
 
-# Runtime config volume — contains the bearer token and service API keys.
+# Runtime config volume: contains the bearer token and service API keys.
 # Leading slash anchors these to the repo root: an unanchored `config/` also
 # matches `src/config/` and silently drops source files from commits.
 /config/
@@ -11,5 +11,5 @@ coverage/
 .env
 
 # Internal design specs and implementation plans. Kept in a separate working
-# repo, not published here — the README's roadmap is the public summary.
+# repo, not published here; the README's roadmap is the public summary.
 /docs/superpowers/

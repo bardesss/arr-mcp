@@ -86,8 +86,9 @@ UI, the docs, commit messages and pull requests. Two rules:
 - **No em dashes**, and no en dash or `--` standing in for one. Pick the
   punctuation that says how the two parts relate: a period, comma, colon,
   semicolon or parentheses. `test/writingStyle.test.ts` fails on an em or en
-  dash anywhere in `src/`, `scripts/` or the docs. `CHANGELOG.md` is exempt
-  because release-please writes it.
+  dash anywhere in `src/`, `test/`, `scripts/`, the docs or the config files.
+  `CHANGELOG.md` is exempt because release-please writes it, and
+  `test/fixtures/` because it holds what the services really answered.
 - **No other AI writing patterns.** Look for a contrast that only adds weight
   ("not just X, but Y"), a one-line closer that repeats the paragraph, an
   opener that announces the point instead of making it, three items where the

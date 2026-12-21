@@ -147,7 +147,7 @@ describe('get_indexers', () => {
         ]);
     });
 
-    it('ignores successful history rows — those are not rejections', async () => {
+    it('ignores successful history rows: those are not rejections', async () => {
         const result = await buildGetIndexers([adapter()], { detail: 'full', limit: 50 });
         expect(result.recentRejections).toHaveLength(1);
     });
@@ -192,8 +192,8 @@ describe('get_indexers', () => {
 
     it('stays within its token budget at the absolute maximum', async () => {
         // 500 is the hard limit the schema allows, not a case anyone will hit.
-        // The ceiling exists so a shaping regression — an extra field, an
-        // unfenced blob — shows up as a jump rather than silently.
+        // The ceiling exists so a shaping regression (an extra field, an
+        // unfenced blob) shows up as a jump rather than silently.
         const many = repeat(INDEXERS[0]!, 500).map((i, n) => ({ ...i, id: n, name: `Indexer number ${n}` }));
         const result = await buildGetIndexers([adapter({ ...routes, '/api/v1/indexer': many })], {
             detail: 'full',
@@ -207,7 +207,7 @@ describe('ProwlarrAdapter.getRecentRejections', () => {
     it('asks Prowlarr for failures rather than filtering a page of history', async () => {
         // `pageSize` bounds the *history* window. Filtering `successful === false`
         // out of it afterwards means an indexer that failed forty queries
-        // yesterday but has served twenty since answers with an empty list —
+        // yesterday but has served twenty since answers with an empty list:
         // "no recent rejections" for a visibly failing indexer.
         const urls: string[] = [];
         const impl = (async (input: string | URL | Request) => {
@@ -461,7 +461,7 @@ describe('summarizeIndexers', () => {
  * #201 item 2. With one Prowlarr, a failed rejection history left
  * `recentRejections` absent, which a caller can see. With two, one failing and
  * one succeeding gave a list that was present, plausible, and missing half the
- * stack — indistinguishable from a quiet week.
+ * stack, indistinguishable from a quiet week.
  */
 describe('a partial rejection history says so', () => {
     const working = {
@@ -509,7 +509,7 @@ describe('a partial rejection history says so', () => {
         expect(result.rejectionsUnavailable).toEqual(['prowlarr/spare']);
     });
 
-    /** The instance answered its indexers, so it is not degraded — the two
+    /** The instance answered its indexers, so it is not degraded: the two
      *  fields describe different failures and must not be merged. */
     it('does not call that instance degraded, because its indexers answered', async () => {
         const result = await build();

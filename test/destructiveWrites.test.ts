@@ -42,7 +42,7 @@ const tiered = (safe_write: boolean, destructive: boolean): AnyServiceConfig =>
 
 /**
  * Records method, path, query and body. For a destructive write the exact query
- * string *is* the behaviour — `deleteFiles=false` and an omitted `deleteFiles`
+ * string *is* the behaviour: `deleteFiles=false` and an omitted `deleteFiles`
  * are different outcomes on disk.
  */
 function recordingFetch(routes: Record<string, unknown>, opts: { emptyBody?: boolean } = {}) {
@@ -138,7 +138,7 @@ describe('deleting media', () => {
     });
 
     // The two services spell the exclusion flag differently, and ASP.NET drops
-    // a query parameter it cannot bind rather than refusing the request — so
+    // a query parameter it cannot bind rather than refusing the request, so
     // Radarr's name sent to Sonarr deletes the series with the exclusion
     // silently defaulted to false, and the tool still reports success. The
     // user then watches their import list put it straight back.
@@ -221,7 +221,7 @@ describe('removing a queue item', () => {
         // SABnzbd's whole API is GET, so its one destructive call travels over
         // the verb the transport retries. A delete that timed out *after*
         // SABnzbd processed it would be sent again, and the second one answers
-        // `{"status": false}` for an nzo_id that is already gone — reporting a
+        // `{"status": false}` for an nzo_id that is already gone, reporting a
         // refusal for a deletion that succeeded.
         let calls = 0;
         const impl = (async () => {
@@ -338,7 +338,7 @@ describe('Sonarr.setMonitoring', () => {
 
         const put = sent.find(s => s.method === 'PUT');
         expect(put?.path).toBe('/api/v3/series/7');
-        // Season 1 untouched is the assertion that matters — a PUT that
+        // Season 1 untouched is the assertion that matters: a PUT that
         // rewrites every season would silently unmonitor the whole show.
         expect((put?.body as { seasons: unknown[] }).seasons).toEqual([
             { seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 8 } },
@@ -398,9 +398,9 @@ const EPISODE_FILES = [
 
 /**
  * Season 2's two episodes, monitored, holding the two season-2 files above.
- * Both write tools read the episode list now — set_monitoring to validate the
+ * Both write tools read the episode list now: set_monitoring to validate the
  * ids it was given, delete_episode_files to decide whether the re-download
- * warning is true — so a season case needs episodes as well as files.
+ * warning is true, so a season case needs episodes as well as files.
  */
 const EPISODES_S2 = [
     { id: 11, seasonNumber: 2, episodeNumber: 1, title: 'Ep1', hasFile: true, monitored: true, episodeFileId: 102 },
@@ -458,7 +458,7 @@ type Call = (args: Record<string, unknown>) => Promise<{
     structuredContent: WriteToolResult;
 }>;
 
-// `instancesOf` (test/helpers/instances.ts) deliberately ignores `name` — this
+// `instancesOf` (test/helpers/instances.ts) deliberately ignores `name`: this
 // file's tests are almost all a single unnamed instance per service. This
 // reads it when present, so a config built as `{ ...keyed(port), name: 'spare' }`
 // produces the qualified id its adapter actually carries, without growing that
@@ -1073,7 +1073,7 @@ describe('set_monitoring', () => {
     });
 
     it('does not call a season a no-op when its episodes disagree with the aggregate', async () => {
-        // `seasons[].monitored` is a UI aggregate over the episode flags —
+        // `seasons[].monitored` is a UI aggregate over the episode flags;
         // delete_episode_files.ts says so at length. This tool's own episode
         // form writes episode flags without touching the aggregate, so a
         // season can read `monitored: false` while its episodes are monitored.
@@ -1104,7 +1104,7 @@ describe('set_monitoring', () => {
 
     it('is a no-op when the whole series is already in the requested state', async () => {
         // The series' own `monitored` is a value Sonarr actually holds, so the
-        // claim is sound here — unlike the per-season aggregate. A confirmation
+        // claim is sound here, unlike the per-season aggregate. A confirmation
         // prompt for a genuine no-op trains a model to confirm reflexively.
         const { call } = harness(registerSetMonitoring, {
             permissions: { sonarr: tiered(true, false) },
@@ -1134,7 +1134,7 @@ describe('set_monitoring', () => {
     });
 
     // Previously: a season the series does not have produced no noop, planned
-    // happily, and made Sonarr PUT the series back unchanged — `applied: true`
+    // happily, and made Sonarr PUT the series back unchanged, with `applied: true`
     // for a write that provably did nothing, after which a caller believing
     // the season is unmonitored goes on to delete its files.
     it('refuses a season the series does not have, naming the ones it does', async () => {
@@ -1206,7 +1206,7 @@ describe('set_monitoring', () => {
         expect(second.structuredContent.applied).toBe(true);
         const put = recorder.sent.find(s => s.method === 'PUT');
         expect(put?.path).toBe('/api/v3/series/7');
-        // Season 1 untouched is the assertion that matters — a PUT that
+        // Season 1 untouched is the assertion that matters: a PUT that
         // rewrites every season would silently unmonitor the whole show.
         expect((put?.body as { seasons: unknown[] }).seasons).toEqual([
             { seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 8 } },
@@ -1236,7 +1236,7 @@ describe('set_monitoring', () => {
         const put = recorder.sent.find(s => s.method === 'PUT');
         expect(put?.path).toBe('/api/v3/episode/monitor');
         // The tool's `episodes` (strings) becoming the adapter's `episodeIds`
-        // (numbers) is the one translation the brief singles out — a mapping
+        // (numbers) is the one translation the brief singles out: a mapping
         // TypeScript would not catch if it were inverted or dropped a value.
         expect(put?.body).toEqual({ episodeIds: [11, 12], monitored: false });
         expect(recorder.sent.filter(s => s.path === '/api/v3/series/7' && s.method === 'PUT')).toHaveLength(0);
@@ -1263,7 +1263,7 @@ describe('delete_episode_files', () => {
     };
     const sonarrWith = () => new SonarrAdapter(keyed(8989), recordingFetch(routes).impl);
 
-    it('is destructive tier — safe_write alone is refused', async () => {
+    it('is destructive tier: safe_write alone is refused', async () => {
         const { call } = harness(registerDeleteEpisodeFiles, {
             permissions: { sonarr: tiered(true, false) },
             adapters: [sonarrWith()]
@@ -1314,7 +1314,7 @@ describe('delete_episode_files', () => {
     // writes episode flags and never touches the season aggregate, so a season
     // can read `monitored: false` while its episodes are monitored. Reading the
     // aggregate left the preview silent while Sonarr re-downloaded everything
-    // just deleted — the one thing the two-primitive design leans on.
+    // just deleted, the one thing the two-primitive design leans on.
     it('warns from the episode flags even when the season aggregate says unmonitored', async () => {
         const staleAggregate = {
             ...SERIES_FULL,
@@ -1339,8 +1339,8 @@ describe('delete_episode_files', () => {
     // The episode read is capped at 500 and sliced in Sonarr's own order, so on
     // a series longer than that the targeted season's episodes can fall outside
     // the window entirely: `stillMonitored` comes back empty for a season that
-    // really is monitored, and the warning — the whole mitigation for shipping
-    // two primitives rather than one cleanup_season — would simply not fire.
+    // really is monitored, and the warning (the whole mitigation for shipping
+    // two primitives rather than one cleanup_season) would simply not fire.
     // The delete itself stays exact, because the file ids come from
     // `listEpisodeFiles`, which is not truncated; only the advisory has a hole.
     it('says the monitoring state could not be checked when the episode list was truncated', async () => {
@@ -1367,7 +1367,7 @@ describe('delete_episode_files', () => {
 
         const preview = await call({ service: 'sonarr', id: '7', season: 2 });
         const effects = preview.structuredContent.effects.join(' ');
-        // A gap in what could be checked, said as one — not silence, which
+        // A gap in what could be checked, said as one, not silence, which
         // reads as "nothing is monitored".
         expect(effects).toMatch(/could not be established/i);
         expect(effects).toMatch(/truncated at 500/i);
@@ -1454,15 +1454,15 @@ describe('delete_episode_files', () => {
     });
 
     // The token binds the *resolved fileIds*, not the season number, and
-    // `write.ts` (the shared harness) always re-resolves `plan` fresh — on the
-    // preview call and on the confirm call alike — then verifies the presented
+    // `write.ts` (the shared harness) always re-resolves `plan` fresh (on the
+    // preview call and on the confirm call alike) then verifies the presented
     // token against whatever that fresh resolution just produced. So binding
     // `season: 2` instead would let a file that lands in the season between
     // preview and confirm ride along into the delete on the *original* token,
     // silently swept up. Binding the concrete ids instead means that same
     // scenario makes the token's signature stop matching, and the harness
     // refuses rather than applying a delete nobody previewed. The write is not
-    // lost — refusing hands back a fresh token, and confirming *that* one
+    // lost: refusing hands back a fresh token, and confirming *that* one
     // correctly captures the file that had landed.
     it('refuses a stale token rather than sweeping a newly-imported file into the delete', async () => {
         const files = [...EPISODE_FILES];
@@ -1489,7 +1489,7 @@ describe('delete_episode_files', () => {
         expect(recorder.sent.filter(s => s.method === 'DELETE')).toHaveLength(0);
 
         // Confirming the *fresh* token the refusal handed back applies against
-        // the now-current, correctly-resolved set — including the new file.
+        // the now-current, correctly-resolved set, including the new file.
         const freshToken = rejected.structuredContent.confirm_token;
         await call({ service: 'sonarr', id: '7', season: 2, confirm: freshToken });
         const del = recorder.sent.find(s => s.method === 'DELETE');
@@ -1497,7 +1497,7 @@ describe('delete_episode_files', () => {
     });
 
     // Not in the brief, but the mutating path for the `episodes` target needs
-    // the same confirm-token-to-apply coverage the season target got above —
+    // the same confirm-token-to-apply coverage the season target got above:
     // an earlier task on this branch shipped with its mutating path untested
     // and had to be sent back for exactly this gap.
     it('deletes only the files behind the given episode ids, through apply', async () => {
@@ -1543,7 +1543,7 @@ describe('delete_episode_files', () => {
     // Review round 2: three findings on the `episodes` path specifically.
 
     it('warns that a monitored targeted episode will be re-downloaded', async () => {
-        // The episodes-target counterpart to the season warning above — the
+        // The episodes-target counterpart to the season warning above: the
         // whole mitigation has a hole if only one of the two targets warns.
         const RAW = [
             { id: 11, seasonNumber: 2, episodeNumber: 1, title: 'Ep1', hasFile: true, monitored: true, episodeFileId: 102 }
@@ -1570,7 +1570,7 @@ describe('delete_episode_files', () => {
 
     it('refuses rather than silently dropping an episode id it could not find', async () => {
         // Previously: an id past the episode cap, or simply wrong, vanished
-        // from `fileIds` with nothing said — a 700-episode series asking for
+        // from `fileIds` with nothing said. A 700-episode series asking for
         // an id past the 500-episode cap got told "nothing to delete" about
         // files that exist. The truth is "I could not see that episode".
         const RAW = [
@@ -1598,7 +1598,7 @@ describe('delete_episode_files', () => {
 
     it('names a collateral episode that shares a file with the one actually requested', async () => {
         // Sonarr stores a double episode as one `episodefile`. Targeting only
-        // episode 11 still takes episode 12's file with it — the preview must
+        // episode 11 still takes episode 12's file with it: the preview must
         // say so, not silently delete an episode nobody named.
         const DOUBLE = [
             { id: 11, seasonNumber: 2, episodeNumber: 1, title: 'Double A', hasFile: true, monitored: false, episodeFileId: 102 },
@@ -1610,7 +1610,7 @@ describe('delete_episode_files', () => {
         });
         const preview = await call({ service: 'sonarr', id: '7', episodes: ['11'] });
         expect(preview.structuredContent.effects.join(' ')).toContain('S2E2');
-        // One file, but two episodes actually lose one — the preview's episode
+        // One file, but two episodes actually lose one: the preview's episode
         // count must reflect that, not just the one id that was named.
         expect(preview.structuredContent.summary).toContain('2 episode(s)');
     });
@@ -1631,7 +1631,7 @@ describe('delete_episode_files', () => {
 
         const preview = await call({ service: 'sonarr', id: '7', episodes: ['11', '12'] });
         expect(preview.structuredContent.summary).toContain('1 episode file(s)');
-        // Both requested — no collateral to name.
+        // Both requested, no collateral to name.
         expect(preview.structuredContent.effects.join(' ')).not.toContain('share');
 
         const token = preview.structuredContent.confirm_token;
@@ -1795,7 +1795,7 @@ describe('qBittorrent queue removal', () => {
  * `service` string the caller passed rather than the resolved adapter, so with
  * a `radarr/hd` plus `radarr/4k` pair an audit row said `radarr:412` and could
  * not say which library was written to. That had been true since the first
- * multi-instance release, and no test covered it — which is why it survived
+ * multi-instance release, and no test covered it, which is why it survived
  * the fix that corrected the same defect in the queue tools.
  */
 describe('audit targets name the instance', () => {
@@ -1826,7 +1826,7 @@ describe('audit targets name the instance', () => {
     });
 
     /** The preview carries the same target, because the confirmation token
-     *  binds to it — a token issued against one instance must not spend on
+     *  binds to it: a token issued against one instance must not spend on
      *  another. */
     it('binds the preview target to the instance too', async () => {
         const h = withNamedRadarr(registerDeleteMedia);

@@ -88,7 +88,7 @@ describe('classifyHttpStatus', () => {
 
     it('gives the missing-item remedy when the id is in the middle of the path, not just the end', () => {
         // Real media-server path used by get_playback (Emby's, in emby.ts):
-        // `/Users/${userId}/Items/Resume` — the id sits between two words, and
+        // `/Users/${userId}/Items/Resume`. The id sits between two words, and
         // the trailing segment ("Resume") looks exactly like a collection.
         // Classifying on the last segment alone would blame the base URL for
         // what is far more likely a stale or wrong user id.
@@ -103,15 +103,15 @@ describe('classifyHttpStatus', () => {
 
     it('keeps the base-path remedy for a 404 on a collection endpoint with no id anywhere in the path', () => {
         // GET /api/v3/movie (the collection itself, no id segment at all)
-        // 404ing means the base path is wrong — that route always exists.
+        // 404ing means the base path is wrong: that route always exists.
         // Also exercises a version segment ("v3") staying endpoint-vocabulary
         // rather than being read as an opaque id-shaped token.
         expect(classifyHttpStatus(404, 'radarr', 'http://h/api/v3/movie')?.remedy).toMatch(/base path/i);
     });
 
     it('keeps the base-path remedy for SABnzbd’s single fixed endpoint', () => {
-        // SABnzbd never puts an id in the path — ids travel as query
-        // parameters (?name=...) — so a 404 here is unambiguously the base
+        // SABnzbd never puts an id in the path: ids travel as query
+        // parameters (?name=...), so a 404 here is unambiguously the base
         // path, and that must not change.
         expect(classifyHttpStatus(404, 'sabnzbd', 'http://h/api')?.remedy).toMatch(/base path/i);
     });
@@ -122,7 +122,7 @@ describe('classifyHttpStatus', () => {
 
     it('hedges rather than guessing when a path segment is neither an id nor endpoint vocabulary', () => {
         // A hyphenated slug is not a plain word (collection-shaped) and not a
-        // number or GUID (id-shaped) — genuinely unclear from the path alone.
+        // number or GUID (id-shaped), genuinely unclear from the path alone.
         const remedy = classifyHttpStatus(404, 'radarr', 'http://h/api/v3/movie/the-matrix-1999')?.remedy;
         expect(remedy).toMatch(/id/i);
         expect(remedy).toMatch(/base path|url/i);

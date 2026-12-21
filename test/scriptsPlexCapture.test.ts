@@ -37,8 +37,8 @@ const sentUrl = async (run: (adapter: PlexAdapter) => Promise<unknown>): Promise
 };
 
 /**
- * The tester's TV section listed a `show` row first — `type: show`, no
- * `Media`/`Part`/`file` at all — with a file-bearing episode further down the
+ * The tester's TV section listed a `show` row first (`type: show`, no
+ * `Media`/`Part`/`file` at all) with a file-bearing episode further down the
  * same page. A fixture built from the first row alone never exercises
  * `getMediaDetails`'s `Media[0].Part[0].file`/`.size` mapping. See G3.
  */
@@ -75,10 +75,10 @@ describe('firstRatingKeyWithPart', () => {
 
 /**
  * B3: `#commonPlayback` (src/services/plex.ts) reads only titles, indices
- * and progress off a history/onDeck row — never `Media`/`Part`, cast/crew or
- * `summary` — so these two endpoints ask the server not to send them at all,
+ * and progress off a history/onDeck row, never `Media`/`Part`, cast/crew or
+ * `summary`, so these two endpoints ask the server not to send them at all,
  * rather than fetching and then scrubbing them. `section-all` and
- * `metadata-detail` deliberately do NOT get the same trim — `getMediaDetails`
+ * `metadata-detail` deliberately do NOT get the same trim: `getMediaDetails`
  * reads `Media[0].Part[0].file`/`.size`, and excluding `Media` from
  * `section-all`'s raw capture would also break `firstPartBearingSectionAll`
  * (N5), which picks `metadata-detail`'s ratingKey out of that same raw body.
@@ -98,7 +98,7 @@ describe('history and onDeck ask the server to omit data #commonPlayback never r
 
     /**
      * `Writer`/`Director`/`Producer` entries carry `tagKey`, the plex.tv
-     * person id, next to `tag` (the name) — a real capture had `tag`
+     * person id, next to `tag` (the name): a real capture had `tag`
      * scrubbed by `anonymiseNested` while `tagKey` survived and resolved
      * straight back to the real person. Not fetching the arrays at all beats
      * fetching and then teaching the scrubber a new field, same reasoning as
@@ -109,7 +109,7 @@ describe('history and onDeck ask the server to omit data #commonPlayback never r
         expect(plexOnDeckPath()).toContain('Writer,Director,Producer');
     });
 
-    it('plexSectionAllPath does not exclude anything — getMediaDetails reads Media/Part from this shape', () => {
+    it('plexSectionAllPath does not exclude anything: getMediaDetails reads Media/Part from this shape', () => {
         expect(plexSectionAllPath('1', 0, 5)).not.toContain('exclude');
     });
 });
@@ -146,7 +146,7 @@ describe('sectionKeys', () => {
 
     /**
      * I3: `firstPartBearingSectionAll` searches for any row with
-     * `Media[0].Part[0]` — a shape every photo has too. Sections ordered
+     * `Media[0].Part[0]`, a shape every photo has too. Sections ordered
      * TV → Music → Photos → Movies would land `section-all`/`metadata-detail`
      * on real photos (titles, file paths) unless the photo/music sections
      * never reach the walk in the first place.
@@ -168,9 +168,9 @@ describe('sectionKeys', () => {
 
 /**
  * N5: `section-all` was built only from the first section's key. On the
- * tester's server the first (TV) section listed 364 rows — all `type:
+ * tester's server the first (TV) section listed 364 rows, all `type:
  * "show"`, none with `Media`/`Part` (seasons have none either; only episodes
- * do) — so a fixture built from it never contracted `getMediaDetails`'s
+ * do), so a fixture built from it never contracted `getMediaDetails`'s
  * `Media[0].Part[0].file`/`.size` mapping. This walks sections in order
  * until one's page has a Part-bearing row.
  */
@@ -219,7 +219,7 @@ describe('firstPartBearingSectionAll', () => {
  * The class of drift G1 exists to fix: a previous round added
  * `sort=viewedAt:desc` to `PlexAdapter#getWatchHistory` and the capture
  * script's own `history` endpoint was never updated, so it recorded the
- * opposite end of the tester's history from the one production reads —
+ * opposite end of the tester's history from the one production reads, with
  * zero overlap between the two 5-row windows. These compare the capture's
  * path builders against what the adapter actually sends, not a second
  * hand-copied string, so a future adapter change trips this test instead of

@@ -87,7 +87,7 @@ describe('oauthVerifier', () => {
     });
 
     // `bearerAuthChallengeResponse` (the SDK helper `/mcp` hands this
-    // rejection to) maps only `OAuthError` to 401/403 — anything else, a raw
+    // rejection to) maps only `OAuthError` to 401/403: anything else, a raw
     // `JOSEError` included, falls through to a bare 500. The interface's own
     // doc on `OAuthTokenVerifier.verifyAccessToken` says as much.
     it('rejects a bad token as an OAuthError carrying InvalidToken, not a raw jose error', async () => {
@@ -112,7 +112,7 @@ describe('oauthVerifier', () => {
 
     // The presented token may be perfectly good; we simply cannot check it.
     // A 401 sends whoever is debugging after their own credential instead of
-    // the outage — so this failure must be distinguishable by type.
+    // the outage, so this failure must be distinguishable by type.
     it('reports a JWKS outage as JwksUnavailable, not as a bad token', async () => {
         const unreachable = () => Promise.reject(new TypeError('fetch failed'));
         const verifier = oauthVerifier(oauth, unreachable as never);

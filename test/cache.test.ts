@@ -127,7 +127,7 @@ describe('TtlCache', () => {
         // The scenario LibraryLoader's first fix (invalidate()) got wrong:
         // every other test in this file awaits one load before starting the
         // next, so none of them exercise two loads for the same key in
-        // flight at once. This one does — the first load outlives its own
+        // flight at once. This one does: the first load outlives its own
         // ttl before resolving, a second caller starts a fresh load in the
         // gap, and only then does the first (degraded) load resolve.
         const c = clock();
@@ -151,7 +151,7 @@ describe('TtlCache', () => {
         await expect(second).resolves.toEqual({ ok: true });
 
         // The first load finally resolves, declined by ttlFor. It must
-        // not delete the second load's entry — it is not "the" entry for
+        // not delete the second load's entry: it is not "the" entry for
         // this key anymore, and the guard on the failure path exists for
         // exactly this reason.
         resolveFirst({ ok: false });

@@ -154,7 +154,7 @@ describe('get_calendar', () => {
 
 /**
  * The summary counted `!i.hasFile` over the *projected* items, and `minimal`
- * drops `hasFile` — so `!undefined` was true for every row and a fully
+ * drops `hasFile`, so `!undefined` was true for every row and a fully
  * downloaded calendar read "N without a file".
  */
 describe('counting files at minimal detail', () => {

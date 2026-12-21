@@ -206,7 +206,7 @@ describe('cross-checks: what the household played', () => {
     });
 });
 
-describe('cross-checks — delete', () => {
+describe('cross-checks: delete', () => {
     it('asks Seerr for this title only when it has a TMDB id', async () => {
         const seerrAsked: string[] = [];
         const result = await check(subject, 'delete', { seerr: [request('approved')], seerrAsked });
@@ -473,7 +473,7 @@ describe('cross-checks — delete', () => {
     });
 });
 
-describe('cross-checks — acquire', () => {
+describe('cross-checks: acquire', () => {
     it('warns that Reclaimerr removed the title, and to protect it first', async () => {
         const advice = await check(subject, 'acquire', { reclaimerr: status({ removals: [removal] }) });
         expect(advice.warnings).toHaveLength(1);
@@ -519,7 +519,7 @@ describe('cross-checks — acquire', () => {
     });
 });
 
-describe('cross-checks — ids', () => {
+describe('cross-checks: ids', () => {
     const sonarr: CrossCheckSubject = { kind: 'series', label: 'Severance', ids: { tvdb: 371980 } };
 
     it('takes the TMDB id a Sonarr record lacks from the library', async () => {
@@ -611,7 +611,7 @@ describe('cross-checks — ids', () => {
     });
 });
 
-describe('cross-checks — failure and budget', () => {
+describe('cross-checks: failure and budget', () => {
     it('reports a failed read as unchecked rather than as no warning', async () => {
         const advice = await check(subject, 'delete', { seerr: new Error('down') });
         expect(advice).toEqual({ warnings: [], unchecked: ['seerr'] });

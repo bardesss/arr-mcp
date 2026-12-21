@@ -1,8 +1,8 @@
 /**
  * A fake fetch that answers a path→body map and 404s everything else.
  *
- * Adapter tests assert response *mapping*. Transport behaviour — retries, the
- * circuit breaker, error classification — is covered once in test/http.test.ts
+ * Adapter tests assert response *mapping*. Transport behaviour (retries, the
+ * circuit breaker, error classification) is covered once in test/http.test.ts
  * and must not be re-asserted per adapter.
  */
 export const jsonResponse = (body: unknown, status = 200): Response =>
@@ -11,7 +11,7 @@ export const jsonResponse = (body: unknown, status = 200): Response =>
 export const textResponse = (body: string, status = 200): Response =>
     new Response(body, { status, headers: { 'content-type': 'text/plain' } });
 
-/** A route mapped to a bare string is served as text, not JSON — qBittorrent's
+/** A route mapped to a bare string is served as text, not JSON: qBittorrent's
  *  `/api/v2/app/version` answers `v5.0.4`, which is not valid JSON. */
 export const serving = (routes: Record<string, unknown>): typeof fetch =>
     (async (input: string | URL | Request) => {

@@ -10,14 +10,14 @@ import { servingModes } from './helpers/serve.ts';
 
 /**
  * Unlike `Partial<MergedItem>`, this lets a caller override a field to
- * `undefined` explicitly — e.g. `item({ acquisition: undefined })` for
- * "nothing manages it" — which `Partial<MergedItem>` cannot type under
+ * `undefined` explicitly (e.g. `item({ acquisition: undefined })` for
+ * "nothing manages it"), which `Partial<MergedItem>` cannot type under
  * `exactOptionalPropertyTypes` (its optional fields accept omission, not an
  * explicit `undefined` value).
  */
 type ItemOverride = { [K in keyof MergedItem]?: MergedItem[K] | undefined };
 
-/** Same reasoning as `ItemOverride`, for `Evidence` — `healthy({ mediaServer: undefined, ... })` needs to type-check under `exactOptionalPropertyTypes`. */
+/** Same reasoning as `ItemOverride`, for `Evidence`: `healthy({ mediaServer: undefined, ... })` needs to type-check under `exactOptionalPropertyTypes`. */
 /** These tests diagnose by title, the form that takes a query. */
 const buildChain = (query: string, ev: Evidence): Diagnosis => chain(query, ev, true);
 
@@ -29,8 +29,8 @@ const fence = (title: string, service = 'radarr', field = 'title'): string =>
 /**
  * Every queue fixture used to pass an unfenced release title, while all
  * three adapters actually fence it (`arrQueue.ts`'s `title`, SABnzbd's
- * `filename`, Transmission's `name`). Matching still worked either way — the
- * fence markers are outside the word tokens `mentions()` compares — but an
+ * `filename`, Transmission's `name`). Matching still worked either way (the
+ * fence markers are outside the word tokens `mentions()` compares), but an
  * unfenced fixture is not production shape. This fences per-service the same
  * way the real adapter does.
  */
@@ -50,7 +50,7 @@ const item = (over: ItemOverride = {}): FilmOrSeries => {
         ...over
     };
     // A field overridden to `undefined` should clear it back to "not
-    // present", not leave the key assigned to `undefined` — the latter is
+    // present", not leave the key assigned to `undefined`: the latter is
     // exactly what `exactOptionalPropertyTypes` exists to forbid.
     for (const key of Object.keys(merged)) {
         if (merged[key] === undefined) delete merged[key];
@@ -89,7 +89,7 @@ const healthy = (over: EvidenceOverride = {}): Evidence => {
 
 const stepFor = (d: ReturnType<typeof buildChain>, stage: string) => d.steps.find(s => s.stage === stage);
 
-describe('buildChain — a healthy item', () => {
+describe('buildChain: a healthy item', () => {
     it('reports every stage ok or skipped', () => {
         const d = buildChain('some film', healthy());
         expect(d.steps.every(s => s.status === 'ok' || s.status === 'skipped')).toBe(true);
@@ -120,7 +120,7 @@ describe('buildChain — a healthy item', () => {
     });
 });
 
-describe('buildChain — each stage blocking in isolation', () => {
+describe('buildChain: each stage blocking in isolation', () => {
     it('stops at resolve when nothing knows the item', () => {
         const d = buildChain('nonexistent', { ...healthy(), item: undefined });
         expect(d.verdict.stage).toBe('resolve');
@@ -181,7 +181,7 @@ describe('buildChain — each stage blocking in isolation', () => {
         // Matched on the claim, not on service names. This branch is reached
         // precisely because no service claims the item, so naming the two that
         // usually would made the assertion wrong the moment the stack grew a
-        // third *arr — and it would have gone on passing against a sentence
+        // third *arr, and it would have gone on passing against a sentence
         // that had become false.
         expect(d.verdict.summary).toMatch(/nothing configured|not managed/i);
     });
@@ -214,13 +214,13 @@ describe('buildChain — each stage blocking in isolation', () => {
         });
         expect(d.verdict.stage).toBe('library');
         // Lowercase now: the summary names the adapter's own id (`server`),
-        // not a hardcoded brand string — see Task 5.
+        // not a hardcoded brand string. See Task 5.
         expect(d.verdict.summary).toMatch(/jellyfin/i);
     });
 
     it('blames the scan, not the library, when a scan is running and the library is missing it', () => {
         // I6: the same symptom-vs-cause argument applied to queue/file below
-        // applies here — a scan already running *is why* the library does not
+        // applies here: a scan already running *is why* the library does not
         // show it yet, and outranks blaming the library stage itself.
         const d = buildChain('some film', {
             ...healthy(),
@@ -233,7 +233,7 @@ describe('buildChain — each stage blocking in isolation', () => {
     });
 });
 
-describe('buildChain — a symptom never outranks its cause', () => {
+describe('buildChain: a symptom never outranks its cause', () => {
     const noFile = item({ acquisition: { service: 'radarr', monitored: true, hasFile: false } });
 
     it('blames the stalled download rather than the missing file', () => {
@@ -256,7 +256,7 @@ describe('buildChain — a symptom never outranks its cause', () => {
         expect(d.verdict.stage).toBe('queue');
         expect(d.verdict.summary).toMatch(/stalled|news server/i);
         // I1: a stalled download is the single most actionable failure in the
-        // whole chain — it must never be the one case with no remedy.
+        // whole chain: it must never be the one case with no remedy.
         expect(d.verdict.remedy).toMatch(/download client|retry|remove/i);
     });
 
@@ -270,14 +270,14 @@ describe('buildChain — a symptom never outranks its cause', () => {
         expect(d.verdict.summary).toMatch(/downloading/i);
         // Downloading is not a fault: nothing to fix, so nothing to suggest.
         // (I1: this must fail if the "no remedy for downloading" rule is
-        // deleted — it does, because REMEDIES no longer has a static `queue`
+        // deleted. It does, because REMEDIES no longer has a static `queue`
         // entry for `remedy` to fall back to.)
         expect(d.verdict.remedy).toBeUndefined();
     });
 
     it('treats a completed-but-unimported download as its own kind of block, not "still downloading"', () => {
         // I2: `completed` is Radarr/Sonarr's status for a download waiting on
-        // import — the broken import itself, most of the time. A regex over
+        // import, which is the broken import itself, most of the time. A regex over
         // stall/fail/error/paused reads "complete" as none of those and
         // reports "Still downloading.", which is actively misleading.
         const d = buildChain('some film', {
@@ -323,7 +323,7 @@ describe('buildChain — a symptom never outranks its cause', () => {
     });
 });
 
-describe('buildChain — a symptom does not outrank a chain that is not actually broken (C1)', () => {
+describe('buildChain: a symptom does not outrank a chain that is not actually broken (C1)', () => {
     it('does not let an unrelated queue row (a quality upgrade in flight) outrank a file already on disk', () => {
         const d = buildChain('some film', {
             ...healthy(),
@@ -347,7 +347,7 @@ describe('buildChain — a symptom does not outrank a chain that is not actually
     });
 });
 
-describe('buildChain — title matching (I3)', () => {
+describe('buildChain: title matching (I3)', () => {
     const noFileFor = (title: string, year: number): FilmOrSeries =>
         item({ title: fence(title), year, acquisition: { service: 'radarr', monitored: true, hasFile: false } });
 
@@ -396,17 +396,17 @@ describe('buildChain — title matching (I3)', () => {
     });
 });
 
-describe('buildChain — certainty', () => {
+describe('buildChain: certainty', () => {
     it('is uncertain when a stage before the verdict could not be checked', () => {
-        // A real, blocked verdict (file — genuinely missing, nothing
+        // A real, blocked verdict (file: genuinely missing, nothing
         // downloading, no indexer failure) with an earlier stage on its
-        // certainty path (request) unreachable — the mechanism this test
+        // certainty path (request) unreachable: the mechanism this test
         // name describes, exercised against an actual blocking stage rather
         // than the no-verdict/playable path (see the dedicated test below).
         //
         // Deliberately *not* a `library` verdict: once `file` is confirmed
         // `ok`, request/managed are excluded from the certainty path
-        // entirely (residual C1) — an unreachable Seerr has no bearing on
+        // entirely (residual C1): an unreachable Seerr has no bearing on
         // whether Jellyfin can see a file already confirmed to exist, so it
         // would not be a meaningful "stage before the verdict" example there.
         const d = buildChain('some film', {
@@ -436,7 +436,7 @@ describe('buildChain — certainty', () => {
         // §6.1 / C2: certain: false must not just ride along under an
         // unqualified positive claim. Reproduced with the shape review found
         // it with: library unreachable, presence arr_only. `libraryDegraded`
-        // (item 2), not `degraded` — this is a library-read failure, and
+        // (item 2), not `degraded`: this is a library-read failure, and
         // `libraryStep` reads only `libraryDegraded` now.
         const d = buildChain('some film', {
             ...healthy(),
@@ -491,8 +491,8 @@ describe('buildChain — certainty', () => {
 
     it('stays certain about a playable verdict when only an unrelated scan probe failed (item 2)', () => {
         // Reproduction: a failed `getScanState` used to erase a library read
-        // that succeeded, because both fed the same flat `degraded` array —
-        // here `presence: 'both'` is itself the library evidence (Jellyfin's
+        // that succeeded, because both fed the same flat `degraded` array.
+        // Here `presence: 'both'` is itself the library evidence (Jellyfin's
         // own playback data, from the same load), and a probe failure on a
         // different endpoint entirely must not retract certainty about it.
         const d = buildChain('some film', { ...healthy(), scan: undefined, degraded: ['jellyfin'] });
@@ -505,7 +505,7 @@ describe('buildChain — certainty', () => {
         // "We do not have it" and "we could not look" are different answers.
         // `libraryDegraded`, not `degraded`: this models the library *read*
         // itself failing (item 2 of the whole-phase review), which is exactly
-        // what leaves an item unresolved here — the top-level certainty check
+        // what leaves an item unresolved here. The top-level certainty check
         // must fold both arrays together, not just `degraded`.
         const d = buildChain('some film', {
             item: undefined,
@@ -531,8 +531,8 @@ describe('buildChain — certainty', () => {
     it('stays certain when only a source within a service failed, since no stage here reads it', () => {
         // `jellyfin:seasons` is a source, not a service: it contributes
         // per-season watch state and nothing else, and no stage of this chain
-        // reads `seasons`. Counted as an outage it made this verdict — and
-        // every other one resting on the same check — hedge against a hole in
+        // reads `seasons`. Counted as an outage it made this verdict (and
+        // every other one resting on the same check) hedge against a hole in
         // none of them. Still listed in `degraded`, because naming what did
         // not answer is honest; only the certainty claim changes.
         const d = buildChain('some film', {
@@ -559,7 +559,7 @@ describe('buildChain — certainty', () => {
     });
 
     it('still doubts itself for a second instance of a service, whose id carries a slash rather than a colon', () => {
-        // `radarr/4k` is a whole Radarr that did not answer — a real hole in
+        // `radarr/4k` is a whole Radarr that did not answer: a real hole in
         // the library, and nothing like a source within a service.
         const d = buildChain('some film', {
             ...healthy(),
@@ -571,7 +571,7 @@ describe('buildChain — certainty', () => {
     });
 });
 
-describe('buildChain — verdict order is pinned, not incidental (I7)', () => {
+describe('buildChain: verdict order is pinned, not incidental (I7)', () => {
     it('request outranks managed when both are blocked', () => {
         const d = buildChain('some film', {
             ...healthy(),
@@ -584,7 +584,7 @@ describe('buildChain — verdict order is pinned, not incidental (I7)', () => {
     it('managed outranks the queue/file group when both are genuinely blocked', () => {
         // Not vacuous: `acquisition: undefined` alone always skips `file`
         // (there is no hasFile to read), so queue/indexers can never compete
-        // regardless of ordering — that would make this test pass whether or
+        // regardless of ordering, and that would make this test pass whether or
         // not "managed first" is actually implemented. `monitored: false`
         // with `hasFile: false` is the fixture where `file` is genuinely
         // `blocked` (not skipped) *and* `managed` is *also* blocked, so
@@ -640,7 +640,7 @@ describe('buildChain — verdict order is pinned, not incidental (I7)', () => {
     });
 });
 
-describe('buildChain — a stack without Jellyfin', () => {
+describe('buildChain: a stack without Jellyfin', () => {
     const noJellyfin = (over: Partial<Evidence> = {}): Evidence =>
         healthy({ mediaServer: undefined, scanCapable: false, scan: undefined, ...over });
 
@@ -658,7 +658,7 @@ describe('buildChain — a stack without Jellyfin', () => {
     });
 });
 
-describe('buildChain — a media server that is not Jellyfin', () => {
+describe('buildChain: a media server that is not Jellyfin', () => {
     it('names it in the library stage rather than saying Jellyfin', () => {
         const ev = healthy({ mediaServer: 'plexish', scan: { service: 'plexish', lastCompleted: '2026-08-05T02:00:00Z' } });
         const step = stepFor(buildChain('some film', ev), 'library');
@@ -707,7 +707,7 @@ describe('buildChain — a media server that is not Jellyfin', () => {
     });
 });
 
-describe('buildChain — a stack without a download client or Prowlarr', () => {
+describe('buildChain: a stack without a download client or Prowlarr', () => {
     it('skips the queue stage rather than reporting it unknown', () => {
         const d = buildChain('some film', {
             ...healthy(),
@@ -769,12 +769,12 @@ describe('buildChain — a stack without a download client or Prowlarr', () => {
     });
 });
 
-describe('buildChain — punctuated titles (N3 regression)', () => {
+describe('buildChain: punctuated titles (N3 regression)', () => {
     // Round 1's `mentions()` used `normaliseTitle`, which *deletes*
     // intra-word punctuation ("Spider-Man" → "spiderman"), while a release
     // name is naturally *split* on the same characters
     // ("Spider.Man.2002" → "spider", "man", "2002"). Deleting on one side and
-    // splitting on the other means neither ever produces matching tokens —
+    // splitting on the other means neither ever produces matching tokens:
     // every hyphenated or apostrophed title matched nothing, and the queue
     // and indexer stages went blind for them.
     const noFileFor = (title: string, year: number): FilmOrSeries =>
@@ -798,13 +798,13 @@ describe('buildChain — punctuated titles (N3 regression)', () => {
     });
 });
 
-describe("buildChain — the year guard ignores the title's own year words (N4)", () => {
+describe("buildChain: the year guard ignores the title's own year words (N4)", () => {
     const noFileFor = (title: string, year: number): FilmOrSeries =>
         item({ title: fence(title), year, acquisition: { service: 'radarr', monitored: true, hasFile: false } });
 
     const titleYearCases: Array<[title: string, year: number, release: string]> = [
-        // A naive "first year-shaped token" guard picks 2049 here — the
-        // title's own year — and rejects the real release year (2017).
+        // A naive "first year-shaped token" guard picks 2049 here (the
+        // title's own year) and rejects the real release year (2017).
         ['Blade Runner 2049', 2017, 'Blade.Runner.2049.2017.1080p'],
         // Same failure mode with a whole title that is a year.
         ['1917', 2019, '1917.2019.1080p'],
@@ -841,13 +841,13 @@ describe("buildChain — the year guard ignores the title's own year words (N4)"
     });
 });
 
-describe('buildChain — certainty is not laundered across an unreachable scan (N1)', () => {
+describe('buildChain: certainty is not laundered across an unreachable scan (N1)', () => {
     it('is uncertain about a library verdict when scan itself could not be checked, even though scan is not itself blocked', () => {
         // Round 1 only put `scan` on the certainty path when `scan` was
-        // *already* `blocked` — the one state that cannot change the
+        // *already* `blocked`, the one state that cannot change the
         // verdict. With `library` blocked and `scan` merely `unknown` (could
         // not tell if a scan is running), the verdict stayed `library` with
-        // `certain: true` and a remedy to "trigger a scan" — silent about
+        // `certain: true` and a remedy to "trigger a scan", silent about
         // the possibility one is already running, which I6 established
         // outranks it.
         const d = buildChain('some film', {
@@ -861,7 +861,7 @@ describe('buildChain — certainty is not laundered across an unreachable scan (
     });
 });
 
-describe('buildChain — the file remedy matches what was actually checked (N2)', () => {
+describe('buildChain: the file remedy matches what was actually checked (N2)', () => {
     it('hedges when queue and indexers are configured but unreachable, rather than asserting they were both checked', () => {
         const d = buildChain('some film', {
             ...healthy(),
@@ -888,12 +888,12 @@ describe('buildChain — the file remedy matches what was actually checked (N2)'
         expect(d.verdict.stage).toBe('file');
         expect(d.verdict.remedy).not.toMatch(/nothing is downloading and no indexer reported a failure/i);
         expect(d.verdict.remedy).toMatch(/download client/i);
-        // Prowlarr genuinely was reachable and found nothing here — it must
+        // Prowlarr genuinely was reachable and found nothing here: it must
         // not be named alongside the download client as also uncheckable.
         expect(d.verdict.remedy).not.toMatch(/indexer manager is configured|prowlarr could not/i);
     });
 
-    it('does not confuse "not configured" with "checked and found nothing" — the original wording still applies when both genuinely were checked', () => {
+    it('does not confuse "not configured" with "checked and found nothing": the original wording still applies when both genuinely were checked', () => {
         const d = buildChain('some film', {
             ...healthy(),
             item: item({ acquisition: { service: 'radarr', monitored: true, hasFile: false } })
@@ -904,7 +904,7 @@ describe('buildChain — the file remedy matches what was actually checked (N2)'
     });
 });
 
-describe('buildChain — request/managed do not outrank a file already confirmed on disk (residual C1)', () => {
+describe('buildChain: request/managed do not outrank a file already confirmed on disk (residual C1)', () => {
     it('does not blame an old declined request when the item is already on disk and visible in Jellyfin', () => {
         const d = buildChain('some film', {
             ...healthy(),
@@ -934,7 +934,7 @@ describe('buildChain — request/managed do not outrank a file already confirmed
 
     it('blames the actual cause (library) rather than monitoring, when the file exists but Jellyfin cannot see it', () => {
         // The worst case: monitored: false + hasFile: true + arr_only used to
-        // verdict `managed` with remedy "turn monitoring on" — a wrong
+        // verdict `managed` with remedy "turn monitoring on", a wrong
         // remedy, not just a wrong label, while `library` was genuinely
         // blocked and was the real cause.
         const d = buildChain('some film', {
@@ -951,15 +951,15 @@ describe('buildChain — request/managed do not outrank a file already confirmed
     });
 });
 
-describe('buildChain — a series file signal is ambiguous, so request/managed still compete there (round 3)', () => {
+describe('buildChain: a series file signal is ambiguous, so request/managed still compete there (round 3)', () => {
     // Sonarr's own `hasFile` (`src/services/sonarr.ts`: `episodeFileCount >
     // 0`) means "any episode has a file", not "the thing being asked about
-    // is on disk" — unlike a movie, where `hasFile` is unambiguous. A show
+    // is on disk", unlike a movie, where `hasFile` is unambiguous. A show
     // sitting on seasons 1-4 satisfies `fileIsOk` while season 5, the actual
     // question, has never arrived. Excluding request/managed there the same
     // way movies do would silently drop the single most common series
-    // diagnosis — "my show stopped getting new episodes because monitoring
-    // got turned off" — under a confident "is available in Jellyfin and
+    // diagnosis ("my show stopped getting new episodes because monitoring
+    // got turned off") under a confident "is available in Jellyfin and
     // playable", with no remedy and no mention: the exact failure the aside
     // (N7) exists to prevent, in a stage the aside does not cover.
     const seriesOnDisk = (over: ItemOverride = {}): FilmOrSeries =>
@@ -973,7 +973,7 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
             ...over
         });
 
-    it('blames monitoring being off — not "playable" — when seasons 1-4 are on disk and monitoring stopped', () => {
+    it('blames monitoring being off, not "playable", when seasons 1-4 are on disk and monitoring stopped', () => {
         const d = buildChain('some show', {
             ...healthy(),
             item: seriesOnDisk({ acquisition: { service: 'sonarr', monitored: false, hasFile: true } })
@@ -985,7 +985,7 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
     it('hedges the managed verdict when a confirmed file is sitting right there, visible in Jellyfin (item 3, "the known hedge")', () => {
         // Task 5's known, deliberately-deferred gap: evidence genuinely
         // cannot distinguish "an ended show, deliberately unmonitored" from
-        // "an ongoing show, accidentally unmonitored" — no correctness fix
+        // "an ongoing show, accidentally unmonitored". No correctness fix
         // exists, only this one-line disclosure. Before this fix, a complete,
         // deliberately-unmonitored series verdicted `managed`, `certain:
         // true`, remedy "turn monitoring on", while `library` sat at `ok` in
@@ -1000,7 +1000,7 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
     });
 
     it('does not hedge the request verdict when the library step is not actually ok (degraded)', () => {
-        // The hedge asserts Jellyfin actually confirmed visibility — it must
+        // The hedge asserts Jellyfin actually confirmed visibility: it must
         // not fire merely because a file exists.
         const d = buildChain('some show', {
             ...healthy(),
@@ -1012,7 +1012,7 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
         expect(d.verdict.summary).not.toMatch(/already on disk and visible in jellyfin/i);
     });
 
-    it('does not hedge a movie in the identical shape — excludeRequestManaged already keeps it out of managed/request entirely', () => {
+    it('does not hedge a movie in the identical shape: excludeRequestManaged already keeps it out of managed/request entirely', () => {
         const d = buildChain('some film', {
             ...healthy(),
             item: item({ acquisition: { service: 'radarr', monitored: false, hasFile: true } })
@@ -1021,7 +1021,7 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
         expect(d.verdict.summary).not.toMatch(/already on disk and visible in jellyfin/i);
     });
 
-    it('blames the pending request — not "playable" — when seasons 1-4 are on disk and the season 5 request is pending', () => {
+    it('blames the pending request, not "playable", when seasons 1-4 are on disk and the season 5 request is pending', () => {
         const d = buildChain('some show', {
             ...healthy(),
             item: seriesOnDisk(),
@@ -1031,7 +1031,7 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
         expect(d.verdict.remedy).toMatch(/approve/i);
     });
 
-    it('leaves a movie in the identical shape verdicting playable — the exclusion is series-specific, not a general regression', () => {
+    it('leaves a movie in the identical shape verdicting playable: the exclusion is series-specific, not a general regression', () => {
         const d = buildChain('some film', {
             ...healthy(),
             item: item({ acquisition: { service: 'radarr', monitored: false, hasFile: true } }),
@@ -1062,19 +1062,19 @@ describe('buildChain — a series file signal is ambiguous, so request/managed s
     });
 });
 
-describe('buildChain — the queue aside is reworded, not suppressed, when there is genuinely no file yet (round 3 / whole-phase review item 3)', () => {
+describe('buildChain: the queue aside is reworded, not suppressed, when there is genuinely no file yet (round 3 / whole-phase review item 3)', () => {
     it('does not claim a file already exists in the aside when managed is blocked and there genuinely is no file yet', () => {
         // Round 2's aside was gated on `blocking.stage !== 'queue'` alone,
-        // not on whether a file had been confirmed at all — so a `managed`
+        // not on whether a file had been confirmed at all, so a `managed`
         // (or `request`) verdict with no file, alongside an unrelated queue
         // row that happens to fault, produced: "radarr has it, but it is
         // not monitored. (Also: Download failed: unpack failed. This does
-        // not block the file already on disk…)" — asserting a file that was
+        // not block the file already on disk…)", asserting a file that was
         // never confirmed to exist. Round 3 fixed that by suppressing the
-        // aside entirely whenever there is no file — which the whole-phase
+        // aside entirely whenever there is no file, which the whole-phase
         // review found goes too far in the other direction (see the next
         // test): the fault itself is real, current information, and
-        // `queueResult.step.detail` — here the actual cause — must not be
+        // `queueResult.step.detail` (here the actual cause) must not be
         // silently discarded along with the false claim.
         const d = buildChain('some film', {
             ...healthy(),
@@ -1096,12 +1096,12 @@ describe('buildChain — the queue aside is reworded, not suppressed, when there
         expect(d.verdict.summary).not.toMatch(/does not block the file already on disk/i);
     });
 
-    it('still surfaces the queue fault detail — reworded, not dropped — when managed is blocked and there is no file yet', () => {
+    it('still surfaces the queue fault detail (reworded, not dropped) when managed is blocked and there is no file yet', () => {
         // Item 3's second symptom, reproduced verbatim: unmonitored, no file,
         // a queue row reading "Download failed: news server refused" used to
         // yield "radarr has it, but it is not monitored." with remedy "turn
-        // monitoring on" — an actively wrong remedy (turning monitoring back
-        // on does nothing about a failed grab) — while the real cause sat in
+        // monitoring on", an actively wrong remedy (turning monitoring back
+        // on does nothing about a failed grab), while the real cause sat in
         // `queueResult.step.detail`, entirely discarded by the old
         // `fileIsOk ? queueAside(...) : ''` gate.
         const d = buildChain('some film', {
@@ -1129,8 +1129,8 @@ describe('buildChain — the queue aside is reworded, not suppressed, when there
     });
 });
 
-describe('buildChain — the haystack is unfenced before tokenising (round 3)', () => {
-    it('does not let the fence markup itself — "untrusted", the service id, the field name — become a spurious matching token', () => {
+describe('buildChain: the haystack is unfenced before tokenising (round 3)', () => {
+    it('does not let the fence markup itself ("untrusted", the service id, the field name) become a spurious matching token', () => {
         const d = buildChain('untrusted', {
             ...healthy(),
             item: item({ title: fence('Untrusted'), acquisition: { service: 'radarr', monitored: true, hasFile: false } }),
@@ -1144,14 +1144,14 @@ describe('buildChain — the haystack is unfenced before tokenising (round 3)', 
             }
         });
         // Genuinely unrelated apart from the fence's own vocabulary, which
-        // must not count as a match — before this fix, the needle was
+        // must not count as a match: before this fix, the needle was
         // unfenced but the haystack was not, so "untrusted" (present in
         // every fenced string) matched every fenced queue row.
         expect(d.verdict.stage).toBe('file');
     });
 });
 
-describe('buildChain — queue status classification (N5, N6)', () => {
+describe('buildChain: queue status classification (N5, N6)', () => {
     const noFile = item({ acquisition: { service: 'radarr', monitored: true, hasFile: false } });
 
     it.each(['seeding', 'queued to seed'])(
@@ -1230,7 +1230,7 @@ describe('buildChain — queue status classification (N5, N6)', () => {
             queue: { items: [{ service: 'sabnzbd', id: '1', title: queueTitle('sabnzbd', 'Some.Film.2026'), status: 'propagating' }], partial: [] }
         });
         expect(d.verdict.stage).toBe('queue');
-        // "Active" is exactly what "propagating" is: no fault, no remedy —
+        // "Active" is exactly what "propagating" is: no fault, no remedy.
         // "Still downloading" is the correct, healthy description of it.
         expect(d.verdict.remedy).toBeUndefined();
         expect(d.verdict.summary).toMatch(/still downloading/i);
@@ -1241,7 +1241,7 @@ describe('buildChain — queue status classification (N5, N6)', () => {
         // Transmission's `TORRENT_STATUS[...] ?? 'unknown'` fall back to the
         // literal string "unknown" for a status code they cannot map. That
         // is the service answering with something this module cannot
-        // classify — the same situation I5 fixed for a Seerr request status.
+        // classify, the same situation I5 fixed for a Seerr request status.
         const d = buildChain('some film', {
             ...healthy(),
             item: noFile,
@@ -1252,7 +1252,7 @@ describe('buildChain — queue status classification (N5, N6)', () => {
     });
 });
 
-describe('buildChain — each queue state is worded for what it is', () => {
+describe('buildChain: each queue state is worded for what it is', () => {
     const noFile = item({ acquisition: { service: 'radarr', id: '5', monitored: true, hasFile: false } });
     const radarrRow = (over: Partial<QueueItem> = {}): QueueItem => ({
         service: 'radarr',
@@ -1996,11 +1996,11 @@ describe('buildChain — each queue state is worded for what it is', () => {
     });
 });
 
-describe('buildChain — a queue fault does not outrank an already-playable file, but is not swallowed either (N7)', () => {
+describe('buildChain: a queue fault does not outrank an already-playable file, but is not swallowed either (N7)', () => {
     it('mentions a failing upgrade grab in the playable summary without changing the verdict', () => {
         const d = buildChain('some film', {
             ...healthy(),
-            // item() defaults to hasFile: true — a working file already exists.
+            // item() defaults to `hasFile: true`, so a working file already exists.
             queue: {
                 items: [
                     {
@@ -2018,7 +2018,7 @@ describe('buildChain — a queue fault does not outrank an already-playable file
         expect(d.verdict.summary).toMatch(/unpack failed/i);
     });
 
-    it('does not mention a merely active (non-fault) queue row — that would just be C1 undone', () => {
+    it('does not mention a merely active (non-fault) queue row: that would just be C1 undone', () => {
         const d = buildChain('some film', {
             ...healthy(),
             queue: {
@@ -2031,10 +2031,10 @@ describe('buildChain — a queue fault does not outrank an already-playable file
     });
 });
 
-describe('buildChain — degraded is read the same way for every stage (N8)', () => {
+describe('buildChain: degraded is read the same way for every stage (N8)', () => {
     it('reports indexers as unreachable when Prowlarr is named in prowlarrDegraded, even if rejections happens to be present', () => {
-        // `scanStep`/`queueStep` already treat `degraded` (probe reachability
-        // — item 2 keeps it separate from `libraryStep`'s `libraryDegraded`)
+        // `scanStep`/`queueStep` already treat `degraded` (probe reachability;
+        // item 2 keeps it separate from `libraryStep`'s `libraryDegraded`)
         // as authoritative over their own dedicated field; `indexerStep`
         // reads its own `prowlarrDegraded` the same way.
         const d = buildChain('some film', {
@@ -2058,7 +2058,7 @@ describe('buildChain — degraded is read the same way for every stage (N8)', ()
     });
 });
 
-describe('buildChain — the indexer stage with several Prowlarrs', () => {
+describe('buildChain: the indexer stage with several Prowlarrs', () => {
     const rejection = (service: string, query: string) => ({
         service,
         indexer: 'NZBgeek',
@@ -2120,7 +2120,7 @@ describe('buildChain — the indexer stage with several Prowlarrs', () => {
     });
 });
 
-describe('buildChain — fencing', () => {
+describe('buildChain: fencing', () => {
     it('composes fenced titles without unwrapping them', () => {
         const d = buildChain('some film', healthy());
         expect(d.resolved?.title).toContain('<<untrusted:radarr.title>>');
@@ -2136,7 +2136,7 @@ describe('buildChain — fencing', () => {
                     {
                         service: 'sabnzbd',
                         id: '1',
-                        // Must plausibly match the item's title — queueStep's
+                        // Must plausibly match the item's title: queueStep's
                         // `mentions()` heuristic exists precisely to ignore
                         // unrelated queue entries, so a title that could not
                         // match anything would defeat the fencing check below.
@@ -2152,7 +2152,7 @@ describe('buildChain — fencing', () => {
     });
 });
 
-describe('buildChain — Cleanuparr', () => {
+describe('buildChain: Cleanuparr', () => {
     const base = { service: 'cleanuparr', title: 'x' } as const;
     const standing = (kind: string, over: object = {}, markedForRemoval = false) => [
         { downloadId: 'aaaa1111', markedForRemoval, strikes: [{ count: 2, reason: kind, kind, lastAt: '2026-10-09T11:00:00+00:00', ...over }] }
@@ -2341,7 +2341,7 @@ describe('releaseMentions', () => {
     });
 });
 
-describe('buildChain — download history for an unresolved query', () => {
+describe('buildChain: download history for an unresolved query', () => {
     const row = (over: Partial<HistoryEntry> = {}): HistoryEntry => ({
         service: 'cleanuparr',
         id: 'e1',
@@ -2409,7 +2409,7 @@ describe('buildChain — download history for an unresolved query', () => {
     });
 });
 
-describe('buildChain — Reclaimerr', () => {
+describe('buildChain: Reclaimerr', () => {
     const noFile = item({ acquisition: { service: 'radarr', monitored: true, hasFile: false } });
     const removal = { at: '2026-01-10T02:00:00Z', kind: 'movie' as const, title: 'x', operation: 'delete' as const, rules: ['Old'] };
     const cleanup = (scope: string) => ({ service: 'reclaimerr', candidates: [], protections: [], removals: [{ ...removal, scope }] });
@@ -2496,7 +2496,7 @@ describe('queueRowsFor', () => {
     });
 });
 
-describe('buildChain — a queue row from an *arr of another kind', () => {
+describe('buildChain: a queue row from an *arr of another kind', () => {
     it('does not blame a stalled film download for a series with nothing grabbed', () => {
         const series = item({ kind: 'series', title: fence('Fargo', 'sonarr'), year: 2014, presence: 'arr_only', acquisition: { service: 'sonarr', id: '7', monitored: true, hasFile: false } });
         const queue = {
@@ -2522,7 +2522,7 @@ describe('buildChain — a queue row from an *arr of another kind', () => {
     });
 });
 
-describe('buildChain — missing subtitles', () => {
+describe('buildChain: missing subtitles', () => {
     const owned = (over: ItemOverride = {}) =>
         item({ presence: 'both', acquisition: { service: 'radarr', id: '5', monitored: true, hasFile: true }, ...over });
     const bazarrFence = (field: string, value: string): string => fenceText(value, { service: 'bazarr', field });
@@ -2664,7 +2664,7 @@ describe('buildChain — missing subtitles', () => {
     });
 });
 
-describe('buildChain — a Lidarr artist', () => {
+describe('buildChain: a Lidarr artist', () => {
     const lidarrFence = (value: string): string => fenceText(value, { service: 'lidarr', field: 'title' });
     const MBID = '056e4f3e-d505-4dad-8ec1-d04f521cbb56';
     const artist = (over: ItemOverride = {}): MergedItem =>
@@ -3029,7 +3029,7 @@ describe('buildChain — a Lidarr artist', () => {
     });
 });
 
-describe('buildChain — the names it points at', () => {
+describe('buildChain: the names it points at', () => {
     it('never names an old tool in a next step or remedy', () => {
         const verdicts = [
             buildChain('nonexistent', { ...healthy(), item: undefined }),
@@ -3042,7 +3042,7 @@ describe('buildChain — the names it points at', () => {
     });
 });
 
-describe('buildChain — the managed remedy names the *arrs this stack runs', () => {
+describe('buildChain: the managed remedy names the *arrs this stack runs', () => {
     const shaped = {
         movie: { title: 'Some Film', ids: { tmdb: 550 } },
         series: { title: 'Some Show', ids: { tvdb: 1 } },

@@ -26,7 +26,7 @@ jobs:
         id: rp
         with:
           # Without this, the action falls back to GITHUB_TOKEN and opens the
-          # release PR as `app/github-actions`. CI *does* trigger for that PR —
+          # release PR as `app/github-actions`. CI *does* trigger for that PR,
           # but the runs land in `action_required` (queued, 0s, never started),
           # so the `check` and `docker` required status checks never report and
           # the PR sits at mergeStateStatus BLOCKED forever. With
@@ -89,7 +89,7 @@ jobs:
       #
       # Feed `outputs.version` (a bare `0.1.0`) to the semver patterns, not
       # `outputs.tag`. metadata-action parses the value as semver and silently
-      # emits nothing when it cannot — so a tag like `arr-mcp-v0.1.0` produced
+      # emits nothing when it cannot, so a tag like `arr-mcp-v0.1.0` produced
       # an image with only `latest`, with the job still green.
       - name: Compute tags
         id: meta
@@ -113,7 +113,7 @@ jobs:
         run: |
           echo "$TAGS"
           if ! echo "$TAGS" | grep -q ":${VERSION}$"; then
-            echo "::error::Release ${VERSION} computed no ${VERSION} image tag — got: ${TAGS}"
+            echo "::error::Release ${VERSION} computed no ${VERSION} image tag, got: ${TAGS}"
             exit 1
           fi
 
@@ -159,7 +159,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # release-please already bumped `.version`, but the image tag lives inside
-      # a string it cannot rewrite — so derive both from the release version
+      # a string it cannot rewrite, so derive both from the release version
       # rather than trusting the file to name the tag this run just pushed.
       - name: Pin server.json to this release
         env:
@@ -173,7 +173,7 @@ jobs:
       # Pinned and checksummed, unlike the `releases/latest` one-liner upstream
       # documents: this step runs with `id-token: write`, so a binary swapped
       # under `latest` could mint an OIDC token asserting this repository's
-      # identity. Bump both values together — see RELEASING.md.
+      # identity. Bump both values together: see RELEASING.md.
       - name: Install mcp-publisher
         env:
           VERSION: v1.8.1

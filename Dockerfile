@@ -16,7 +16,7 @@ RUN npm run build && npm prune --omit=dev
 
 # Trixie (glibc 2.41), not bookworm (2.36): better-sqlite3's prebuilt aarch64
 # addon imports fmod@GLIBC_2.38, so on bookworm the arm64 image died at startup
-# while amd64 — needing only 2.34 — ran fine. test/dockerGlibc.test.ts fails if
+# while amd64 (needing only 2.34) ran fine. test/dockerGlibc.test.ts fails if
 # a future prebuild outgrows this base.
 FROM node:24-trixie-slim@sha256:54f84b4cf8432b21aaffd5d3ce8d41e12cea0d10d33c09d2f3c9879d49d6b446 AS runtime
 WORKDIR /app
@@ -28,7 +28,7 @@ ARG ARR_MCP_VERSION=0.0.0-dev
 LABEL io.modelcontextprotocol.server.name="io.github.bardesss/arr-mcp"
 
 # The node image already ships a non-root `node` user at 1000:1000, which is
-# also our default PUID/PGID — reuse it rather than creating a second account
+# also our default PUID/PGID: reuse it rather than creating a second account
 # at the same ids (groupadd -g 1000 fails outright).
 RUN apt-get update && apt-get install -y --no-install-recommends gosu wget \
     && rm -rf /var/lib/apt/lists/*
@@ -51,7 +51,7 @@ EXPOSE 6060
 
 # ${ARR_MCP_PORT}, not a literal: the env is documented above and honoured by
 # src/index.ts, so a container told to listen elsewhere was probed on 6060 and
-# marked unhealthy for ever — which stalls `depends_on: service_healthy` and
+# marked unhealthy for ever, which stalls `depends_on: service_healthy` and
 # restart-loops under autoheal.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD wget -qO- "http://localhost:${ARR_MCP_PORT}/healthz" || exit 1

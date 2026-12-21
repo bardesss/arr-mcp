@@ -58,7 +58,7 @@ const qbittorrentConfig: CredentialServiceConfig = {
 
 const unauthorized = (async () => jsonResponse({}, 401)) as unknown as typeof fetch;
 
-/** Every adapter must diagnose rather than throw — design spec §6/§14. */
+/** Every adapter must diagnose rather than throw, design spec §6/§14. */
 const expectsAuthDiagnosis = (adapter: ServiceAdapter) =>
     it(`${adapter.id} diagnoses a bad key as AuthFailed rather than throwing`, async () => {
         const d = await adapter.testConnection();
@@ -384,7 +384,7 @@ describe('ProwlarrAdapter', () => {
         expect(await adapter.getVersion()).toMatch(/^\d+\.\d+/);
     });
 
-    it('uses v1, not v3 — Prowlarr never had a v3', async () => {
+    it('uses v1, not v3: Prowlarr never had a v3', async () => {
         const wrongVersion = new ProwlarrAdapter(
             keyed(9696),
             serving({ '/api/v3/system/status': fixture('prowlarr/system-status.json') })
@@ -1373,7 +1373,7 @@ describe('the *arr internal id on a library row', () => {
 });
 
 /**
- * "Has this show ended, or will more air?" — a question Sonarr answers on
+ * "Has this show ended, or will more air?", a question Sonarr answers on
  * every series and nothing here surfaced. Passed through verbatim: Radarr's
  * `announced`/`released` and Sonarr's `continuing`/`ended` describe different
  * things, and one normalised vocabulary would invent a third.
@@ -1477,7 +1477,7 @@ describe('the profile and path on a library row', () => {
 
 /**
  * `set_watched` takes a media server item id, and until now no merged record
- * carried one — so the write it exists for could not be reached from the read
+ * carried one, so the write it exists for could not be reached from the read
  * that found the title. Named for the media server rather than for Jellyfin:
  * a second one fills the same field from its own id.
  */

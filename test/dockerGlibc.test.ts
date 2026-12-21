@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..');
 
-// better-sqlite3 13 compiles nothing at install time — it bundles a prebuilt
+// better-sqlite3 13 compiles nothing at install time: it bundles a prebuilt
 // .node per platform, and the aarch64 one imports fmod@GLIBC_2.38 while amd64
 // tops out at GLIBC_2.34. On bookworm (glibc 2.36) that killed the arm64 image
 // at startup and left amd64 working, which is how it reached a Raspberry Pi.
@@ -16,7 +16,7 @@ const ROOT = join(import.meta.dirname, '..');
 const PLATFORMS = ['linux-x64', 'linux-arm64'];
 
 // glibc is frozen for the life of a Debian suite, so a table is enough. An
-// unknown suite fails rather than defaulting — assuming a modern glibc is the
+// unknown suite fails rather than defaulting: assuming a modern glibc is the
 // assumption that produced the bug.
 const SUITE_GLIBC: Record<string, [number, number]> = {
     bookworm: [2, 36],
@@ -72,7 +72,7 @@ describe('the Docker base image against better-sqlite3 prebuilds', () => {
 
     it('pins every stage to a suite whose glibc is known', () => {
         for (const image of baseImages()) {
-            expect(glibcFor(image), `${image} uses a suite missing from SUITE_GLIBC — add its glibc version`).toBeDefined();
+            expect(glibcFor(image), `${image} uses a suite missing from SUITE_GLIBC: add its glibc version`).toBeDefined();
         }
     });
 

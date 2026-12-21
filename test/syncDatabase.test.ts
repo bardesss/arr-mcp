@@ -103,7 +103,7 @@ function harness(opts: {
             library: { invalidate: vi.fn() } as unknown as LibraryLoader
         },
         [opts.adapter],
-        // No real waiting in tests — only the polling behaviour is under test.
+        // No real waiting in tests: only the polling behaviour is under test.
         { pollIntervalMs: 0, maxPolls: 5 }
     );
 
@@ -147,7 +147,7 @@ describe('sync_database', () => {
 
         expect(applied.structuredContent.applied).toBe(true);
         expect(applied.structuredContent.result).toMatchObject({ status: 'success' });
-        // Never just the 202 — jobStatus had to be asked more than once.
+        // Never just the 202: jobStatus had to be asked more than once.
         expect(jobCallCount()).toBeGreaterThan(1);
     });
 
@@ -168,7 +168,7 @@ describe('sync_database', () => {
     });
 
     it('does not report success when the queue says success but the handler failed', async () => {
-        // A queue `success` only means the job ran to completion — the handler
+        // A queue `success` only means the job ran to completion: the handler
         // can still say it did not do what was asked.
         const { adapter: base } = fakeProfilarr([db(3, 'Dictionarry')], ['queued']);
         const adapter: FakeProfilarr = {
@@ -182,7 +182,7 @@ describe('sync_database', () => {
     });
 
     it('does not report success when the job never reaches a terminal status', async () => {
-        // Never terminates on its own — this is the exhaustion path, not one
+        // Never terminates on its own: this is the exhaustion path, not one
         // of the three real outcomes. Reporting anything but a refusal here
         // would be the defining failure this whole tool exists to avoid.
         const { adapter, jobCallCount } = fakeProfilarr([db(3, 'Dictionarry')], ['running']);
@@ -192,7 +192,7 @@ describe('sync_database', () => {
         await expect(h.call({ confirm: preview.structuredContent.confirm_token })).rejects.toThrow(
             /sync job 9 did not finish after 5 polls.*check profilarr/i
         );
-        // Every budgeted poll ran — not an early bail after one or two checks.
+        // Every budgeted poll ran, not an early bail after one or two checks.
         expect(jobCallCount()).toBe(5);
     });
 
@@ -246,7 +246,7 @@ describe('sync_database', () => {
         // The exact body observed live from a real Profilarr instance: the
         // queue finished the job (`status: "success"`), but the handler found
         // nothing to pull (`result.status: "skipped"`). Reporting this as a
-        // completed sync is the bug — it must come back as a no-op instead,
+        // completed sync is the bug. It must come back as a no-op instead,
         // and it must not throw: nothing went wrong.
         const jobBody = {
             id: 23,
@@ -272,7 +272,7 @@ describe('sync_database', () => {
         });
     });
 
-    it('says in the reply text — not just structuredContent — that nothing was pulled', async () => {
+    it('says in the reply text (not just structuredContent) that nothing was pulled', async () => {
         // The structured `outcome: "skipped"` is only half the fix. Most MCP
         // clients show a person the text, and the hardcoded default
         // (`Applied. ${plan.summary}`) reads as a completed sync regardless

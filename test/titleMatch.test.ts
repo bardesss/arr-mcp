@@ -58,7 +58,7 @@ describe('rankTitle', () => {
     });
 
     it('reports no match for an empty query rather than a universal prefix', () => {
-        // normaliseTitle('') is '', and 'x'.startsWith('') is always true —
+        // normaliseTitle('') is '', and 'x'.startsWith('') is always true:
         // without a guard, an empty query would rank every title as a prefix
         // match, turning search('') into "return the whole library".
         expect(rankTitle('anything', '')).toBe(RANK_NONE);

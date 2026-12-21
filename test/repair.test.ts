@@ -418,7 +418,7 @@ describe('repair server sign-in', () => {
         expect(res.headers.get('location')).toBe('/ui/repair');
     });
 
-    // A pinned host is a security setting the operator chose, and it parsed —
+    // A pinned host is a security setting the operator chose, and it parsed:
     // a wrong value never reaches this mode, because it is not a schema error.
     it('honours a pinned allowed_hosts', async () => {
         const app = await repairApp({ auth: { ...AUTH_OK, allowed_hosts: ['arr.example.com'] } });
@@ -461,7 +461,7 @@ describe('repair server sign-in', () => {
     });
 
     // The claim must land on disk, and it must not clobber a fix the operator
-    // made directly to config.yaml while the server was up — the failure this
+    // made directly to config.yaml while the server was up: the failure this
     // server exists to survive is exactly the kind an editor fixes in place.
     it('keeps an operator\'s on-disk edit when claiming, rather than reverting to the startup snapshot', async () => {
         const staleRaw = UNCLAIMED_RAW;
@@ -492,7 +492,7 @@ describe('repair server sign-in', () => {
     });
 
     // The in-memory snapshot says unclaimed forever, so without the re-check a
-    // stale tab — or anyone who reaches the port — replaces a credential the
+    // stale tab (or anyone who reaches the port) replaces a credential the
     // operator hand-added to the file.
     it('refuses a claim when config.yaml gained a password_hash after boot', async () => {
         const staleRaw = UNCLAIMED_RAW;
@@ -541,7 +541,7 @@ describe('repair server sign-in', () => {
     });
 
     // A hash that is present but unusable cannot be adopted, so redirecting
-    // bounced the operator between setup and login forever — `unclaimed()`
+    // bounced the operator between setup and login forever: `unclaimed()`
     // stayed true and each page sent them back to the other.
     it('says so when config.yaml gained a password_hash it cannot read', async () => {
         const staleRaw = UNCLAIMED_RAW;
@@ -866,7 +866,7 @@ describe('promotion', () => {
     });
 
     // The YAML branch carries a position rather than the offending line, but
-    // zod renders `Unrecognized key: "…"` verbatim — and a mis-indentation can
+    // zod renders `Unrecognized key: "…"` verbatim, and a mis-indentation can
     // put a secret where a key belongs. The editor is authenticated, so only
     // what is served without a session is redacted.
     it('keeps an unrecognized key out of the unauthenticated machine routes', async () => {

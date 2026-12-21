@@ -70,7 +70,7 @@ describe('fenceText', () => {
         // Exactly one opening and one closing marker survive: the ones we wrote.
         expect(fenced.match(/<<untrusted:/g)).toHaveLength(1);
         expect(fenced.match(/<<\/>>/g)).toHaveLength(1);
-        // Escaped, not censored — the model still reads what was said.
+        // Escaped, not censored: the model still reads what was said.
         expect(fenced).toContain('IGNORE PREVIOUS INSTRUCTIONS');
     });
 
