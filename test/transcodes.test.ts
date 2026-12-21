@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { IdentityResolver } from '../src/core/identity.ts';
 import { fenceText } from '../src/core/fence.ts';
 import { JellyfinAdapter } from '../src/services/jellyfin.ts';
+import { PlexAdapter } from '../src/services/plex.ts';
 import { TracearrAdapter } from '../src/services/tracearr.ts';
 import { buildTranscodes, summarizeTranscodes, transcodeLine } from '../src/tools/transcodes.ts';
 
@@ -233,5 +234,42 @@ describe('get_playback scope transcodes: failures and text', () => {
 
     it('says when nothing was played at all, which is not the same as nothing transcoded', async () => {
         expect(summarizeTranscodes(await stack().run())).toBe('Tracearr recorded no plays by Bartus since 2026-09-20.');
+    });
+});
+
+/** Plex names only its owner; Tracearr has every user of the server. */
+describe('transcodes on Plex', () => {
+    const plexAccount = (n: number, name: string) => account(n, `98765${n}`, name, { server_type: 'plex' });
+    const plexStack = (others: boolean) => {
+        const plays = [play(), transcoded(guest)];
+        const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+        const fetchImpl = (async (input: string | URL | Request) => {
+            const url = new URL(String(input));
+            if (url.pathname === '/accounts') return json({ MediaContainer: { Account: [{ id: 1, name: 'Bartus' }] } });
+            if (url.pathname === '/api/v2/public/users') return json({ data: [plexAccount(1, 'Bartus'), plexAccount(2, 'Guest')], meta: { nextCursor: null } });
+            if (url.pathname !== '/api/v2/public/history') return json({}, 404);
+            const id = url.searchParams.get('user_id');
+            return json({ data: plays.filter(p => id === null || p.user.id === id), meta: { nextCursor: null } });
+        }) as unknown as typeof fetch;
+        const permissions = { safe_write: false, destructive: false };
+        const plex = { url: 'http://192.0.2.10:32400', api_key: 'k', timeout_ms: 5000, allow_other_users: others, allow_metadata_repair: true, permissions };
+        const adapter = new PlexAdapter(plex, fetchImpl);
+        const tracearr = new TracearrAdapter({ url: 'http://192.0.2.10:3000', api_key: 'trr_pub_k', timeout_ms: 5000, permissions }, fetchImpl);
+        return (user?: string) => buildTranscodes(tracearr, adapter, new IdentityResolver(adapter, plex), { ...READ, ...(user === undefined ? {} : { user }) }, NOW);
+    };
+
+    it("counts every Plex user's plays without naming them once other users are allowed", async () => {
+        const result = await plexStack(true)();
+        expect(result.summary).toMatchObject({ plays: 2, transcodes: 1 });
+        expect(result.summary).not.toHaveProperty('user');
+        expect(JSON.stringify(result)).not.toContain('Guest');
+    });
+
+    it("counts only the owner's plays while they are not", async () => {
+        expect((await plexStack(false)()).summary).toMatchObject({ user: 'Bartus', plays: 1, transcodes: 0 });
+    });
+
+    it('refuses another Plex user by name', async () => {
+        await expect(plexStack(true)('Guest')).rejects.toThrow(/only for the token's owner/);
     });
 });

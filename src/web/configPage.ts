@@ -284,9 +284,12 @@ function serviceFields(instance: ServiceInstance, prefix: string): SafeHtml {
           ${checkbox(
               `${prefix}.allow_other_users`,
               'allow_other_users',
-              'Allow answering as other users',
+              type === 'plex' ? "Count every Plex user's plays, from Tracearr" : 'Allow answering as other users',
               service.allow_other_users ?? false
-          )}`
+          )}
+          ${type === 'plex'
+              ? html`<p class="note">Needs Tracearr. Plays are shown as totals, never by name. Plex itself still answers only for the token's owner.</p>`
+              : raw('')}`
         : raw('')}`;
 }
 

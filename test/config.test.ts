@@ -457,17 +457,23 @@ describe('plex', () => {
         });
     });
 
-    it('refuses allow_other_users: true on plex — a token is scoped to one account', () => {
-        // Unlike Jellyfin/Seerr's admin-scoped keys, a Plex X-Plex-Token names
-        // exactly one account: there is no second user to permit, and the
-        // adapter never reads this flag, so accepting it here would admit a
-        // shape the code then silently ignores. See F7.
+    it('accepts allow_other_users: true on plex when Tracearr is configured, which has the plays of every user', () => {
+        const c = ConfigSchema.parse({
+            auth: AUTH2,
+            services: { plex: { ...media('http://192.0.2.10:32400'), allow_other_users: true }, tracearr: media('http://192.0.2.10:3000') }
+        });
+        expect(c.services.plex?.allow_other_users).toBe(true);
+    });
+
+    it('refuses allow_other_users: true on plex without Tracearr', () => {
+        // A Plex X-Plex-Token names exactly one account, so on its own there is
+        // no second user to permit and the setting would do nothing.
         const run = () =>
             ConfigSchema.parse({
                 auth: AUTH2,
                 services: { plex: { ...media('http://192.0.2.10:32400'), allow_other_users: true } }
             });
-        expect(run).toThrow(/allow_other_users/);
+        expect(run).toThrow(/needs Tracearr/);
     });
 
     it('still accepts allow_other_users: false on plex, which is the default', () => {

@@ -507,16 +507,16 @@ const ServicesSchema = z
         /**
          * Jellyfin, Emby and Seerr issue one admin-scoped key that can answer for
          * anybody, which is what `allow_other_users` governs. A Plex
-         * `X-Plex-Token` is scoped to a single account (`PlexAdapter` never
-         * reads this flag and always reports account 1 as the only user) so
-         * admitting `true` here would accept a shape the adapter then quietly
-         * ignores. Refused, the same call the rest of this schema makes.
+         * `X-Plex-Token` is scoped to a single account, so on Plex the flag
+         * governs only what Tracearr answers: everyone's plays, as totals.
+         * Without Tracearr it would be accepted and do nothing, so it is
+         * refused, also when an edit would remove Tracearr from under it.
          */
-        if (services.plex?.allow_other_users === true) {
+        if (services.plex?.allow_other_users === true && services.tracearr === undefined) {
             ctx.addIssue({
                 code: 'custom',
                 message:
-                    'must be false. A Plex token is scoped to one account, so there is no second user to permit.',
+                    "needs Tracearr. A Plex token answers only for its owner; the other users' plays come from Tracearr. Configure Tracearr, or turn this off.",
                 path: ['plex', 'allow_other_users']
             });
         }
