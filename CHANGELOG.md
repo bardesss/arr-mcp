@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.11.1](https://github.com/bardesss/arr-mcp/compare/v2.11.0...v2.11.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump hono from 4.13.23 to 4.13.28 ([#803](https://github.com/bardesss/arr-mcp/issues/803)) ([0b77606](https://github.com/bardesss/arr-mcp/commit/0b77606f5a7db70e2b375bab2c1cb21e768239f5))
+
 ## [2.11.0](https://github.com/bardesss/arr-mcp/compare/v2.10.0...v2.11.0) (2026-12-21)
 
 
