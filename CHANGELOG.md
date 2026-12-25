@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.11.2](https://github.com/bardesss/arr-mcp/compare/v2.11.1...v2.11.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep media cards readable in dark mode iframes ([#806](https://github.com/bardesss/arr-mcp/issues/806)) ([9feca91](https://github.com/bardesss/arr-mcp/commit/9feca9176881127849f821e8bd1d9e0b91098d83))
+
 ## [2.11.1](https://github.com/bardesss/arr-mcp/compare/v2.11.0...v2.11.1) (2026-12-23)
 
 
