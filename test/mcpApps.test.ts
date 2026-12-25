@@ -103,5 +103,39 @@ describe('the card view itself', () => {
     it('follows the host theme, or the system one without it', () => {
         expect(CARD_VIEW_HTML).toContain('prefers-color-scheme: dark');
         expect(CARD_VIEW_HTML).toContain('var(--color-background-primary');
+        expect(script).toContain('data-theme');
+        expect(script).toContain('host-context-changed');
+    });
+
+    it('declares color-scheme so a dark host keeps empty and grid surfaces transparent', () => {
+        // html and body are transparent, and .empty, .grid, .tile and .more
+        // paint no background of their own. A used color-scheme that does not
+        // match the host iframe makes the canvas opaque white, and the dark
+        // palette's light text then sits on that canvas. .detail stays readable
+        // because it paints background: var(--bg).
+        expect(CARD_VIEW_HTML).toContain('<meta name="color-scheme" content="light dark">');
+        expect(CARD_VIEW_HTML).toContain('color-scheme: light dark');
+        expect(CARD_VIEW_HTML).toContain('html, body { margin: 0; background: transparent;');
+        expect(CARD_VIEW_HTML).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{\s*color-scheme: dark;/);
+        expect(CARD_VIEW_HTML).toContain(':root[data-theme="light"] {\n  color-scheme: light;\n}');
+        expect(CARD_VIEW_HTML).toMatch(/:root\[data-theme="dark"\] \{\s*color-scheme: dark;/);
+        expect(script).toContain('root.style.colorScheme = ctx.theme');
+
+        expect(CARD_VIEW_HTML).toContain('.empty { color: var(--fg-2); padding: 12px 4px; }');
+        expect(CARD_VIEW_HTML).toContain('.grid { display: grid;');
+        expect(CARD_VIEW_HTML).toContain('.tile { min-width: 0; }');
+        expect(CARD_VIEW_HTML).toContain('.more { margin-top: 10px; font-size: 12px; color: var(--fg-2); }');
+        expect(CARD_VIEW_HTML).toMatch(/\.detail \{[^}]*background: var\(--bg\)/);
+        expect(CARD_VIEW_HTML).not.toMatch(/\.empty \{[^}]*background:/);
+        expect(CARD_VIEW_HTML).not.toMatch(/\.grid \{[^}]*background:/);
+        expect(CARD_VIEW_HTML).not.toMatch(/\.tile \{[^}]*background:/);
+        expect(CARD_VIEW_HTML).not.toMatch(/\.more \{[^}]*background:/);
+
+        expect(CARD_VIEW_HTML).toContain('Waiting for results');
+        expect(script).toContain('No film or series in this answer.');
+        expect(script).toContain('No card to show.');
+        expect(script).toContain('el("div", "grid")');
+        expect(script).toContain('el("div", "tile")');
+        expect(script).toContain('el("div", "more"');
     });
 });
