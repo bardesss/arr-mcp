@@ -39,9 +39,10 @@ test a branch, ask for a preview image (see
 [Adding a service adapter](#adding-a-service-adapter)).
 
 Adapters I would accept but will not build myself, because I don't run them:
-Sportarr ([#431](../../issues/431)) and Listenarr ([#432](../../issues/432)).
-Listenarr also needs an argument for a stability waiver, since every release so
-far is beta or canary.
+Sportarr ([#431](../../issues/431)), Listenarr ([#432](../../issues/432)) and
+Tdarr ([#805](../../issues/805)). Listenarr also needs an argument for a
+stability waiver, since every release so far is beta or canary. Tdarr is
+read-only: the issue says what the pull request needs.
 
 ## The three gates
 
