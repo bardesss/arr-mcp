@@ -103,7 +103,9 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     // reads besides /api/health. Neither reports a version, so this floor goes unchecked on a live server.
     suggestarr: '2.11.0',
     // 2.7.0 (2026-10-07) added /api/v2/public/servers, the one route health and the version come from.
-    tracearr: '2.7.0'
+    tracearr: '2.7.0',
+    // The one version this adapter has met. An older one may well work; nobody has tried it.
+    tdarr: '2.86.01'
 };
 
 /** Digits only; a build suffix such as Transmission's "(838877323f)" is dropped. */

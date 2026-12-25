@@ -43,6 +43,7 @@ import { CleanuparrAdapter } from '../src/services/cleanuparr.ts';
 import { ReclaimerrAdapter } from '../src/services/reclaimerr.ts';
 import { MaintainerrAdapter } from '../src/services/maintainerr.ts';
 import { SuggestarrAdapter } from '../src/services/suggestarr.ts';
+import { TdarrAdapter } from '../src/services/tdarr.ts';
 import { TracearrAdapter } from '../src/services/tracearr.ts';
 import { DispatcharrAdapter } from '../src/services/dispatcharr.ts';
 import { ShelfmarkAdapter } from '../src/services/shelfmark.ts';
@@ -1158,6 +1159,29 @@ if (config.services?.tracearr !== undefined) {
     }
 } else {
     console.log('SKIP tracearr: not configured.');
+}
+
+/** Tdarr, read only: the key check with its version, its nodes and counts, and a path it cannot know. */
+if (config.services?.tdarr !== undefined) {
+    const started = performance.now();
+    try {
+        const tdarr = new TdarrAdapter(config.services.tdarr);
+        const connection = await tdarr.testConnection();
+        if (!connection.ok) throw new Error(connection.error?.detail ?? 'connection failed');
+        const findings = await tdarr.getFailedHealthChecks();
+        const { nodes, files } = await tdarr.readTranscodeOverview();
+        if ((await tdarr.readTranscodeState('/arr-mcp/no-such-file.mkv')) !== undefined) throw new Error('a path Tdarr cannot know had a state');
+        const ms = Math.round(performance.now() - started);
+        console.log(
+            `PASS tdarr ${connection.version ?? '?'}: ${nodes.length} node(s), ${files.queued} queued, ${files.heldBack} held back, ${files.failed} failed, ${findings.length} finding(s) (${ms}ms)`
+        );
+        passes += 1;
+    } catch (err) {
+        console.error(`FAIL tdarr: ${redactHosts((err as Error).message, hosts)}`);
+        failures += 1;
+    }
+} else {
+    console.log('SKIP tdarr: not configured.');
 }
 
 /**

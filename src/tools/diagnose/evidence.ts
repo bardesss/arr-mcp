@@ -1,6 +1,6 @@
 import { DOWNLOAD_CLIENTS, type ServiceId } from '../../config/schema.ts';
 import { ServiceError } from '../../core/errors.ts';
-import { gather, type Gathered } from '../../core/gather.ts';
+import { gather, mapLimit, type Gathered } from '../../core/gather.ts';
 import { instantOf } from '../../core/instant.ts';
 import { logger } from '../../core/logger.ts';
 import { deadline, TIMED_OUT, type Deadline } from '../../core/timeout.ts';
@@ -9,6 +9,7 @@ import { ARR_KIND, isArrItem, isFilmOrSeries, seerrMediaType, type ArrItem, type
 import {
     cleanupSource,
     hasCleanuparr,
+    hasFilePaths,
     hasHistory,
     hasIndexers,
     hasMediaDetails,
@@ -18,6 +19,7 @@ import {
     hasRequests,
     hasScanState,
     hasSubtitles,
+    hasTranscodes,
     hasUserLibrary,
     type HistoryEntry,
     type IndexerRejection,
@@ -51,6 +53,10 @@ export type DiagnoseDeps = {
 
 const CLEANUPARR_WINDOW_MS = 30 * 86_400_000;
 const CLEANUPARR_EVENT_LIMIT = 500;
+
+/** The transcoder is asked about one file at a time, so a long series is judged on its newest files. */
+export const TRANSCODE_FILE_LIMIT = 20;
+const TRANSCODE_LOOKUPS_AT_ONCE = 5;
 
 const rowsOf = (read: HistoryEntry[] | { items: HistoryEntry[] } | undefined): HistoryEntry[] =>
     read === undefined ? [] : Array.isArray(read) ? read : read.items;
@@ -496,14 +502,34 @@ export async function collectEvidence(deps: DiagnoseDeps, target: DiagnoseTarget
                       albumsAdapter.getMediaDetails(albumsId, { includeEpisodes: true, episodeLimit: 500 })
                   ).then(details => (details?.albums === undefined ? undefined : { list: details.albums, truncated: details.albumsTruncated === true }));
 
-        const [requests, queueGathered, rejections, indexers, scan, subtitles, albums] = await Promise.all([
+        // A transcoder knows a file only by its path, which the managing *arr has.
+        // Read for a film or series with a file, and never part of the verdict.
+        const transcoder = deps.adapters.find(hasTranscodes);
+        const managing = item?.acquisition;
+        const filesAdapter = managing === undefined ? undefined : deps.adapters.find(a => a.id === managing.service);
+        const filesId = managing?.id;
+        const transcodesP: Promise<Evidence['transcodes']> =
+            transcoder === undefined
+                ? Promise.resolve(null)
+                : isArtist || managing?.hasFile !== true || filesId === undefined || filesAdapter === undefined || !hasFilePaths(filesAdapter)
+                  ? Promise.resolve({ service: transcoder.id, files: 0, states: [] })
+                  : probe(`${filesAdapter.id}:files`, degraded, () => filesAdapter.listFilePaths(filesId)).then(async paths => {
+                        if (paths === undefined) return undefined;
+                        const states = await probe(transcoder.id, degraded, () =>
+                            mapLimit(paths.slice(0, TRANSCODE_FILE_LIMIT), TRANSCODE_LOOKUPS_AT_ONCE, async p => (await transcoder.readTranscodeState(p)) ?? 'unmatched')
+                        );
+                        return states === undefined ? undefined : { service: transcoder.id, files: paths.length, states };
+                    });
+
+        const [requests, queueGathered, rejections, indexers, scan, subtitles, albums, transcodes] = await Promise.all([
             requestsP,
             queueP,
             rejectionsP,
             indexersP,
             scanP,
             subtitlesP,
-            albumsP
+            albumsP,
+            transcodesP
         ]);
 
         let queue: Evidence['queue'];
@@ -662,6 +688,7 @@ export async function collectEvidence(deps: DiagnoseDeps, target: DiagnoseTarget
             cleanuparr,
             strikes,
             subtitles,
+            transcodes,
             ...(history === undefined ? {} : { history }),
             cleanup,
             ...(cleanupAdapter !== undefined && cleanup === undefined ? { cleanupUnread: cleanupAdapter.id } : {}),

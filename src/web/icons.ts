@@ -97,7 +97,9 @@ export const ICONS: Record<ServiceId, string> = {
     // An open book on a shelf: the category is a book library.
     grimmory: draw('<path d="M12 4c-1.5-1.5-3.5-2-6.5-2v11c3 0 5 .5 6.5 2 1.5-1.5 3.5-2 6.5-2V2c-3 0-5 .5-6.5 2Z"/><path d="M12 4v11"/><path d="M3 18.5h18"/><path d="M5 22v-3.5M19 22v-3.5"/>'),
     suggestarr: draw('<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15v4M17 17h4"/>'),
-    tracearr: draw('<path d="M3 12h4l3-8 4 16 3-8h4"/>')
+    tracearr: draw('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+    // A frame between two arrows: the category is a transcoder.
+    tdarr: draw('<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M4 12V6a2 2 0 0 1 2-2h11M14 1l3 3-3 3"/><path d="M20 12v6a2 2 0 0 1-2 2H7M10 23l-3-3 3-3"/>')
 };
 
 /**

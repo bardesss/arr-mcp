@@ -15,6 +15,7 @@ import {
     hasHealthChecks,
     hasLogs,
     hasScanState,
+    hasTranscodes,
     type AutomationOverview,
     type CleanupOverview,
     type CleanuparrRemovals,
@@ -24,7 +25,8 @@ import {
     type HealthCheck,
     type LogEntry,
     type ScanState,
-    type ServiceAdapter
+    type ServiceAdapter,
+    type TranscodeOverview
 } from '../services/types.ts';
 import { selectAdapters } from './instanceOptions.ts';
 import { INSTANCE_PARAM_DESCRIPTION } from './resolveInstance.ts';
@@ -89,6 +91,8 @@ type StackHealthResult = {
     cleanup?: CleanupOverview;
     /** What an automation service (SuggestArr) requests on its own: its jobs, their limits and last runs. Only at `detail: "full"`. */
     automation?: AutomationOverview;
+    /** A transcoder's (Tdarr) nodes and file counts. Absent at `minimal`. */
+    transcoding?: TranscodeOverview;
     /**
      * When Cleanuparr's Queue Cleaner and Malware Blocker remove a download, and
      * what each removal does. Only at `detail: "full"`, and only with Cleanuparr
@@ -332,8 +336,9 @@ export async function buildStackHealth(
     const cleanupAdapter = opts.detail === 'full' ? cleanupSource(adapters) : undefined;
     const removalSource = opts.detail === 'full' ? adapters.find(hasCleanuparrRemovals) : undefined;
     const automationSource = opts.detail === 'full' ? adapters.find(hasRequestAutomation) : undefined;
+    const transcodeSource = opts.detail === 'minimal' ? undefined : adapters.find(hasTranscodes);
     // Independent reads: none waits on another.
-    const [seedingRules, cleanup, cleanuparrRemovals, automation] = await Promise.all([
+    const [seedingRules, cleanup, cleanuparrRemovals, automation, transcoding] = await Promise.all([
         opts.detail === 'full' && !filtered ? buildSeedingRules(adapters, markDegraded) : undefined,
         cleanupAdapter === undefined || degraded.includes(cleanupAdapter.id)
             ? undefined
@@ -357,6 +362,13 @@ export async function buildStackHealth(
             : automationSource.readAutomationOverview(opts.limit).catch((err: unknown) => {
                   logger.warn({ service: automationSource.id, err }, 'automation overview read failed; omitting');
                   markDegraded(automationSource.id);
+                  return undefined;
+              }),
+        transcodeSource === undefined || degraded.includes(transcodeSource.id)
+            ? undefined
+            : transcodeSource.readTranscodeOverview().catch((err: unknown) => {
+                  logger.warn({ service: transcodeSource.id, err }, 'transcode overview read failed; omitting');
+                  markDegraded(transcodeSource.id);
                   return undefined;
               })
     ]);
@@ -447,6 +459,7 @@ export async function buildStackHealth(
             ...(cleanup === undefined ? {} : { cleanup }),
             ...(cleanuparrRemovals === undefined ? {} : { cleanuparrRemovals }),
             ...(automation === undefined ? {} : { automation }),
+            ...(transcoding === undefined ? {} : { transcoding }),
             // Its own `limit` budget, so a log line does not compete with a
             // failing health check for the same rows, shared between the
             // instances that have rows by `shareLogLimit`.
@@ -507,6 +520,14 @@ export function automationLine(automation: AutomationOverview | undefined): stri
     return ` ${automation.service}: ${count} of ${automation.jobs.total} job(s) enabled${failed}${week}.`;
 }
 
+/** One sentence on what a transcoder has left. Held-back files are named apart, so an idle queue does not read as finished. */
+export function transcodeLine(t: TranscodeOverview | undefined): string {
+    if (t === undefined) return '';
+    const { queued, heldBack, failed } = t.files;
+    const held = heldBack === 0 ? '' : `, ${heldBack} not processed and held out of the queue`;
+    return ` ${t.service}: ${queued} file(s) queued${held}, ${failed} failed.`;
+}
+
 /** One sentence on what is about to go, because that is the question a cleanup service raises. */
 export function cleanupLine(cleanup: CleanupOverview | undefined): string {
     const candidates = cleanup?.candidates;
@@ -556,6 +577,10 @@ const stackHealthOutput = memoBy((withPrimary: boolean) => z.looseObject({
         .looseObject({ service: z.string() })
         .optional()
         .describe('SuggestArr jobs, their request limits and last runs, and its request counts. Only at `detail: "full"`.'),
+    transcoding: z
+        .looseObject({ service: z.string() })
+        .optional()
+        .describe('Tdarr nodes and file counts. `heldBack` files are unprocessed but not queued, such as outside a library schedule. Absent at `minimal`.'),
     cleanuparrRemovals: z
         .object({ service: z.string(), queueCleaner: z.unknown().optional(), malwareBlocker: z.unknown().optional(), notes: z.array(z.string()) })
         .optional()
@@ -580,7 +605,7 @@ const StackHealthInput = toolInput({
 
 /** The full description of get_stack_health. */
 const STACK_HEALTH_DESCRIPTION =
-    'Health of every configured service: version, disk space, failing health checks, last library scan (`services` ids are the valid `instance` values). Answers partially, with a `degraded` list, when a service is down. `commands` follows up trigger_search and trigger_scan: queued, running, and finished in the last 15 minutes, so a command not listed has finished. Profiles, root folders and tags: get_instance_options. `service` or `instance` checks one, without `seedingRules`. `detail: "full"` adds `permissions`, `seedingRules` ({{and: *=client; *=indexer; cleanuparr=Cleanuparr}} seed limits[[cleanuparr:  and removal rules]])[[reclaimerr|maintainerr: , {{or: reclaimerr=Reclaimerr; maintainerr=Maintainerr}} `cleanup` (what will be deleted or moved, and when),]][[suggestarr: , SuggestArr `automation` (jobs, request limits, last runs),]] and each service\'s recent warnings and errors in `logs`; check `lastSeen`, since an old line may no longer apply. API keys are never returned. Field reference: arr://docs/get_stack_health.';
+    'Health of every configured service: version, disk space, failing health checks, last library scan (`services` ids are the valid `instance` values). Answers partially, with a `degraded` list, when a service is down. `commands` follows up trigger_search and trigger_scan: queued, running, and finished in the last 15 minutes, so a command not listed has finished. Profiles, root folders and tags: get_instance_options. `service` or `instance` checks one, without `seedingRules`. `detail: "full"` adds `permissions`, `seedingRules` ({{and: *=client; *=indexer; cleanuparr=Cleanuparr}} seed limits[[cleanuparr:  and removal rules]])[[reclaimerr|maintainerr: , {{or: reclaimerr=Reclaimerr; maintainerr=Maintainerr}} `cleanup` (what will be deleted or moved, and when),]][[suggestarr: , SuggestArr `automation` (jobs, request limits, last runs),]] and each service\'s recent warnings and errors in `logs`; check `lastSeen`, since an old line may no longer apply.[[tdarr:  `transcoding` has Tdarr\'s nodes and queue.]] API keys are never returned. Field reference: arr://docs/get_stack_health.';
 
 
 export function registerStackHealth(
@@ -611,6 +636,7 @@ export function registerStackHealth(
                 (primaryMediaServer === undefined ? '' : ` ${primaryMediaServer} is the primary media server.`) +
                 cleanupLine(result.cleanup) +
                 automationLine(result.automation) +
+                transcodeLine(result.transcoding) +
                 shownLine(result);
 
             return {

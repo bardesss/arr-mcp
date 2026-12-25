@@ -26,7 +26,8 @@ export const ServiceIdSchema = z.enum([
     'shelfmark',
     'grimmory',
     'suggestarr',
-    'tracearr'
+    'tracearr',
+    'tdarr'
 ]);
 export type ServiceId = z.infer<typeof ServiceIdSchema>;
 
@@ -313,6 +314,7 @@ export type ConfigByService = {
     grimmory: For<'grimmory', GrimmoryServiceConfig>;
     suggestarr: For<'suggestarr', KeyedServiceConfig>;
     tracearr: For<'tracearr', KeyedServiceConfig>;
+    tdarr: For<'tdarr', OptionalKeyServiceConfig>;
 };
 
 /**
@@ -481,7 +483,9 @@ const SERVICES = {
     // Single only: one SuggestArr files one stack's automated requests into one Seerr.
     suggestarr: readOnly(KeyedServiceSchema),
     // Single only: one Tracearr records every media server of a household.
-    tracearr: readOnly(KeyedServiceSchema)
+    tracearr: readOnly(KeyedServiceSchema),
+    // Single only: one Tdarr server owns the file database and every node.
+    tdarr: readOnly(OptionalKeyServiceSchema)
 } satisfies Record<ServiceId, { schema: z.ZodType; traits: ServiceTraits }>;
 
 export const serviceTraits = (type: ServiceId): ServiceTraits => SERVICES[type].traits;

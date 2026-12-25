@@ -43,6 +43,7 @@ import {
     type DiskSpaceCapable,
     type DownloadTrace,
     type DownloadTraceCapable,
+    type FilePathCapable,
     type HealthCheckCapable,
     type LogCapable,
     type RecentLogs,
@@ -115,7 +116,7 @@ type RawMovie = {
     images?: RawImage[] | null;
     added?: string | null;
     tags?: number[] | null;
-    movieFile?: { size?: number; quality?: { quality?: { name?: string } }; mediaInfo?: RawMediaInfo };
+    movieFile?: { path?: string; size?: number; quality?: { quality?: { name?: string } }; mediaInfo?: RawMediaInfo };
 };
 
 /**
@@ -153,6 +154,7 @@ export class RadarrAdapter
         LibraryMaintenanceCapable,
         CommandStatusCapable,
         ManualImportCapable,
+        FilePathCapable,
         HistoryCapable,
         DownloadTraceCapable,
         WantedCapable,
@@ -317,6 +319,11 @@ export class RadarrAdapter
     async getCalendar(range: { start: Date; end: Date }): Promise<CalendarEntry[]> {
         const movies = await this.http.get<Parameters<typeof readRadarrCalendar>[0]>(calendarPath(this.http.apiRoot, range));
         return readRadarrCalendar(movies, this.id, range);
+    }
+
+    async listFilePaths(id: string): Promise<string[]> {
+        const m = await this.http.get<RawMovie>(`/api/v3/movie/${this.numericId('movie', id)}`);
+        return m.movieFile?.path ? [m.movieFile.path] : [];
     }
 
     async getMediaDetails(id: string): Promise<MediaDetails> {

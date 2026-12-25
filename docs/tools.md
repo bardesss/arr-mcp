@@ -251,7 +251,7 @@ does have**, so an answer is never mistaken for one where it had been honoured.
 
 Every tool's name, description and schemas sit in the client's context from the
 moment it connects, before anyone has asked anything. One server in front of
-twenty-four services could spend that budget carelessly, so the bill is measured
+twenty-five services could spend that budget carelessly, so the bill is measured
 (`node scripts/measure-tool-surface.ts` prints it per stack) and capped by the
 tests:
 
@@ -637,6 +637,20 @@ there is no file or no Bazarr. Bazarr's wanted list is read whole, and a failed
 read adds Bazarr to `degraded`. Only the first Bazarr is read, as with
 Cleanuparr. An item with no id to match gaps by is `unknown`, not `ok`.
 
+With Tdarr configured, `diagnose_media` ends with a `transcode` step for a film or
+series that has a file, looked up in Tdarr by the path Radarr or Sonarr has for
+it. The step is `warning` when a file is waiting in Tdarr or failed there, and
+never `blocked`: the file is imported already, so the verdict and `certain` stay
+as they were, and the summary of a playable title carries the sentence. Waiting
+means Tdarr has not processed the file, so it may still find that it needs no
+transcode. A file being transcoded at that moment is not told apart. When Tdarr
+has no file at that path the step is `unknown` and says the file could not be
+matched, because Tdarr may mount the library somewhere else. Each file takes one
+lookup, so a series is judged on its 20 newest files, and the step says so.
+A Whisparr title is not looked up.
+
+**Unverified live** (Tdarr): a file in a state other than queued, transcoded, not required or failed.
+
 **Books.** A book never passes through the chain, so `diagnose_media` refuses one,
 including `service: "grimmory"`, before reading anything. The refusal points to
 `get_media_details` for the book and `get_stack_health` for Grimmory itself. A book
@@ -744,9 +758,9 @@ credentials runs beside `config.yaml` and imports `loadConfig`.
 `failures` carries what each service says is wrong with itself. Radarr,
 Sonarr, Whisparr, Lidarr, Prowlarr and Bazarr report their own health checks,
 NZBGet its `systemhealth` alerts (v26 and later), and Cleanuparr, Reclaimerr,
-Maintainerr, Dispatcharr, Shelfmark, SuggestArr and Tracearr their own status (see
+Maintainerr, Dispatcharr, Shelfmark, SuggestArr, Tracearr and Tdarr their own status (see
 [Dispatcharr](#dispatcharr), [Shelfmark](#shelfmark),
-[SuggestArr](#suggestarr) and [Tracearr](#tracearr) below). Grimmory reports unreachable libraries, old
+[SuggestArr](#suggestarr), [Tracearr](#tracearr) and [Tdarr](#tdarr) below). Grimmory reports unreachable libraries, old
 Bookdrop files and a newer release (see [Grimmory](#grimmory) below).
 
 Sonarr adds one of its own: a warning, from one read of its naming config, when
@@ -1066,6 +1080,33 @@ is no longer contacted. These are what Tracearr last saw, so a media server can
 be up for arr-mcp and unreachable for Tracearr.
 
 **Unverified live** (Tracearr): every finding in the table. The server it was tested on had one media server, and it was up.
+
+### Tdarr
+
+With Tdarr configured, its findings join the failing checks:
+
+| Finding | Level |
+|---|---|
+| No node is connected | warning |
+| Every node is paused | warning |
+| Files that failed to transcode, as a count | notice |
+
+At `standard` and `full`, `transcoding` holds its `nodes`, each with `paused`,
+`busyWorkers` and `transcodeWorkers` (how many it may run), and its `files`:
+
+| Field | What it counts |
+|---|---|
+| `total` | Every file Tdarr knows |
+| `queued` | Files in its transcode queue |
+| `heldBack` | Files not processed yet and not in the queue either, such as outside a library's schedule |
+| `done` | Transcoded, or found to need no transcode |
+| `failed` | The transcode failed |
+
+`heldBack` is `total` less the other three. Outside a library's schedule Tdarr
+counts none of its files as queued, so an empty queue alone does not mean
+Tdarr has finished.
+
+**Unverified live** (Tdarr): an API key, a paused, missing or second node, a busy worker, and a queue with files in it. The server it was tested on runs without authentication, has one node, and was outside its schedule.
 
 ### Dispatcharr
 

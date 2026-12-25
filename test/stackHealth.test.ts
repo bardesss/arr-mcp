@@ -167,6 +167,7 @@ describe('get_stack_health primary media server', () => {
             'seedingRules',
             'cleanup',
             'automation',
+            'transcoding',
             'cleanuparrRemovals',
             'logs',
             'degraded'

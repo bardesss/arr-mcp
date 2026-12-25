@@ -31,11 +31,11 @@ services:
     password: "…"
 ```
 
-All twenty-four service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
+All twenty-five service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
 `prowlarr`, `bazarr`, `jellyfin`, `emby`, `seerr`, `sabnzbd`, `nzbget`,
 `transmission`, `qbittorrent`, `deluge`, `plex`, `profilarr`, `cleanuparr`,
 `reclaimerr`, `maintainerr`, `dispatcharr`, `shelfmark`, `grimmory`,
-`suggestarr`, `tracearr`. Configure only what you run. Running more than one torrent
+`suggestarr`, `tracearr`, `tdarr`. Configure only what you run. Running more than one torrent
 client at once is supported; their queues merge, each item labelled with the
 client it came from.
 
@@ -529,6 +529,33 @@ server, `get_library` can filter on what nobody in the household played, and the
 `delete_media` preview says so too
 ([details](tools.md#what-nobody-in-the-household-played)).
 
+## Tdarr
+
+```yaml
+services:
+  tdarr:
+    url: http://192.168.1.20:8266
+    api_key: "tapi_…"          # only when Tdarr has authentication on
+```
+
+`url` is the Tdarr server. Its web UI port (8265) answered the same routes on
+2.86.01. Create the key in Tdarr under Tools → API Keys, and leave `api_key` out
+when Tdarr runs without authentication. Needs Tdarr 2.86.01 or newer, the oldest
+version it has been tested on. Single instance only, because one Tdarr server
+owns the file database and every node.
+
+Tdarr reads, writes and deletes its database through one route, `cruddb`.
+arr-mcp only ever sends that route `getById`, for the file counts and for one
+file at a time, and reads no settings. `permissions` is off whatever the file says.
+
+`get_stack_health` reports Tdarr's nodes and file counts
+([details](tools.md#tdarr)), and `diagnose_media` says when a title's file is
+waiting in Tdarr or failed there.
+
+**Use the same paths in Tdarr as in Radarr and Sonarr.** A file is looked up by
+the full path Radarr or Sonarr has for it. If Tdarr mounts the library somewhere
+else, `diagnose_media` says it could not match the file.
+
 ## Dispatcharr
 
 ```yaml
@@ -673,13 +700,13 @@ which instance you meant. See [writes](writes.md#with-more-than-one-instance-wri
 **Permissions are per instance**: each entry carries its own `permissions`
 block.
 
-**Fourteen services stay single.** Jellyfin, Emby and Plex because each is one
+**Fifteen services stay single.** Jellyfin, Emby and Plex because each is one
 server ([running two](#two-media-servers) is a different thing). Seerr
 because a request carries the identity of the person who made it. Whisparr
 because the one deployment that wants two is V2 beside V3 (Eros), and Eros is a
 different API with no adapter. Profilarr because it owns profile config.
 Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory,
-SuggestArr and Tracearr for the reasons in their own sections.
+SuggestArr, Tracearr and Tdarr for the reasons in their own sections.
 
 Everything else takes a list: Radarr, Sonarr, Lidarr, Bazarr, Prowlarr, SABnzbd,
 NZBGet, Transmission, qBittorrent and Deluge.
