@@ -68,6 +68,7 @@ import {
     hostsOf,
     neutralisePlexWatchState,
     redact,
+    secretParams,
     redactHosts,
     redactPlexLibraryListing,
     redactPlexSessions,
@@ -2024,6 +2025,10 @@ for (const instance of listInstances(config)) {
             // write rather than trusting a reviewer to spot it in a diff.
             if (secrets.some(s => serialised.includes(s))) {
                 console.error(`REFUSING TO WRITE ${id}/${endpoint.name}: a configured credential survived redaction`);
+                process.exit(1);
+            }
+            if (secretParams(serialised).length > 0) {
+                console.error(`REFUSING TO WRITE ${id}/${endpoint.name}: a credential in a URL survived redaction`);
                 process.exit(1);
             }
             // hostsInAuthorityPosition, not a substring check: `redact()` above

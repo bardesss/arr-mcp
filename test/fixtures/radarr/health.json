@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "source": "DownloadClientRemovesCompletedDownloadsCheck",
+    "type": "warning",
+    "message": "Download client Sabnzbd is set to remove completed downloads. This can result in downloads being removed from your client before Radarr can import them.",
+    "wikiUrl": "https://wiki.servarr.com/radarr/system#download-client-removes-completed-downloads"
+  }
+]
