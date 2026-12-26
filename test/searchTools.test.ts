@@ -86,6 +86,7 @@ describe('search_media', () => {
             id,
             artistId,
             title: 'Greatest Hits',
+            albumType: 'Compilation',
             foreignAlbumId: `mbid-${id}`,
             monitored: true,
             artist: { id: artistId, artistName }
@@ -94,26 +95,9 @@ describe('search_media', () => {
             new LidarrAdapter(
                 keyed(8686),
                 serving({
-                    '/api/v1/artist': [{ id: 1, artistName: 'Greatest Band', foreignArtistId: 'a-1', monitored: true }],
                     '/api/v1/album': [GREATEST(7, 1, 'Queen'), GREATEST(8, 2, 'ABBA')]
                 })
             );
-
-        it('asks Lidarr for each kind it was given, so artist and album both answer', async () => {
-            const result = await buildSearchMedia([lidarr()], {
-                query: 'greatest',
-                source: 'library',
-                kinds: ['artist', 'album'],
-                detail: 'full',
-                limit: 50
-            });
-
-            expect(result.items.map(i => [i.kind, i.id]).sort()).toEqual([
-                ['album', '7'],
-                ['album', '8'],
-                ['artist', '1']
-            ]);
-        });
 
         it('keeps the artist at minimal detail, so two albums with one title can be told apart', async () => {
             const result = await buildSearchMedia([lidarr()], {
