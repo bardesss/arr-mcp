@@ -65,6 +65,15 @@ describe('service lists', () => {
     for (const name of NAMES) expect(text).toMatch(new RegExp(`\\b${name}\\b`));
   });
 
+  it('CONTRIBUTING says once for every service who tests it, and the README counts the contributors', () => {
+    const table = /### Who tests which service\r?\n([\s\S]*?)\r?\n### /.exec(read('CONTRIBUTING.md'))?.[1] ?? '';
+    const rows = [...table.matchAll(/^\| ([^|]+) \| (maintainer|contributors) \| [^|]+ \|\r?$/gm)];
+    expect(rows.map(r => r[1]).sort()).toEqual([...NAMES].sort());
+    const words: Record<number, string> = { 8: 'Eight', 9: 'Nine', 10: 'Ten', 11: 'Eleven', 12: 'Twelve' };
+    const contributed = rows.filter(r => r[2] === 'contributors').length;
+    expect(read('README.md')).toContain(`**${words[contributed] ?? contributed} of the twenty-four services depend on contributors`);
+  });
+
   it('server.json gives the current tool count', () => {
     const { description } = JSON.parse(read('server.json')) as { description: string };
     expect(description).toContain(`${TOOL_NAMES.length} tools`);

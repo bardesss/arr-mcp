@@ -17,6 +17,48 @@ tool, without recording anything.
 
 ## Testing, no code needed
 
+### Who tests which service
+
+I can only test what I run. For every other service, the tests rest on a
+contributor's or volunteer's live instance, and a new upstream version stays
+unchecked until someone who runs it reports back. If you run one of those,
+"it worked on version X" in an issue is the most useful report there is.
+
+| Service | Tested by | Last checked live on |
+| --- | --- | --- |
+| Radarr | maintainer | 7.1.2 |
+| Sonarr | maintainer | 4.0.20 |
+| Lidarr | maintainer | 3.1.6 |
+| Prowlarr | maintainer | 3.2.1 |
+| Bazarr | maintainer | 1.6.3 |
+| Jellyfin | maintainer | 12.4.0 |
+| Seerr | maintainer | 3.5.2 |
+| SABnzbd | maintainer | 5.2.0 |
+| Transmission | maintainer | 4.1.5 |
+| Profilarr | maintainer | 2.3.1 |
+| Dispatcharr | maintainer | 0.35.1 |
+| Shelfmark | maintainer | 1.9.1 |
+| Grimmory | maintainer | 3.5.0 |
+| Tracearr | maintainer | 3.4.0 |
+| Plex | contributors | 1.43.3 |
+| Emby | contributors | 4.10.2.0 |
+| NZBGet | contributors | 26.3 |
+| Deluge | contributors | 2.2.0 |
+| qBittorrent | contributors | 5.2.3, login and health only |
+| Whisparr | contributors | 2.2.0 |
+| Cleanuparr | contributors | 2.11.0 |
+| Reclaimerr | contributors | 0.6.5 |
+| Maintainerr | contributors | 3.33.0 |
+| SuggestArr | contributors | its API reports no version |
+
+For the maintainer's services, a check is `npm run integration`: every read, and
+the writes as dry runs. Real writes are proven one at a time, and
+[docs/writes.md](docs/writes.md#not-yet-run-against-a-live-service) lists the
+paths, on any service, that have never run live. Update the version here in the
+pull request that checks a newer one.
+
+### Where testing helps most
+
 If you run one of these, the most useful thing you can do is point arr-mcp at
 it and tell me what happened. Please only test a service you actually run:
 a report from a real instance is worth more than one from a stack set up for
@@ -299,7 +341,7 @@ service in no slot at all is a different product.
 - **Plex: more testers.** The adapter has shipped. Its nine read endpoints
   were captured from a volunteer's live 1.43.3.10896 and are contracted in
   `test/contract.test.ts`; `trigger_scan` and `fix_metadata` have run on live
-  servers. The maintainer does not run Plex, so coverage is two servers' worth.
+  servers, so coverage is two servers' worth.
   Testers on a different version or library shape are welcome, particularly
   for the managed-user-token case `docs/tools.md` flags as unconfirmed.
 
@@ -393,11 +435,9 @@ Anything not named here is undecided rather than refused. Ask in an issue and it
 gets held against the four checks above, which is cheaper for everyone than
 finding out afterwards.
 
-**You will have to test it yourself, properly.** The maintainer runs neither
-Lidarr, Plex, qBittorrent nor Cleanuparr; their fixtures came from contributors'
-and volunteers' live instances, and what is still unproven live is listed in
-[docs/writes.md](docs/writes.md#not-yet-run-against-a-live-service). Whichever
-service you take on, your testing is the only testing it gets before it ships.
+**You will have to test it yourself, properly.** Unless the maintainer runs the
+service ([who tests which service](#who-tests-which-service)), your testing is
+the only testing it gets before it ships.
 
 Concretely: run it against your own live instance, say in the pull request what
 you tested and against which version, and capture fixtures from the real service
