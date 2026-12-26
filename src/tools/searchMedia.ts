@@ -67,7 +67,17 @@ export type GetSearchResult = {
 const project = (h: SearchHit, detail: DetailLevel): SearchHit => {
     if (detail === 'full') return withoutDisplay(h);
     if (detail === 'minimal') {
-        return { service: h.service, source: h.source, kind: h.kind, id: h.id, title: h.title, ids: h.ids };
+        // An album keeps its artist: two albums can share a title ("Greatest
+        // Hits"), and the artist is what tells them apart without an id lookup.
+        return {
+            service: h.service,
+            source: h.source,
+            kind: h.kind,
+            id: h.id,
+            title: h.title,
+            ids: h.ids,
+            ...(h.kind === 'album' && h.artist !== undefined ? { artist: h.artist } : {})
+        };
     }
     const { seeders: _s, publishDate: _p, display: _d, ...rest } = h;
     return rest;
