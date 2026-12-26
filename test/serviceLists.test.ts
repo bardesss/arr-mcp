@@ -29,6 +29,7 @@ const DISPLAY: Record<ServiceId, string> = {
   grimmory: 'Grimmory',
   suggestarr: 'SuggestArr',
   tracearr: 'Tracearr',
+  tdarr: 'Tdarr',
 };
 const NAMES = Object.values(DISPLAY);
 

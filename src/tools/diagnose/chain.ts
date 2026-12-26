@@ -19,14 +19,15 @@ import type {
     RequestStatus,
     ScanState,
     DownloadStrikes,
-    SubtitleGap
+    SubtitleGap,
+    TranscodeState
 } from '../../services/types.ts';
 import { removalSentence, upcomingSentence } from '../cleanupStatus.ts';
 import { originSentence } from '../../services/suggestarr.ts';
 import { importFailing, importStepFor, needsMapping, orphanImportStepFor, retriedImportStepFor } from '../importStep.ts';
 import { instanceArgs } from '../resolveInstance.ts';
 
-type Stage = 'resolve' | 'request' | 'managed' | 'file' | 'queue' | 'indexers' | 'library' | 'scan' | 'subtitles';
+type Stage = 'resolve' | 'request' | 'managed' | 'file' | 'queue' | 'indexers' | 'library' | 'scan' | 'subtitles' | 'transcode';
 /** `warning` is worth a look but blocks nothing. */
 type StepStatus = 'ok' | 'warning' | 'blocked' | 'unknown' | 'skipped';
 
@@ -104,6 +105,12 @@ export type Evidence = {
      * for an item with a file. null: not configured. undefined: could not look.
      */
     subtitles?: { gaps: SubtitleGap[]; service: string } | null | undefined;
+    /**
+     * Where the item's newest files stand with Tdarr, one entry per file looked
+     * up; `unmatched` is a path Tdarr has no file at. `files` counts every file
+     * the *arr has. null: not configured. undefined: could not look.
+     */
+    transcodes?: { service: string; files: number; states: (TranscodeState | 'unmatched')[] } | null | undefined;
     /** Reclaimerr's view of this title: candidates, protections, removals. null: not configured. */
     cleanup?: CleanupStatus | null | undefined;
     /** The cleanup service that was configured but could not be read, so a missing file's cause is unknown. */
@@ -1262,6 +1269,54 @@ function subtitleStep(ev: Evidence, item: MergedItem): { step: Step; sentence: s
     return { step: { stage: 'subtitles', service, status: 'warning', detail: sentence }, sentence, next };
 }
 
+/**
+ * Where the item's files stand with Tdarr. Never `blocked`: Tdarr works on
+ * files the *arr has imported, and those play whether or not it is done.
+ * Absent without Tdarr, so a stack that has none reads as it always did.
+ */
+function transcodeStep(ev: Evidence, item: MergedItem): { step: Step; sentence: string } | undefined {
+    const read = ev.transcodes;
+    if (read === null) return undefined;
+    const none = (step: Step) => ({ step, sentence: '' });
+    if (read === undefined) {
+        return none({ stage: 'transcode', status: 'unknown', detail: 'Whether a transcode is waiting or failed could not be checked.' });
+    }
+    const { service, files, states } = read;
+    if (item.kind === 'artist') return none(SKIPPED('transcode', `Music is not looked up in ${service}.`));
+    if (item.acquisition?.hasFile !== true) return none(SKIPPED('transcode', 'No file on disk, so there is nothing to transcode yet.'));
+    if (states.length === 0) return none({ stage: 'transcode', service, status: 'unknown', detail: `${item.acquisition.service} gave no file path to look up in ${service}.` });
+
+    const count = (s: (typeof states)[number]): number => states.filter(x => x === s).length;
+    const [waiting, failed, unmatched, unknown] = [count('waiting'), count('failed'), count('unmatched'), count('unknown')];
+    const arr = item.acquisition.service;
+    const mismatch = `${service} may see the library under another path than ${arr}, or not cover it`;
+    let detail: string;
+    if (item.kind === 'movie') {
+        detail =
+            failed > 0
+                ? `${service} failed to transcode its file; the report in ${service} says why.`
+                : waiting > 0
+                  ? `Its file is waiting in ${service}, which has not processed it yet.`
+                  : unmatched > 0
+                    ? `Its file could not be matched in ${service}, so whether a transcode is waiting is not known: ${mismatch}.`
+                    : unknown > 0
+                      ? `${service} has its file in a state arr-mcp does not know.`
+                      : `${service} is done with its file.`;
+    } else {
+        const parts = [
+            ...(failed > 0 ? [`${failed} failed to transcode`] : []),
+            ...(waiting > 0 ? [`${waiting} waiting to be processed`] : []),
+            ...(unmatched > 0 ? [`${unmatched} could not be matched (${mismatch})`] : []),
+            ...(unknown > 0 ? [`${unknown} in a state arr-mcp does not know`] : [])
+        ];
+        const scope = states.length < files ? `the newest ${states.length} of its ${files} files` : `its ${files} file(s)`;
+        detail = parts.length === 0 ? `${service} is done with ${scope}.` : `Of ${scope}, in ${service}: ${parts.join(', ')}.`;
+    }
+    const status: StepStatus = failed + waiting > 0 ? 'warning' : unmatched + unknown > 0 ? 'unknown' : 'ok';
+    // In the summary as well, since not every client shows the steps.
+    return { step: { stage: 'transcode', service, status, detail }, sentence: status === 'ok' ? '' : detail };
+}
+
 const REMEDIES: Partial<Record<Stage, string>> = {
     resolve: 'Try search_media, which also looks at what you do not have yet, or request it through Seerr.',
     request: 'Approve or re-submit the request in Seerr.',
@@ -1600,6 +1655,8 @@ export function buildChain(query: string, ev: Evidence, byWords: boolean): Diagn
     steps.push(scanStep(ev));
     const subtitles = subtitleStep(ev, item);
     steps.push(subtitles.step);
+    const transcode = transcodeStep(ev, item);
+    if (transcode !== undefined) steps.push(transcode.step);
 
     const byStage = new Map(steps.map(s => [s.stage, s]));
     const isBlocked = (s: Stage): boolean => byStage.get(s)?.status === 'blocked';
@@ -1758,7 +1815,7 @@ export function buildChain(query: string, ev: Evidence, byWords: boolean): Diagn
             // stands, and the call only fetches the subtitles it notes.
             verdict: {
                 stage: 'playable',
-                summary: `${summary}${subtitles.sentence === '' ? '' : ` ${subtitles.sentence}`}`,
+                summary: [summary, subtitles.sentence, transcode?.sentence ?? ''].filter(s => s !== '').join(' '),
                 ...withSteps(subtitles.next),
                 certain
             },

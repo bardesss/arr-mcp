@@ -250,6 +250,17 @@ export const CATALOG: readonly CatalogEntry[] = [
         }
     },
     {
+        type: 'tdarr',
+        port: 8266,
+        containerNames: ['tdarr'],
+        // `status: good` alone says little; the build fields beside it are what name it.
+        path: '/api/v2/status',
+        identify: r => {
+            const o = jsonObject(r);
+            return o !== undefined && o.status === 'good' && nonEmptyString(o.version) && ['isProduction', 'buildDate', 'uptime'].every(k => Object.hasOwn(o, k)) ? matched(o.version) : undefined;
+        }
+    },
+    {
         type: 'dispatcharr',
         port: 9191,
         containerNames: ['dispatcharr'],

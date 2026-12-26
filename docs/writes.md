@@ -395,6 +395,8 @@ exercise. Where the tool has its own section, the same path carries an
 | `get_library` | `tracearr` | Household plays on Plex and Emby, with two media servers, and on a history older than a few months | The live Tracearr watches one Jellyfin since October 2026 |
 | `get_playback` | `tracearr` | `scope: "transcodes"` for a Plex or Emby user, and a history longer than one page | The live Tracearr watches one Jellyfin and held 79 plays |
 | `get_stack_health` | `tracearr` | A media server reported `down` or `unknown`, one switched to historical, and no server at all | The live Tracearr has one media server and it was up; the states are read from Tracearr's source |
+| `get_stack_health` | `tdarr` | An API key, a paused, missing or second node, a busy worker, and a queue with files in it | The live Tdarr runs without authentication, has one node, and was outside its schedule at capture |
+| `diagnose_media` | `tdarr` | A file in a state other than queued, transcoded, not required or failed | The live Tdarr had no other |
 | `get_stack_health` | `suggestarr` | Skipping the delivery-queue read for a key that is not an administrator | Only an administrator key has met a live SuggestArr, so the 403 the gate assumes was never seen |
 | `get_queue` | `cleanuparr` | Seeding rules for a Transmission or Deluge client | Only hand-written fixtures; the one tester runs qBittorrent |
 | `grab_release` | `shelfmark` | The default grab, with no release named | Mock-only; the live Shelfmark has not been asked for one |

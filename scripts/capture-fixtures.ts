@@ -1559,6 +1559,20 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'watched-movies', path: '/api/v2/public/watched-media?media_type=movie&min_state=partial&pageSize=3', anonymise: anonymiseTracearrPlayed },
         { name: 'watched-episodes', path: '/api/v2/public/watched-media?media_type=episode&min_state=partial&pageSize=3', anonymise: anonymiseTracearrPlayed }
     ],
+    // Reads only: every cruddb body here is `getById`, or `getAll` to find one file per state.
+    tdarr: [
+        { name: 'status', path: '/api/v2/status' },
+        { name: 'nodes', path: '/api/v2/get-nodes', anonymise: anonymiseTdarrNodes },
+        { name: 'statistics', path: '/api/v2/cruddb', body: tdarrRead('StatisticsJSONDB', 'statistics'), anonymise: anonymiseTdarrStatistics },
+        ...(
+            [
+                ['file-queued', 'Queued'],
+                ['file-success', 'Transcode success'],
+                ['file-not-required', 'Not required'],
+                ['file-error', 'Transcode error']
+            ] as const
+        ).map(([name, state]) => ({ name, fetch: (http: ServiceHttp) => tdarrFile(http, state), anonymise: anonymiseTdarrFile }))
+    ],
     dispatcharr: [
         { name: 'version', path: '/api/core/version/' },
         // Scrubbed in lib/dispatcharrCapture.ts: these bodies hold IPTV provider credentials.
@@ -1726,6 +1740,48 @@ function anonymiseTracearrHistory(body: unknown): unknown {
         })),
         meta: { nextCursor: null }
     };
+}
+
+function tdarrRead(collection: string, docID: string): unknown {
+    return { data: { collection, mode: 'getById', docID } };
+}
+
+/** Every file with its state: a large answer, so it is read once for the four file fixtures. */
+let tdarrFiles: Promise<Row[]> | undefined;
+async function tdarrFile(http: ServiceHttp, state: string): Promise<{ path: string; body: unknown } | undefined> {
+    const path = '/api/v2/cruddb';
+    tdarrFiles ??= http
+        .post<Row[] | Record<string, Row>>(path, { data: { collection: 'FileJSONDB', mode: 'getAll' } }, false, { timeoutMs: 60_000 })
+        .then(all => Object.values(all));
+    const hit = (await tdarrFiles).find(f => f.TranscodeDecisionMaker === state);
+    return hit === undefined ? undefined : { path, body: await http.post<unknown>(path, tdarrRead('FileJSONDB', String(hit._id))) };
+}
+
+/** A node carries its whole config (API key, paths, addresses) and its processes; none of that is read, so none is kept. */
+function anonymiseTdarrNodes(body: unknown): unknown {
+    return Object.fromEntries(
+        Object.values(body as Record<string, Row>).map((node, i) => {
+            const { config: _config, processes: _processes, ...rest } = node;
+            return [`node${i + 1}`, { ...rest, _id: `node${i + 1}`, nodeName: `Node ${i + 1}`, remoteAddress: '' }];
+        })
+    );
+}
+
+/** The warning names the owner's libraries. */
+function anonymiseTdarrStatistics(body: unknown): unknown {
+    return { ...(body as Row), processWarning: '' };
+}
+
+/**
+ * The path is the id, so it is replaced. Only the flat fields are kept: the
+ * nested ones are probe data and file times, and a transcoded file carries a
+ * copy of the original's record there, real path included.
+ */
+function anonymiseTdarrFile(body: unknown): unknown {
+    const rest = Object.fromEntries(Object.entries(body as Row).filter(([k, v]) => k !== 'history' && (v === null || typeof v !== 'object')));
+    const name = 'Some.Show.S01E01.1080p.WEB-DL';
+    const path = `/media/tv/Some Show/Season 01/${name}.mkv`;
+    return { ...rest, _id: path, file: path, fileNameWithoutExtension: name, DB: 'library1', footprintId: 'footprint1' };
 }
 
 /** SuggestArr names the media server's users; the ids and names become stand-ins, kept apart by first sight. */
@@ -1918,7 +1974,7 @@ function strategyFor(id: ServiceId, service: NonNullable<Config['services'][Serv
         const g = service as { url: string; timeout_ms: number; username: string; password: string };
         return grimmorySession({ id, url: g.url, timeoutMs: g.timeout_ms, username: g.username, password: g.password });
     }
-    if ((id === 'shelfmark' || id === 'maintainerr') && (service as { api_key?: string }).api_key === undefined) return noAuth;
+    if ((id === 'shelfmark' || id === 'maintainerr' || id === 'tdarr') && (service as { api_key?: string }).api_key === undefined) return noAuth;
     const key = (service as { api_key: string }).api_key;
     if (id === 'jellyfin' || id === 'emby') return embyToken(key, (id === 'emby' ? EMBY : JELLYFIN).apiKeys);
     if (id === 'plex') return plexToken(key);

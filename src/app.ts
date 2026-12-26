@@ -111,6 +111,7 @@ const ROLES: readonly (readonly [ServiceId, string])[] = [
     ['maintainerr', 'Maintainerr cleanup'],
     ['suggestarr', 'SuggestArr automated requests'],
     ['tracearr', 'Tracearr play tracking'],
+    ['tdarr', 'Tdarr transcoding'],
     ['dispatcharr', 'Dispatcharr live TV']
 ];
 

@@ -2029,6 +2029,46 @@ export const hasArtistMonitor = (a: ServiceAdapter): a is ServiceAdapter & Artis
     typeof (a as Partial<ArtistMonitorCapable>).listArtistMonitorPolicies === 'function' &&
     typeof (a as Partial<ArtistMonitorCapable>).setArtistMonitorPolicy === 'function';
 
+/**
+ * Where one file stands with a transcoder. `waiting` is not processed yet,
+ * which may still end in no transcode; `unknown` is a state arr-mcp has no name for.
+ */
+export type TranscodeState = 'waiting' | 'done' | 'failed' | 'unknown';
+
+export type TranscodeOverview = {
+    service: string;
+    nodes: {
+        name: string; // fenced
+        paused: boolean;
+        busyWorkers: number;
+        /** CPU and GPU transcode workers the node may run. */
+        transcodeWorkers: number;
+    }[];
+    /** `heldBack` is every file in none of the other three: not in the queue, and not processed either. */
+    files: { total: number; queued: number; heldBack: number; done: number; failed: number };
+};
+
+export interface TranscodeCapable {
+    readTranscodeOverview(): Promise<TranscodeOverview>;
+    /** By the file's full path, unfenced. `undefined`: the transcoder has no file at that path. */
+    readTranscodeState(path: string): Promise<TranscodeState | undefined>;
+}
+
+export const hasTranscodes = (a: ServiceAdapter): a is ServiceAdapter & TranscodeCapable =>
+    typeof (a as Partial<TranscodeCapable>).readTranscodeState === 'function';
+
+export interface FilePathCapable {
+    /**
+     * The full path of every file of one film or series, newest first. **Raw,
+     * not fenced**: another service is asked about the path, and a fenced one
+     * matches nothing. It must not reach tool output.
+     */
+    listFilePaths(id: string): Promise<string[]>;
+}
+
+export const hasFilePaths = (a: ServiceAdapter): a is ServiceAdapter & FilePathCapable =>
+    typeof (a as Partial<FilePathCapable>).listFilePaths === 'function';
+
 /** One file on disk. `sizeBytes` is omitted when Sonarr did not report one:
  *  a preview saying "0 bytes" would read as "nothing to lose". */
 export type EpisodeFile = { id: number; season: number; sizeBytes?: number };

@@ -74,6 +74,7 @@ const healthy = (over: EvidenceOverride = {}): Evidence => {
         scanCapable: true,
         cleanuparr: null,
         subtitles: null,
+        transcodes: null,
         libraryDegraded: [],
         degraded: [],
         arrs: ['lidarr', 'radarr', 'sonarr'],

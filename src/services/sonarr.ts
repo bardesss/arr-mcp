@@ -72,6 +72,7 @@ import {
     type DeleteMediaOptions,
     type EpisodeFile,
     type EpisodeFileCapable,
+    type FilePathCapable,
     type MediaAddCapable,
     type ImportCandidate,
     type ImportMapping,
@@ -156,7 +157,7 @@ type RawEpisode = {
     episodeFileId?: number;
 };
 
-type RawEpisodeFile = { id?: number; seasonNumber?: number; size?: number };
+type RawEpisodeFile = { id?: number; seasonNumber?: number; size?: number; path?: string; dateAdded?: string };
 
 /**
  * The task that rescans the series library, confirmed against a live Sonarr
@@ -194,6 +195,7 @@ export class SonarrAdapter
         EpisodeRemapCapable,
         MonitoringCapable,
         EpisodeFileCapable,
+        FilePathCapable,
         HistoryCapable,
         DownloadTraceCapable,
         WantedCapable,
@@ -408,6 +410,14 @@ export class SonarrAdapter
                 season: f.seasonNumber ?? 0,
                 ...(f.size === undefined ? {} : { sizeBytes: f.size })
             }));
+    }
+
+    async listFilePaths(seriesId: string): Promise<string[]> {
+        const files = await this.http.getArray<RawEpisodeFile>(`/api/v3/episodefile?seriesId=${this.numericId('series', seriesId)}`);
+        return files
+            .filter((f): f is RawEpisodeFile & { path: string } => typeof f.path === 'string' && f.path !== '')
+            .sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''))
+            .map(f => f.path);
     }
 
     /** Bulk, in one call. An empty list issues nothing: a delete with no ids is

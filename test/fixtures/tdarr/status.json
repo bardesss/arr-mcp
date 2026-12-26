@@ -1,0 +1,9 @@
+{
+  "status": "good",
+  "isProduction": true,
+  "os": "linux",
+  "version": "2.86.01",
+  "buildDate": "2026_08_05T06_27_22z",
+  "uptime": 68542,
+  "serverEngine": "rust"
+}

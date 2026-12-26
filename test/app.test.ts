@@ -691,7 +691,8 @@ describe('what the server says about itself at initialize', () => {
         transmission: 'Transmission', qbittorrent: 'qBittorrent', deluge: 'Deluge', plex: 'Plex', profilarr: 'Profilarr',
         cleanuparr: 'Cleanuparr', reclaimerr: 'Reclaimerr', maintainerr: 'Maintainerr', dispatcharr: 'Dispatcharr', shelfmark: 'Shelfmark', grimmory: 'Grimmory',
         suggestarr: 'SuggestArr',
-        tracearr: 'Tracearr'
+        tracearr: 'Tracearr',
+        tdarr: 'Tdarr'
     };
 
     it('names every service arr-mcp has an adapter for', async () => {
