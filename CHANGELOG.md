@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.11.4](https://github.com/bardesss/arr-mcp/compare/v2.11.3...v2.11.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* keep the artist on minimal album results in search_media ([#778](https://github.com/bardesss/arr-mcp/issues/778)) ([e5efa29](https://github.com/bardesss/arr-mcp/commit/e5efa29dd8fa1b8d456348f77eecc50f4d0f5206))
+
 ## [2.11.3](https://github.com/bardesss/arr-mcp/compare/v2.11.2...v2.11.3) (2026-12-26)
 
 
