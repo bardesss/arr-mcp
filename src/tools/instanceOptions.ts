@@ -7,6 +7,8 @@ import { humanBytes } from '../core/disks.ts';
 import { READ_ONLY, listText, toolInput } from '../core/shape.ts';
 import { hasMediaAdd, type ServiceAdapter } from '../services/types.ts';
 import { INSTANCE_PARAM_DESCRIPTION } from './resolveInstance.ts';
+import { automationQualities, hasSonarrAutomation } from '../services/sonarrAutomation.ts';
+import { fenceText } from '../core/fence.ts';
 
 /**
  * The values `add_media` and `update_media` refuse to guess at. Paths and tag
@@ -26,6 +28,10 @@ type InstanceOptions = {
      */
     rootFolders: { path: string; freeSpaceBytes?: number; unmappedFolders?: string[] }[];
     tags: string[];
+    automation?: {
+        profiles: { id: number | undefined; name: string; qualities: string[]; upgradeAllowed: boolean | undefined; minFormatScore: number | undefined }[];
+        indexers: { id: number; name: string; enableRss: boolean; enableAutomaticSearch: boolean; enableInteractiveSearch: boolean; supportsRss: boolean }[];
+    };
 };
 
 type AdapterFilter = { service?: ServiceId | undefined; instance?: string | undefined };
@@ -65,7 +71,8 @@ export function selectAdapters<T extends ServiceAdapter>(adapters: readonly T[],
 export async function buildInstanceOptions(
     adapters: readonly ServiceAdapter[],
     filter: AdapterFilter,
-    markDegraded: (id: string) => void
+    markDegraded: (id: string) => void,
+    automation = false
 ): Promise<InstanceOptions[]> {
     const rows = await Promise.all(
         selectAdapters(adapters, filter).filter(hasMediaAdd).map(async adapter => {
@@ -75,9 +82,23 @@ export async function buildInstanceOptions(
                     adapter.listRootFolders(),
                     adapter.listTags()
                 ]);
+                const options = automation && adapter.type === 'sonarr' && hasSonarrAutomation(adapter) ?
+                    await adapter.readAutomationOptions() : undefined;
+                const safe = (text: string) => fenceText(text, { service: adapter.id, field: 'automation' });
                 return [
                     {
                         instance: adapter.id,
+                        ...(options === undefined ? {} : { automation: {
+                            profiles: options.profiles.map(p => ({
+                                id: p.id, name: safe(p.name ?? ''), qualities: automationQualities(p.items ?? []).map(safe),
+                                upgradeAllowed: p.upgradeAllowed, minFormatScore: p.minFormatScore
+                            })),
+                            indexers: options.indexers.map(i => ({
+                                id: i.id, name: safe(i.name ?? ''), enableRss: i.enableRss,
+                                enableAutomaticSearch: i.enableAutomaticSearch, enableInteractiveSearch: i.enableInteractiveSearch,
+                                supportsRss: i.supportsRss
+                            }))
+                        } }),
                         qualityProfiles: profiles.map(p => ({ id: p.id, name: p.display })),
                         rootFolders: folders.map(f => ({
                             path: f.display,
@@ -99,7 +120,8 @@ export async function buildInstanceOptions(
 
 const GetInstanceOptionsInput = toolInput({
     service: serviceOf(['radarr', 'sonarr', 'whisparr', 'lidarr']).optional(),
-    instance: z.string().optional().describe(INSTANCE_PARAM_DESCRIPTION)
+    instance: z.string().optional().describe(INSTANCE_PARAM_DESCRIPTION),
+    automation: z.boolean().default(false).describe('[[sonarr: Include Sonarr quality names and safe indexer ids/RSS flags for update_media automation.]]')
 });
 
 const GetInstanceOptionsOutput = z.looseObject({
@@ -116,7 +138,8 @@ const folderText = (f: InstanceOptions['rootFolders'][number]): string => {
 };
 
 const optionsLine = (o: InstanceOptions): string =>
-    `${o.instance} (profiles: ${o.qualityProfiles.map(p => `${p.name} (${p.id})`).join(', ') || 'none'}; root folders: ${o.rootFolders.map(folderText).join(', ') || 'none'}; tags: ${o.tags.join(', ') || 'none'})`;
+    `${o.instance} (profiles: ${o.qualityProfiles.map(p => `${p.name} (${p.id})`).join(', ') || 'none'}; root folders: ${o.rootFolders.map(folderText).join(', ') || 'none'}; tags: ${o.tags.join(', ') || 'none'})` +
+    (o.automation === undefined ? '' : `; automation qualities: ${o.automation.profiles.map(p => `${p.name} (${p.id}): ${p.qualities.join(', ')}`).join('; ')}; indexers: ${o.automation.indexers.map(i => `${i.name} (${i.id}), RSS ${i.enableRss ? 'on' : 'off'}, RSS supported ${i.supportsRss}`).join('; ')}`);
 
 export function registerGetInstanceOptions(server: McpServer, adapters: readonly ServiceAdapter[]): void {
     server.registerTool(
@@ -129,11 +152,11 @@ export function registerGetInstanceOptions(server: McpServer, adapters: readonly
             inputSchema: GetInstanceOptionsInput,
             outputSchema: GetInstanceOptionsOutput
         },
-        async ({ service, instance }) => {
+        async ({ service, instance, automation }) => {
             const degraded: string[] = [];
             const items = await buildInstanceOptions(adapters, { service, instance }, id => {
                 if (!degraded.includes(id)) degraded.push(id);
-            });
+            }, automation);
             const summary = `${items.length} instance(s)${degraded.length === 0 ? '' : `; unavailable: ${degraded.join(', ')}`}.`;
             return {
                 content: [{ type: 'text', text: listText(summary, items.map(optionsLine), line => line) }],
