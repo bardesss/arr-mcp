@@ -22,8 +22,8 @@
     "State": "Idle",
     "Id": "241d4fcb19a1d557ee62428e411da609",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:55.5251713Z",
-      "EndTimeUtc": "2026-08-05T09:03:55.747696Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.3837984Z",
+      "EndTimeUtc": "2026-12-25T14:26:33.6829803Z",
       "Status": "Completed",
       "Name": "Cache-map opschonen",
       "Key": "DeleteCacheFiles",
@@ -77,34 +77,12 @@
     "Key": "CPBIntroSkipperCleanCache"
   },
   {
-    "Name": "Collecties en afspeellijsten opruimen",
-    "State": "Idle",
-    "Id": "3a025083141d3c17dd96d5f9b951287b",
-    "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-02T09:00:56.3920378Z",
-      "EndTimeUtc": "2026-08-02T09:00:56.5079437Z",
-      "Status": "Completed",
-      "Name": "Collecties en afspeellijsten opruimen",
-      "Key": "CleanCollectionsAndPlaylists",
-      "Id": "3a025083141d3c17dd96d5f9b951287b"
-    },
-    "Triggers": [
-      {
-        "Type": "StartupTrigger"
-      }
-    ],
-    "Description": "Verwijdert niet langer bestaande items uit collecties en afspeellijsten.",
-    "Category": "Onderhoud",
-    "IsHidden": false,
-    "Key": "CleanCollectionsAndPlaylists"
-  },
-  {
     "Name": "Database optimaliseren",
     "State": "Idle",
     "Id": "31de9ce83b9223d338c77b1a635e144b",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T15:14:05.4291009Z",
-      "EndTimeUtc": "2026-08-05T15:14:06.1610701Z",
+      "StartTimeUtc": "2026-12-26T02:49:54.6593285Z",
+      "EndTimeUtc": "2026-12-26T02:49:55.4074874Z",
       "Status": "Completed",
       "Name": "Database optimaliseren",
       "Key": "OptimizeDatabaseTask",
@@ -126,8 +104,8 @@
     "State": "Idle",
     "Id": "eed9a58097ab2f196265820308ec2e1c",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-04T22:00:00.0000107Z",
-      "EndTimeUtc": "2026-08-04T22:00:01.7486871Z",
+      "StartTimeUtc": "2026-12-25T23:00:00.0001026Z",
+      "EndTimeUtc": "2026-12-25T23:00:02.6741683Z",
       "Status": "Completed",
       "Name": "Detect and Analyze Media Segments",
       "Key": "IntroSkipperDetectSegmentsTask",
@@ -159,8 +137,8 @@
     "State": "Idle",
     "Id": "ec2f221fd8e7706b3d3afd2c4591b4d7",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:55.5251713Z",
-      "EndTimeUtc": "2026-08-05T09:03:55.9940166Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.398425Z",
+      "EndTimeUtc": "2026-12-25T14:26:33.797177Z",
       "Status": "Completed",
       "Name": "Geluidsnormalisatie",
       "Key": "AudioNormalization",
@@ -182,8 +160,8 @@
     "State": "Idle",
     "Id": "4e6637c832ed644d1af3370a2506e80a",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T00:00:00.0012155Z",
-      "EndTimeUtc": "2026-08-05T00:00:00.8509712Z",
+      "StartTimeUtc": "2026-12-26T01:00:00.0007024Z",
+      "EndTimeUtc": "2026-12-26T01:00:00.7569413Z",
       "Status": "Completed",
       "Name": "Hoofdstukafbeeldingen uitpakken",
       "Key": "RefreshChapterImages",
@@ -210,6 +188,29 @@
     "Category": "Trakt",
     "IsHidden": false,
     "Key": "TraktSyncFromTraktTask"
+  },
+  {
+    "Name": "Kanalen vernieuwen",
+    "State": "Idle",
+    "Id": "0c9ee3a88fc15547c6852205480da1fd",
+    "LastExecutionResult": {
+      "StartTimeUtc": "2026-12-25T14:26:33.3841698Z",
+      "EndTimeUtc": "2026-12-25T14:26:33.5418479Z",
+      "Status": "Completed",
+      "Name": "Kanalen vernieuwen",
+      "Key": "RefreshInternetChannels",
+      "Id": "0c9ee3a88fc15547c6852205480da1fd"
+    },
+    "Triggers": [
+      {
+        "Type": "IntervalTrigger",
+        "IntervalTicks": 864000000000
+      }
+    ],
+    "Description": "Vernieuwt informatie van internetkanalen.",
+    "Category": "Internetkanalen",
+    "IsHidden": true,
+    "Key": "RefreshInternetChannels"
   },
   {
     "Name": "Keyframes uitpakken",
@@ -244,8 +245,8 @@
     "State": "Idle",
     "Id": "1c8ede62c521bea0bf851344f5b8ca40",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:55.5255699Z",
-      "EndTimeUtc": "2026-08-05T09:03:55.526312Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.3837783Z",
+      "EndTimeUtc": "2026-12-25T14:26:33.4697744Z",
       "Status": "Completed",
       "Name": "Logboekmap opschonen",
       "Key": "CleanLogFiles",
@@ -267,8 +268,8 @@
     "State": "Idle",
     "Id": "7738148ffcd07979c7ceb148e06b3aed",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:06:58.6303663Z",
-      "EndTimeUtc": "2026-08-05T09:07:11.0177471Z",
+      "StartTimeUtc": "2026-12-26T02:34:39.5729622Z",
+      "EndTimeUtc": "2026-12-26T02:35:24.9434532Z",
       "Status": "Completed",
       "Name": "Mediabibliotheek scannen",
       "Key": "RefreshLibrary",
@@ -290,8 +291,8 @@
     "State": "Idle",
     "Id": "26649fe0aad57557245351f220da916c",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:55.6404562Z",
-      "EndTimeUtc": "2026-08-05T09:03:56.7397729Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.3844167Z",
+      "EndTimeUtc": "2026-12-25T14:27:13.8882294Z",
       "Status": "Completed",
       "Name": "Ontbrekende liedteksten downloaden",
       "Key": "DownloadLyrics",
@@ -313,8 +314,8 @@
     "State": "Idle",
     "Id": "2c66a88bca43e565d7f8099f825478f1",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:55.5255594Z",
-      "EndTimeUtc": "2026-08-05T09:03:56.5304914Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.3837497Z",
+      "EndTimeUtc": "2026-12-25T14:26:33.3837721Z",
       "Status": "Completed",
       "Name": "Ontbrekende ondertiteling downloaden",
       "Key": "DownloadSubtitles",
@@ -346,8 +347,8 @@
     "State": "Idle",
     "Id": "866456ed0d44e15468124ce33d85961e",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-07-12T11:51:13.6129846Z",
-      "EndTimeUtc": "2026-07-12T11:51:25.7152879Z",
+      "StartTimeUtc": "2026-12-25T14:19:25.5635511Z",
+      "EndTimeUtc": "2026-12-25T14:20:01.908744Z",
       "Status": "Completed",
       "Name": "Personen vernieuwen",
       "Key": "RefreshPeople",
@@ -369,8 +370,8 @@
     "State": "Idle",
     "Id": "f9b057c054e9e6daee4a88ffd146a403",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:56.1066412Z",
-      "EndTimeUtc": "2026-08-05T09:04:00.9096035Z",
+      "StartTimeUtc": "2026-12-26T07:19:52.2632955Z",
+      "EndTimeUtc": "2026-12-26T07:19:54.0317858Z",
       "Status": "Completed",
       "Name": "Plug-ins bijwerken",
       "Key": "PluginUpdates",
@@ -405,8 +406,8 @@
     "State": "Idle",
     "Id": "bea9b218c97bbf98c5dc1303bdb9a0ca",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:56.1158739Z",
-      "EndTimeUtc": "2026-08-05T09:04:43.8436316Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.3846423Z",
+      "EndTimeUtc": "2026-12-25T14:28:44.5145005Z",
       "Status": "Completed",
       "Name": "Refresh Guide",
       "Key": "RefreshGuide",
@@ -424,12 +425,35 @@
     "Key": "RefreshGuide"
   },
   {
+    "Name": "Refresh upcoming and missing episodes (TheMovieDb)",
+    "State": "Idle",
+    "Id": "1ee23a5dd39fb4225715375c91bc2990",
+    "LastExecutionResult": {
+      "StartTimeUtc": "2026-12-25T14:19:25.5548086Z",
+      "EndTimeUtc": "2026-12-25T14:19:25.746335Z",
+      "Status": "Completed",
+      "Name": "Refresh upcoming and missing episodes (TheMovieDb)",
+      "Key": "TmdbRefreshUpcomingEpisodes",
+      "Id": "1ee23a5dd39fb4225715375c91bc2990"
+    },
+    "Triggers": [
+      {
+        "Type": "IntervalTrigger",
+        "IntervalTicks": 6048000000000
+      }
+    ],
+    "Description": "Checks TheMovieDb for newly announced episodes and creates virtual entries for unaired and missing episodes, according to the TMDb plugin settings. When both options are disabled, removes any virtual entries previously created.",
+    "Category": "Library",
+    "IsHidden": false,
+    "Key": "TmdbRefreshUpcomingEpisodes"
+  },
+  {
     "Name": "Scan library for new language tags",
     "State": "Idle",
     "Id": "b260297412bdee74fed24841681f61fa",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:55.8632342Z",
-      "EndTimeUtc": "2026-08-05T09:03:58.6255885Z",
+      "StartTimeUtc": "2026-12-25T14:26:33.4688207Z",
+      "EndTimeUtc": "2026-12-25T14:26:36.59761Z",
       "Status": "Completed",
       "Name": "Scan library for new language tags",
       "Key": "LanguageTagsSetsRefreshLibraryTask",
@@ -451,8 +475,8 @@
     "State": "Idle",
     "Id": "f861734dd71b37f9482b52a820e39013",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:06:58.6291678Z",
-      "EndTimeUtc": "2026-08-05T09:07:01.7856958Z",
+      "StartTimeUtc": "2026-12-26T02:34:39.5668736Z",
+      "EndTimeUtc": "2026-12-26T02:34:42.1239785Z",
       "Status": "Completed",
       "Name": "Scannen op mediasegmenten",
       "Key": "TaskExtractMediaSegments",
@@ -474,8 +498,8 @@
     "State": "Idle",
     "Id": "6dab4ee9db79312b0509cc5e2d84f2f7",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T01:00:00.0038678Z",
-      "EndTimeUtc": "2026-08-05T01:00:00.005159Z",
+      "StartTimeUtc": "2026-12-26T02:00:00.0002958Z",
+      "EndTimeUtc": "2026-12-26T02:00:00.0003034Z",
       "Status": "Completed",
       "Name": "SmartLists backup task",
       "Key": "SmartListsBackup",
@@ -497,8 +521,8 @@
     "State": "Idle",
     "Id": "545790c6f2e00ebb9562c80d37249379",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-02T02:00:00.0009500Z",
-      "EndTimeUtc": "2026-08-02T02:00:00.0347364Z",
+      "StartTimeUtc": "2026-12-20T03:00:00.0152013Z",
+      "EndTimeUtc": "2026-12-20T03:00:00.3583923Z",
       "Status": "Completed",
       "Name": "SmartLists cleanup task",
       "Key": "SmartListsCleanup",
@@ -511,41 +535,86 @@
         "DayOfWeek": "Sunday"
       }
     ],
-    "Description": "Cleans up orphaned data from SmartLists, including custom images from deleted lists.",
+    "Description": "Cleans up orphaned data from SmartLists, including custom images from deleted lists and leftover Jellyfin playlists/collections from deleted or disabled smart lists.",
     "Category": "SmartLists",
     "IsHidden": false,
     "Key": "SmartListsCleanup"
   },
   {
-    "Name": "TasksRefreshChannels",
+    "Name": "Streamyfin awaited titles",
     "State": "Idle",
-    "Id": "0c9ee3a88fc15547c6852205480da1fd",
+    "Id": "7e1621b2e0ef30dbf0fa6e80bc76b6cb",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:56.1066458Z",
-      "EndTimeUtc": "2026-08-05T09:03:56.313423Z",
+      "StartTimeUtc": "2026-12-26T09:43:57.253242Z",
+      "EndTimeUtc": "2026-12-26T09:43:57.2713581Z",
       "Status": "Completed",
-      "Name": "TasksRefreshChannels",
-      "Key": "RefreshInternetChannels",
-      "Id": "0c9ee3a88fc15547c6852205480da1fd"
+      "Name": "Streamyfin awaited titles",
+      "Key": "Jellyfin.Plugin.Streamyfin.AwaitedTitles",
+      "Id": "7e1621b2e0ef30dbf0fa6e80bc76b6cb"
     },
     "Triggers": [
       {
         "Type": "IntervalTrigger",
-        "IntervalTicks": 864000000000
+        "IntervalTicks": 9000000000
       }
     ],
-    "Description": "TasksRefreshChannelsDescription",
-    "Category": "Internetkanalen",
-    "IsHidden": true,
-    "Key": "RefreshInternetChannels"
+    "Description": "Tells the people who paused their notifications about the titles they waited for that arrived meanwhile, and forgets, a little over a day later, who was told about which title.",
+    "Category": "Streamyfin",
+    "IsHidden": false,
+    "Key": "Jellyfin.Plugin.Streamyfin.AwaitedTitles"
+  },
+  {
+    "Name": "Streamyfin drawer logo",
+    "State": "Idle",
+    "Id": "c291a7b2e08c32dee0476907c0ba5491",
+    "LastExecutionResult": {
+      "StartTimeUtc": "2026-12-26T07:19:52.2539575Z",
+      "EndTimeUtc": "2026-12-26T07:19:52.2609759Z",
+      "Status": "Completed",
+      "Name": "Streamyfin drawer logo",
+      "Key": "Jellyfin.Plugin.Streamyfin.DrawerLogo",
+      "Id": "c291a7b2e08c32dee0476907c0ba5491"
+    },
+    "Triggers": [
+      {
+        "Type": "StartupTrigger"
+      }
+    ],
+    "Description": "Registers the dashboard drawer logo with the File Transformation plugin, when it is installed.",
+    "Category": "Startup Services",
+    "IsHidden": false,
+    "Key": "Jellyfin.Plugin.Streamyfin.DrawerLogo"
+  },
+  {
+    "Name": "Streamyfin push receipts",
+    "State": "Idle",
+    "Id": "ba9ffac49c5a62ce0357b275d3452b75",
+    "LastExecutionResult": {
+      "StartTimeUtc": "2026-12-26T09:21:50.2478414Z",
+      "EndTimeUtc": "2026-12-26T09:21:50.2523706Z",
+      "Status": "Completed",
+      "Name": "Streamyfin push receipts",
+      "Key": "Jellyfin.Plugin.Streamyfin.ExpoReceipts",
+      "Id": "ba9ffac49c5a62ce0357b275d3452b75"
+    },
+    "Triggers": [
+      {
+        "Type": "IntervalTrigger",
+        "IntervalTicks": 36000000000
+      }
+    ],
+    "Description": "Asks Expo what became of the notifications it accepted, and forgets the devices it reports as no longer registered.",
+    "Category": "Streamyfin",
+    "IsHidden": false,
+    "Key": "Jellyfin.Plugin.Streamyfin.ExpoReceipts"
   },
   {
     "Name": "Transcoderingsmap opschonen",
     "State": "Idle",
     "Id": "7d8088c10902f1bf4072ded42437bcfb",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T09:03:56.1197771Z",
-      "EndTimeUtc": "2026-08-05T09:03:56.1203072Z",
+      "StartTimeUtc": "2026-12-26T07:19:52.2609324Z",
+      "EndTimeUtc": "2026-12-26T07:19:52.2659282Z",
       "Status": "Completed",
       "Name": "Transcoderingsmap opschonen",
       "Key": "DeleteTranscodeFiles",
@@ -570,8 +639,8 @@
     "State": "Idle",
     "Id": "64f5f44cd30dc273cb9890205473bbcc",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T01:00:00.0015812Z",
-      "EndTimeUtc": "2026-08-05T01:00:02.5302926Z",
+      "StartTimeUtc": "2026-12-26T02:00:00.0017298Z",
+      "EndTimeUtc": "2026-12-26T02:00:02.5892969Z",
       "Status": "Completed",
       "Name": "Trickplay-afbeeldingen genereren",
       "Key": "RefreshTrickplayImages",
@@ -593,8 +662,8 @@
     "State": "Idle",
     "Id": "daa0fb9aa8c102dfc72aebe621c4de22",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T15:46:51.5076085Z",
-      "EndTimeUtc": "2026-08-05T15:46:51.5076141Z",
+      "StartTimeUtc": "2026-12-26T09:43:53.4075959Z",
+      "EndTimeUtc": "2026-12-26T09:43:53.4075988Z",
       "Status": "Completed",
       "Name": "Webhook Item Added Notifier",
       "Key": "WebhookItemAdded",
@@ -616,8 +685,8 @@
     "State": "Idle",
     "Id": "5f282fddf843d0ec39d5252bb08d1b27",
     "LastExecutionResult": {
-      "StartTimeUtc": "2026-08-05T15:46:51.251784Z",
-      "EndTimeUtc": "2026-08-05T15:46:51.2517893Z",
+      "StartTimeUtc": "2026-12-26T09:43:53.3227978Z",
+      "EndTimeUtc": "2026-12-26T09:43:53.3228049Z",
       "Status": "Completed",
       "Name": "Webhook Item Deleted Notifier",
       "Key": "WebhookItemDeleted",
