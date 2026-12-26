@@ -22,7 +22,7 @@ NODE_VERSION="24" setup_nodejs
 msg_info "Building arr-mcp"
 cd /opt/arr-mcp
 # Playwright is a devDependency of the screenshot script alone. Its install step
-# downloads a browser this container will never open, so skip it — the build
+# downloads a browser this container will never open, so skip it: the build
 # below never touches Playwright.
 export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 $STD npm ci --ignore-scripts

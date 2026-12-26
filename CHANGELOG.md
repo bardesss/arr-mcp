@@ -1,5 +1,53 @@
 # Changelog
 
+## [2.11.3](https://github.com/bardesss/arr-mcp/compare/v2.11.2...v2.11.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **dispatcharr:** support 0.35 and name two new refresh failures ([#810](https://github.com/bardesss/arr-mcp/issues/810)) ([65e5bfc](https://github.com/bardesss/arr-mcp/commit/65e5bfc0dc66435de8877d78ebe418c24410bbf1))
+
+## [2.11.2](https://github.com/bardesss/arr-mcp/compare/v2.11.1...v2.11.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep media cards readable in dark mode iframes ([#806](https://github.com/bardesss/arr-mcp/issues/806)) ([9feca91](https://github.com/bardesss/arr-mcp/commit/9feca9176881127849f821e8bd1d9e0b91098d83))
+
+## [2.11.1](https://github.com/bardesss/arr-mcp/compare/v2.11.0...v2.11.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump hono from 4.13.23 to 4.13.28 ([#803](https://github.com/bardesss/arr-mcp/issues/803)) ([0b77606](https://github.com/bardesss/arr-mcp/commit/0b77606f5a7db70e2b375bab2c1cb21e768239f5))
+
+## [2.11.0](https://github.com/bardesss/arr-mcp/compare/v2.10.0...v2.11.0) (2026-12-21)
+
+
+### Features
+
+* count every Plex user's plays when Tracearr is configured ([#795](https://github.com/bardesss/arr-mcp/issues/795)) ([5082bcb](https://github.com/bardesss/arr-mcp/commit/5082bcbcecb7bc9948529619457021bd1e45c935)), closes [#788](https://github.com/bardesss/arr-mcp/issues/788)
+
+
+### Bug Fixes
+
+* mark Cleanuparr's history total as an upper bound when a read stops early ([#792](https://github.com/bardesss/arr-mcp/issues/792)) ([4010a78](https://github.com/bardesss/arr-mcp/commit/4010a78933d0e96e062d7d5c4425f4b61720be69))
+
+## [2.10.0](https://github.com/bardesss/arr-mcp/compare/v2.9.0...v2.10.0) (2026-12-19)
+
+
+### Features
+
+* add a read-only Tracearr adapter ([#786](https://github.com/bardesss/arr-mcp/issues/786)) ([b82b2f0](https://github.com/bardesss/arr-mcp/commit/b82b2f009ada8acc09583c8b6df177b6f9bd0a20))
+* say what nobody in the household played ([#789](https://github.com/bardesss/arr-mcp/issues/789)) ([8389ebb](https://github.com/bardesss/arr-mcp/commit/8389ebb2503a6c53f42ef4210db86b9fbc53e48d))
+* show play method and transcode reasons in get_playback ([#784](https://github.com/bardesss/arr-mcp/issues/784)) ([373e998](https://github.com/bardesss/arr-mcp/commit/373e9989d28763338bba0f5e3d477d923bcf47e4))
+* show what transcoded and why in get_playback ([#787](https://github.com/bardesss/arr-mcp/issues/787)) ([3350b0d](https://github.com/bardesss/arr-mcp/commit/3350b0d63f3848dc1e2079b52eff5ac144ba97cf))
+
+
+### Bug Fixes
+
+* point to the page each service keeps its API key on ([#791](https://github.com/bardesss/arr-mcp/issues/791)) ([68b226d](https://github.com/bardesss/arr-mcp/commit/68b226d7df1704a8b3a6d06c3d3e8142833d8937))
+
 ## [2.9.0](https://github.com/bardesss/arr-mcp/compare/v2.8.1...v2.9.0) (2026-12-15)
 
 

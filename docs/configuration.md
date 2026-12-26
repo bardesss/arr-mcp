@@ -31,11 +31,11 @@ services:
     password: "…"
 ```
 
-All twenty-three service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
+All twenty-four service ids: `radarr`, `sonarr`, `whisparr`, `lidarr`,
 `prowlarr`, `bazarr`, `jellyfin`, `emby`, `seerr`, `sabnzbd`, `nzbget`,
 `transmission`, `qbittorrent`, `deluge`, `plex`, `profilarr`, `cleanuparr`,
 `reclaimerr`, `maintainerr`, `dispatcharr`, `shelfmark`, `grimmory`,
-`suggestarr`. Configure only what you run. Running more than one torrent
+`suggestarr`, `tracearr`. Configure only what you run. Running more than one torrent
 client at once is supported; their queues merge, each item labelled with the
 client it came from.
 
@@ -506,6 +506,29 @@ request limits and last run, and how many are enabled. `get_history` lists
 the requests it filed, and `diagnose_media` says on the request step that
 SuggestArr requested the title and why, matched on the title's TMDB id.
 
+## Tracearr
+
+```yaml
+services:
+  tracearr:
+    url: http://192.168.1.20:3000
+    api_key: "trr_pub_…"
+```
+
+Generate the key in Tracearr under Settings → Data & API → API, signed in as the
+owner. Tracearr has one kind of key, and it can also stop streams, so treat it
+as a secret; arr-mcp sends only GET requests with it and reads `permissions` as
+off whatever the file says. Needs Tracearr 2.7.0 or newer. Single instance only,
+because one Tracearr records every media server of a household.
+
+`get_stack_health` reports its version and any media server it cannot reach,
+since plays there go unrecorded. `get_playback` with `scope: "transcodes"` says
+what had to be transcoded and why
+([details](tools.md#get_playback)). With `allow_other_users` on for every media
+server, `get_library` can filter on what nobody in the household played, and the
+`delete_media` preview says so too
+([details](tools.md#what-nobody-in-the-household-played)).
+
 ## Dispatcharr
 
 ```yaml
@@ -520,11 +543,13 @@ tab and generate one. A user at the Standard level is enough, and better than
 an admin: Dispatcharr returns provider passwords to admin keys, and arr-mcp
 needs none of them. It reads M3U accounts, EPG sources and the version, with GET
 requests only, and drops every provider username, password and URL when it
-parses them, so none reaches a tool result or a log line. `permissions` are
+parses them, so none reaches a tool result or a log line. The one thing a
+Standard key misses, since Dispatcharr 0.35, is why a refresh failed: the finding
+still appears, without the cause. `permissions` are
 read as off whatever the file says. Single instance only, because one
 Dispatcharr serves one set of playlists. If the connection test says the key
 cannot read M3U accounts, check the user's level and Dispatcharr's Settings →
-Network Access. Written against Dispatcharr 0.33.x; a newer minor is untested,
+Network Access. Checked against Dispatcharr 0.33.x and 0.35.x; a newer minor is untested,
 and `get_stack_health` flags it.
 
 Its findings appear in `get_stack_health`: failing or overdue playlists, provider
@@ -650,13 +675,13 @@ which instance you meant. See [writes](writes.md#with-more-than-one-instance-wri
 **Permissions are per instance**: each entry carries its own `permissions`
 block.
 
-**Thirteen services stay single.** Jellyfin, Emby and Plex because each is one
+**Fourteen services stay single.** Jellyfin, Emby and Plex because each is one
 server ([running two](#two-media-servers) is a different thing). Seerr
 because a request carries the identity of the person who made it. Whisparr
 because the one deployment that wants two is V2 beside V3 (Eros), and Eros is a
 different API with no adapter. Profilarr because it owns profile config.
-Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory and
-SuggestArr for the reasons in their own sections.
+Cleanuparr, Reclaimerr, Maintainerr, Dispatcharr, Shelfmark, Grimmory,
+SuggestArr and Tracearr for the reasons in their own sections.
 
 Everything else takes a list: Radarr, Sonarr, Lidarr, Bazarr, Prowlarr, SABnzbd,
 NZBGet, Transmission, qBittorrent and Deluge.
@@ -948,11 +973,14 @@ On Jellyfin, Emby and Seerr, one admin-scoped API key can answer for anybody, so
 `allow_other_users` decides whether this server will deal in anyone's data but
 `default_user`'s. It governs reading (whose watch state, whose requests) and
 also whether `respond_to_request` and `delete_request` may act on a request
-somebody else made. It defaults to `false`.
+somebody else made. With Tracearr configured it also covers what the household
+played, as totals without names. It defaults to `false`.
 
-Plex has no equivalent: a Plex token is scoped to one account, so there is no
-second user to permit. `services.plex.allow_other_users: true` is refused at
-config load rather than accepted and ignored.
+A Plex token is scoped to one account, so Plex itself never answers for anyone
+but the token's owner. `services.plex.allow_other_users: true` governs only what
+[Tracearr](#tracearr) says about that server: everyone's plays, as totals without
+names. It is refused at config load without Tracearr, where it would do nothing,
+and Tracearr cannot be removed while it is on.
 
 ### Over stdio
 

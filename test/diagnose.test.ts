@@ -20,8 +20,8 @@ const buildChain = (query: string, ev: Evidence): Diagnosis => chain(query, ev, 
 const stub = (id: string, extra: Record<string, unknown>): ServiceAdapter =>
     ({
         id,
-        // Every real adapter sets `type` alongside `id` — `radarr` for both
-        // `radarr` and `radarr/4k` — and instance resolution matches on it.
+        // Every real adapter sets `type` alongside `id` (`radarr` for both
+        // `radarr` and `radarr/4k`), and instance resolution matches on it.
         // A double without one is not a double of anything this code runs
         // against.
         type: id.split('/')[0],
@@ -482,7 +482,6 @@ describe('diagnose', () => {
         const withOrigin = [
             ...deps().adapters,
             stub('suggestarr', {
-                readAutomationOverview: async () => ({ service: 'suggestarr', jobs: [] }),
                 readRequestOrigin: async (kind: string, id: number) => {
                     asked.push(`${kind}:${id}`);
                     return origin;
@@ -709,7 +708,7 @@ describe('diagnose', () => {
         expect(d.verdict.stage).toBe('resolve');
     });
 
-    it('stays within budget — a diagnosis is prose, not a list', async () => {
+    it('stays within budget: a diagnosis is prose, not a list', async () => {
         const d = await buildDiagnose(deps(), { query: 'some film' });
         expect(JSON.stringify(d).length).toBeLessThan(4_000);
     });
@@ -802,7 +801,7 @@ describe('diagnose', () => {
         // Sonarr and Jellyfin implement getMediaDetails. Naming any other
         // configured service (e.g. sabnzbd) used to resolve silently to
         // `undefined`, which the chain then reports as a confident
-        // "Nothing in your stack matches" — a false negative about a real
+        // "Nothing in your stack matches", a false negative about a real
         // configuration mistake, not a real absence.
         await expect(buildDiagnose(deps(), { service: 'sabnzbd', id: '1' })).rejects.toThrow(
             /sabnzbd.*not configured/i
@@ -810,10 +809,10 @@ describe('diagnose', () => {
     });
 
     it('Finding B, repaired by Task 7: a tvdb-only series with Seerr configured is now checked directly, not reported as "could not determine"', async () => {
-        // SonarrAdapter.listLibrary never emits a tmdb id — only tvdb/imdb.
+        // SonarrAdapter.listLibrary never emits a tmdb id, only tvdb/imdb.
         // Without Jellyfin to supply a tmdb id, every series diagnosis on a
         // Sonarr+Seerr stack used to read the missing tmdb id as "could not
-        // determine" (status: 'unknown', certain: false) — a retraction, not
+        // determine" (status: 'unknown', certain: false), a retraction, not
         // a real answer, even when Seerr had genuinely been asked.
         //
         // Seerr's request payload carries a tvdbId too (MediaInfo.tvdbId,
@@ -1009,7 +1008,7 @@ describe('diagnose', () => {
         // same flat `degraded` array the library read's own failures used,
         // so libraryStep read it as "the library was not checked" even
         // though the library read (listUserLibrary, via the loader) never
-        // failed at all — discarding the flagship `library` verdict.
+        // failed at all, discarding the flagship `library` verdict.
         const FILM_WITH_FILE: IndexInput = {
             kind: 'movie',
             title: '<<untrusted:radarr.title>>Some Film<</>>',
@@ -1030,11 +1029,11 @@ describe('diagnose', () => {
         const d = await buildDiagnose({ adapters, library: new LibraryLoader(adapters, identity) }, { query: 'some film' });
 
         // Jellyfin's library read genuinely succeeded and genuinely does not
-        // have this item (empty listUserLibrary) — a real broken import, with
+        // have this item (empty listUserLibrary): a real broken import, with
         // its own status and remedy. Before this fix, the failed scan probe
         // made libraryStep read `ev.degraded` (which the scan probe failure
         // also populated) and report status: 'unknown', detail: "Jellyfin
-        // could not be reached, so its library was not checked" — a false
+        // could not be reached, so its library was not checked", a false
         // statement that also discarded this remedy.
         expect(d.steps.find(s => s.stage === 'library')).toMatchObject({
             status: 'blocked',
@@ -1042,14 +1041,14 @@ describe('diagnose', () => {
         });
         expect(d.verdict.stage).toBe('library');
         // The remedy names the configured media server rather than a
-        // hardcoded brand — asserted against the exact wording so a
+        // hardcoded brand, asserted against the exact wording so a
         // regression back to a static string would fail here too.
         expect(d.verdict.remedy).toBe(
             'Trigger a jellyfin library scan. If it still does not appear, check the path is inside a jellyfin library and readable by it.'
         );
         // The scan probe itself did fail, and separately, legitimately, still
         // costs certainty here (a running scan could explain a transient
-        // library gap) — this fix is about the `library` stage's own status
+        // library gap): this fix is about the `library` stage's own status
         // and remedy, not about retracting certainty for an unrelated reason.
         expect(d.steps.find(s => s.stage === 'scan')).toMatchObject({ status: 'unknown' });
         expect(d.verdict.certain).toBe(false);
@@ -1089,7 +1088,7 @@ describe('diagnose', () => {
     it('propagates an identity refusal as a thrown error rather than a degraded stage', async () => {
         // §9's gate: naming a user other than the configured default without
         // allow_other_users must reach the caller as a refusal, not as "the
-        // library could not be read" — a model told the latter would retry
+        // library could not be read"; a model told the latter would retry
         // forever instead of stopping.
         const jellyfin = stub('jellyfin', {
             listUsers: async () => [{ id: '1', name: 'alice' }]
@@ -1258,7 +1257,7 @@ describe('a definitive answer is not an outage', () => {
     /**
      * `probe` catches everything, so the NotFound a nonexistent id produces
      * pushed the adapter into `degraded` and answered "radarr could not be
-     * checked" — steering the caller toward reporting an outage rather than
+     * checked", steering the caller toward reporting an outage rather than
      * fixing the id. get_media_details throws legibly in the same situation.
      */
     it('reports a bad id as not found rather than degrading the service', async () => {
@@ -1295,7 +1294,7 @@ describe('a definitive answer is not an outage', () => {
 
 describe('scoping that cannot be applied', () => {
     // A query is answered from the merged index, which has no per-service
-    // keyspace to narrow — so a service or instance alongside one was silently
+    // keyspace to narrow, so a service or instance alongside one was silently
     // dropped, answering a different question than the one asked.
     it('refuses a query scoped to a service', async () => {
         await expect(collectEvidence(deps(), { query: 'some film', service: 'radarr' })).rejects.toThrow(
@@ -1314,7 +1313,7 @@ describe('scoping that cannot be applied', () => {
     });
 });
 
-describe('collectEvidence — Cleanuparr', () => {
+describe('collectEvidence: Cleanuparr', () => {
     const event = (id: string, downloadId: string) => ({
         service: 'cleanuparr',
         id,
@@ -1397,7 +1396,7 @@ describe('collectEvidence — Cleanuparr', () => {
     });
 });
 
-describe('diagnose — download history for a title no library has', () => {
+describe('diagnose: download history for a title no library has', () => {
     const fenced = (service: string, field: string, value: string) => `<<untrusted:${service}.${field}>>${value}<</>>`;
     const gone = (id: string, title: string, over: Record<string, unknown> = {}) => ({
         service: 'cleanuparr',
@@ -1480,7 +1479,7 @@ describe('diagnose — download history for a title no library has', () => {
     });
 });
 
-describe('collectEvidence — Bazarr', () => {
+describe('collectEvidence: Bazarr', () => {
     const owned = { ...FILM, acquisition: { service: 'radarr', id: '5', monitored: true, hasFile: true } };
     const gap = { service: 'bazarr', kind: 'movie', id: 5, title: 'Some Film', missing: [{ name: 'Dutch', code2: 'nl', forced: false, hearingImpaired: false }] };
     const radarr = (film: IndexInput) => stub('radarr', { listLibrary: async () => [film], getQueue: async () => [] });

@@ -42,7 +42,7 @@ describe('units', () => {
     });
 });
 
-describe('external ids — the join with Radarr and Sonarr', () => {
+describe('external ids: the join with Radarr and Sonarr', () => {
     it('reads the modern Guid array', () => {
         expect(externalIds({ Guid: [{ id: 'imdb://tt0111161' }, { id: 'tmdb://278' }, { id: 'tvdb://12345' }] }))
             .toEqual({ imdb: 'tt0111161', tmdb: 278, tvdb: 12345 });

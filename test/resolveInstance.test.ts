@@ -5,7 +5,7 @@ import { buildAdapters } from '../src/services/registry.ts';
 import { instancesOfType, resolveInstance } from '../src/tools/resolveInstance.ts';
 
 /**
- * Which instance a call means, and — more importantly — when it refuses to
+ * Which instance a call means, and, more importantly, when it refuses to
  * guess.
  *
  * Every refusal here is asserted to *name the alternatives*. A refusal that does
@@ -23,7 +23,7 @@ const named = (name: string, port: number) => ({ name, url: `http://192.0.2.10:$
 const twoRadarrs = () => adaptersFor({ radarr: [named('hd', 7878), named('4k', 7879)] });
 
 describe('resolving an instance', () => {
-    it('uses the only instance when none is named — every config that exists today', () => {
+    it('uses the only instance when none is named: every config that exists today', () => {
         const adapters = adaptersFor({ radarr: one });
         expect(resolveInstance(adapters, 'radarr').id).toBe('radarr');
     });
@@ -42,7 +42,7 @@ describe('resolving an instance', () => {
         expect(resolveInstance(twoRadarrs(), 'radarr', '4K').id).toBe('radarr/4k');
     });
 
-    it('keys on the service type, not the id — the lookup that broke with two Radarrs', () => {
+    it('keys on the service type, not the id: the lookup that broke with two Radarrs', () => {
         // `adapters.find(a => a.id === 'radarr')` matches neither `radarr/hd`
         // nor `radarr/4k`. This is the regression that PR 1 created and this
         // resolver exists to close.

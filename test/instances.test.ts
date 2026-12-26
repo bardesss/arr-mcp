@@ -6,7 +6,7 @@ import { checkPermission, permissionSourceFrom } from '../src/core/permissions.t
 import { buildAdapters } from '../src/services/registry.ts';
 
 /**
- * Multiple instances of one service — an HD and a 4K Radarr, and the Bazarr
+ * Multiple instances of one service: an HD and a 4K Radarr, and the Bazarr
  * per stack that follows from them.
  *
  * The single form staying valid is the load-bearing property here. It is what
@@ -86,7 +86,7 @@ describe('the list form', () => {
 });
 
 describe('what the list form refuses', () => {
-    it('refuses an entry with no name — an unnamed instance cannot be addressed', () => {
+    it('refuses an entry with no name: an unnamed instance cannot be addressed', () => {
         expect(() => parse({ radarr: [entry(undefined, 7878), entry('4k', 7879)] })).toThrow();
     });
 
@@ -266,7 +266,7 @@ describe('the download clients and Prowlarr take a list', () => {
         expect(listInstances(config).map(i => i.id)).toEqual(['prowlarr/private', 'prowlarr/public']);
     });
 
-    // The credential shape has no api_key, so it needs its own named variant —
+    // The credential shape has no api_key, so it needs its own named variant:
     // the keyed one would reject it for a missing field.
     it('accepts two qBittorrents, which carry credentials rather than a key', () => {
         const config = parse({ qbittorrent: [credential('vpn', 8081), credential('direct', 8082)] });

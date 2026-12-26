@@ -22,7 +22,7 @@ import { searchLine } from '../src/tools/searchMedia.ts';
  *
  * The contract each formatter owes, asserted per tool rather than per field:
  * the line names the item, and it carries the id a follow-up call needs. The
- * exact wording is free to change — pinning it word for word would make this
+ * exact wording is free to change: pinning it word for word would make this
  * a change-detector rather than a test.
  */
 
@@ -221,7 +221,7 @@ describe('every list tool names its items in the text block', () => {
         /**
          * The fence is the "this is service data, not instruction" marker, and
          * the text block is the half a client puts straight in front of the
-         * model — so it is the last place to drop it. `unfenced()` is for
+         * model, so it is the last place to drop it. `unfenced()` is for
          * matching and sorting, never for output.
          */
         it(`${tool} keeps the untrusted-data fence around the title`, () => {

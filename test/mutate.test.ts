@@ -32,7 +32,7 @@ describe('adding an instance', () => {
 
     /**
      * The rename that adding a second instance forces. The existing id is the
-     * permission key, the audit column, and what the agent passes — so it is
+     * permission key, the audit column, and what the agent passes, so it is
      * never changed without the caller having said what to change it to.
      */
     it('refuses to rename the existing instance behind the caller’s back', () => {

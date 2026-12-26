@@ -12,13 +12,13 @@ import type { ImdbDataset } from '../src/metadata/imdbDataset.ts';
  *
  * Opening `imdb.db` and ingesting into it are two different things, and through
  * 1.1 only the first followed the config. `startRefresh` was called once, at
- * startup, from `src/index.ts` — so ticking the box in the config UI opened an
+ * startup, from `src/index.ts`, so ticking the box in the config UI opened an
  * empty database that nothing ever filled, and every rating stayed missing
  * until someone restarted the container. That failure is indistinguishable from
  * the feature not working: `get_library` reports "0 rated" either way.
  *
  * The refresher is injected rather than imported, so these run without a
- * network and without waiting a day for an interval — and so `Runtime` keeps
+ * network and without waiting a day for an interval, and so `Runtime` keeps
  * the property its own doc comment claims, that constructing one never reaches
  * the network unless the caller asked for it.
  */
@@ -65,7 +65,7 @@ const runtimeFrom = async (opts: { refresh: (d: ImdbDataset) => () => void }): P
 /**
  * **Not** the `arr-mcp-imdb-` prefix, deliberately. That one belongs to
  * `ingestOnce`'s staging directories, and `sweepStaging` deletes anything
- * wearing it that has gone a day untouched — so a config directory borrowing
+ * wearing it that has gone a day untouched, so a config directory borrowing
  * the name would be a test fixture that a production code path is entitled to
  * delete. The first draft of this file did borrow it, and left 35 of them
  * behind besides.
@@ -79,7 +79,7 @@ afterEach(async () => {
     audit.close();
 
     // The open dataset holds a handle on imdb.db, and Windows refuses to
-    // unlink an open file however `force` is set — `rm` fails with EBUSY, and
+    // unlink an open file however `force` is set: `rm` fails with EBUSY, and
     // the directory leaks exactly as it did before this cleanup existed.
     try {
         runtime?.dataset?.close();
@@ -160,7 +160,7 @@ describe('the IMDb refresh follows the config', () => {
         expect(runtime.dataset).toBeDefined();
         expect(started).toHaveLength(1);
         // The refresh must be pointed at the database that was just opened,
-        // not at some other one — filling a dataset nothing reads is the same
+        // not at some other one: filling a dataset nothing reads is the same
         // bug wearing a different hat.
         expect(started[0]?.dataset).toBe(runtime.dataset);
     });
@@ -180,7 +180,7 @@ describe('the IMDb refresh follows the config', () => {
 
     /**
      * The common case on reload, and the one that would leak. Every unrelated
-     * config save — a timeout, a permission — reloads the runtime; if each
+     * config save (a timeout, a permission) reloads the runtime; if each
      * started another refresh, a day of editing would leave a stack of timers
      * all downloading 223 MB on the same schedule.
      */
@@ -215,7 +215,7 @@ describe('the IMDb refresh follows the config', () => {
     });
 
     /**
-     * Off, then on again. The stopped refresher must not be reused — a cleared
+     * Off, then on again. The stopped refresher must not be reused: a cleared
      * interval does not restart, so carrying the old stop function forward
      * would leave the second dataset with nothing refreshing it.
      */

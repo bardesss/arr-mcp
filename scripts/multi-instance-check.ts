@@ -1,6 +1,6 @@
 /**
  * Multiple instances of one service, against a live stack. Maintainer-run,
- * never CI — `integration.ts` only ever exercises the single-instance shape.
+ * never CI: `integration.ts` only ever exercises the single-instance shape.
  *
  *     ARR_MCP_CONFIG_DIR=./config node scripts/multi-instance-check.ts
  *
@@ -10,7 +10,7 @@
  * ids merge, so a fan-out that double-counted or dropped an instance shows up
  * as a total that did not move the way doubling should have moved it.
  *
- * Reads only — the write tools it calls are dry runs or refusals.
+ * Reads only: the write tools it calls are dry runs or refusals.
  */
 import { loadConfig } from '../src/config/load.ts';
 import { withScriptToken } from './lib/scriptToken.ts';
@@ -59,11 +59,11 @@ let passes = 0;
 let failures = 0;
 
 const pass = (label: string, detail = '') => {
-    console.log(`PASS ${label}${detail === '' ? '' : ` — ${redactHosts(detail, hosts)}`}`);
+    console.log(`PASS ${label}${detail === '' ? '' : `: ${redactHosts(detail, hosts)}`}`);
     passes += 1;
 };
 const fail = (label: string, detail: string) => {
-    console.error(`FAIL ${label} — ${redactHosts(detail, hosts)}`);
+    console.error(`FAIL ${label}: ${redactHosts(detail, hosts)}`);
     failures += 1;
 };
 
@@ -141,12 +141,12 @@ const two = multiLibrary?.structuredContent as Envelope | undefined;
 if (one?.total === undefined || two?.total === undefined) {
     fail(
         'library total is unchanged by doubling',
-        `no total in the envelope — single: ${JSON.stringify(one?.total)}, doubled: ${JSON.stringify(two?.total)}`
+        `no total in the envelope, single: ${JSON.stringify(one?.total)}, doubled: ${JSON.stringify(two?.total)}`
     );
 } else if (one.total === two.total) {
     pass('library total is unchanged by doubling', `${two.total} items either way`);
 } else {
-    fail('library total is unchanged by doubling', `single ${one.total} vs doubled ${two.total} — duplicates did not merge`);
+    fail('library total is unchanged by doubling', `single ${one.total} vs doubled ${two.total}: duplicates did not merge`);
 }
 console.log(`     counts single: ${JSON.stringify(one?.counts ?? {})}`);
 console.log(`     counts doubled: ${JSON.stringify(two?.counts ?? {})}`);
@@ -173,11 +173,11 @@ await run('diagnose over the doubled library', 'diagnose_media', { query: 'the' 
 // paired with a spurious attribution FAIL.
 //
 // Attribution prefers `counts`, keyed by adapter id and populated by `gather`
-// for every adapter that answered — including with zero items — so it tells
+// for every adapter that answered, including with zero items, so it tells
 // "attribution is broken" apart from "this instance's queue is idle", which
 // `items[].service` cannot: an idle instance contributes no items to inspect.
 // `get_indexers` builds its own result without `gather` and has no `counts`
-// field, so it falls back to `items[].service` — fine there, since an
+// field, so it falls back to `items[].service`; fine there, since an
 // indexer list only reads empty when nothing is configured, a state already
 // caught by the zero-total SKIP below.
 type FanOutContent = { total?: number; items?: { service?: string }[]; counts?: Record<string, number> };
@@ -194,13 +194,13 @@ const checkFanOut = async (
     const after = afterContent?.total;
 
     if (typeof before !== 'number' || typeof after !== 'number') {
-        fail(`${tool} total`, `missing total — got ${JSON.stringify({ before, after })}`);
+        fail(`${tool} total`, `missing total, got ${JSON.stringify({ before, after })}`);
         fail(`${tool} attribution`, 'no total to compare against');
         return;
     }
     if (before === 0) {
-        console.log(`SKIP ${tool} total — single-instance total is 0, nothing to double.`);
-        console.log(`SKIP ${tool} attribution — single-instance total is 0, nothing to double.`);
+        console.log(`SKIP ${tool} total: single-instance total is 0, nothing to double.`);
+        console.log(`SKIP ${tool} attribution: single-instance total is 0, nothing to double.`);
         return;
     }
     if (after !== before * 2) fail(`${tool} total`, `expected ${before * 2} with two instances, got ${after}`);
@@ -240,7 +240,7 @@ const searchHits =
 for (const type of arrTypes) {
     const hit = searchHits.find(h => h.service === type || h.service === `${type}/hd` || h.service === `${type}/4k`);
     if (hit?.id === undefined) {
-        console.log(`SKIP ${type} write cases — no library hit to take an id from.`);
+        console.log(`SKIP ${type} write cases: no library hit to take an id from.`);
         continue;
     }
     const id = String(hit.id);
@@ -301,7 +301,7 @@ if (Array.isArray(multiConfig.services.lidarr)) {
 //
 // Looped over whichever download clients are configured, one type fully at a
 // time, rather than Promise.all across or within a type. This section never
-// deliberately runs two logins against the same client concurrently — unlike
+// deliberately runs two logins against the same client concurrently, unlike
 // `get_queue` above, which fans out internally via `gather` and does. That's
 // fine: qBittorrent's ban counts failed logins, and two doubled adapters
 // logging in successfully at once does not trip it.

@@ -6,7 +6,7 @@ const ROOT = join(import.meta.dirname, '..');
 
 /**
  * A UTF-8 byte order mark. Node strips it when `require`-ing JSON, and npm and
- * tsc tolerate it — but `JSON.parse` does not, and release-please parses
+ * tsc tolerate it, but `JSON.parse` does not, and release-please parses
  * package.json that way. So a BOM here fails the *release*, days after it
  * passes lint, tests and the Docker build.
  *
@@ -26,15 +26,15 @@ async function rootJsonFiles(): Promise<string[]> {
 }
 
 /**
- * `tsconfig*.json` is JSONC — it carries `//` comments on purpose, and tsc
+ * `tsconfig*.json` is JSONC: it carries `//` comments on purpose, and tsc
  * parses it that way. Only these are read by strict `JSON.parse` consumers,
  * so only these have to survive it.
  */
 const isStrictJson = (name: string) => !name.startsWith('tsconfig');
 
 /**
- * Sequences that appear when UTF-8 is read as Latin-1 and written back — the
- * signature of a tool that guessed the encoding. `—` becomes `â€"`, `é`
+ * Sequences that appear when UTF-8 is read as Latin-1 and written back, the
+ * signature of a tool that guessed the encoding. `U+2014` becomes `â€"`, `é`
  * becomes `Ã©`. Twice during Phase 2 a PowerShell `Set-Content -Encoding utf8`
  * did exactly this to a source file, and nothing caught it: the code still
  * compiled, the tests still passed, and only the comments were wrong.
@@ -61,7 +61,7 @@ async function sourceFiles(dir: string, out: string[] = []): Promise<string[]> {
 /**
  * Every source file, read once and concurrently, shared by both scans below.
  *
- * It used to be a serial `await readFile` inside a loop, run twice — once per
+ * It used to be a serial `await readFile` inside a loop, run twice, once per
  * scan. That is ~180 sequential round trips, which was comfortable at Phase 3
  * and started intermittently blowing vitest's 5s default timeout once Phase 4
  * added enough files, but *only* under the full suite, where every other test
@@ -97,7 +97,7 @@ describe('source file encoding', () => {
     it('detects the corruption it is looking for', () => {
         // The exact damage seen: an em-dash round-tripped through Latin-1.
         expect(MOJIBAKE.test('never by pattern â€” for the same reason')).toBe(true);
-        expect(MOJIBAKE.test('never by pattern — for the same reason')).toBe(false);
+        expect(MOJIBAKE.test('never by pattern \u2014 for the same reason')).toBe(false);
     });
 });
 

@@ -13,7 +13,7 @@ import { jsonResponse } from './helpers/serve.ts';
 
 /**
  * `trigger_search` and `trigger_scan` hand back a command handle and there was
- * no way to ask what became of it — the only follow-up was waiting and
+ * no way to ask what became of it: the only follow-up was waiting and
  * re-reading the queue.
  */
 const keyed = (port: number): KeyedServiceConfig => ({
@@ -110,7 +110,7 @@ describe('what a service is running', () => {
 
     /** Measured live: the raw window on a quiet stack was 37 rows, every one
      *  of them a per-minute poller. Filtering on the trigger would not have
-     *  helped — Radarr reports its own poller as `manual`. */
+     *  helped: Radarr reports its own poller as `manual`. */
     it('leaves out the housekeeping nobody is following up', async () => {
         const s = stack({
             '/api/v3/command': [
@@ -123,7 +123,7 @@ describe('what a service is running', () => {
         expect(rows.map(r => r.name)).toEqual(['MoviesSearch']);
     });
 
-    it('drops a command that finished long ago — that is history, not status', async () => {
+    it('drops a command that finished long ago: that is history, not status', async () => {
         const s = stack({
             '/api/v3/command': [
                 { id: 4, name: 'RefreshMovie', status: 'completed', queued: '2026-09-02T09:00:00Z', ended: '2026-09-02T09:01:00Z' }
@@ -181,7 +181,7 @@ describe('awaitArrCommand', () => {
     const reader = (impl: typeof fetch) =>
         new ServiceHttp('sonarr', keyed(8989), apiKeyHeader('X-Api-Key', 'k'), impl);
 
-    /** Queued, then started, then done — the sequence a live Sonarr walks
+    /** Queued, then started, then done: the sequence a live Sonarr walks
      *  while something else holds the queue. */
     const sequence = (rows: Record<string, unknown>[]) => {
         let n = 0;
@@ -233,7 +233,7 @@ describe('awaitArrCommand', () => {
 
     /**
      * The wait is a queue position, not the work, so a timeout is not a
-     * failure — it says where to look rather than inviting a second command
+     * failure: it says where to look rather than inviting a second command
      * that would do the same thing again.
      */
     it('gives up with a message about the queue, not about the write', async () => {

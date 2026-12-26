@@ -89,7 +89,7 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     // log routes serve its own UI and are not a compatibility contract by its
     // README, and a minor ships about every two weeks, so no older one is claimed.
     maintainerr: '3.33.0',
-    // Written against tag v0.33.0 and checked live on 0.33.0. Pre-1.0, a
+    // Written against tag v0.33.0 and checked live on 0.33.0 and 0.35.1. Pre-1.0, a
     // minor about every three weeks: minors may break the API.
     dispatcharr: '0.33.0',
     // 1.5.0 is the first release with GET /api/stats and the read-only key
@@ -101,7 +101,9 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     grimmory: '3.5.0',
     // 2.11.0 (2026-08-03) added the public /api/v1 and named API keys, the only routes this adapter
     // reads besides /api/health. Neither reports a version, so this floor goes unchecked on a live server.
-    suggestarr: '2.11.0'
+    suggestarr: '2.11.0',
+    // 2.7.0 (2026-10-07) added /api/v2/public/servers, the one route health and the version come from.
+    tracearr: '2.7.0'
 };
 
 /** Digits only; a build suffix such as Transmission's "(838877323f)" is dropped. */

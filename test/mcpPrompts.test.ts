@@ -10,7 +10,7 @@ import { TOOL_NAMES } from '../src/tools/register.ts';
  * orchestrates and never crosses into instructing a write.
  */
 
-// The SDK stores the callback as `handler` and calls it with (args, extra) —
+// The SDK stores the callback as `handler` and calls it with (args, extra),
 // both confirmed by inspecting a real registration rather than assumed. The
 // second argument is the request context, which these prompts never read.
 type Registered = {
@@ -79,7 +79,7 @@ describe('the prompts a client sees', () => {
 /**
  * A prompt naming a tool that does not exist tells the model to call nothing,
  * and fails silently in the user's client. This is a live risk at 1.0, when the
- * audit renames things — the point of this test is that such a rename breaks
+ * audit renames things: the point of this test is that such a rename breaks
  * here, loudly, instead of there.
  */
 describe('naming only tools that exist', () => {

@@ -1148,7 +1148,7 @@ describe('NzbgetAdapter', () => {
             });
 
             // Without a name there is no prefix to match, so a refusal cannot be
-            // read — and it still must not be reported as success.
+            // read, and it still must not be reported as success.
             it('fails rather than claim success when the row has no name to match a refusal on', async () => {
                 vi.useFakeTimers();
                 const { adapter } = fake('refuse', { history: [row({ NZBName: undefined, Name: undefined })] });

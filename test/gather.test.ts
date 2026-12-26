@@ -48,7 +48,7 @@ describe('gather', () => {
     it('runs sources concurrently rather than in sequence', async () => {
         // Overlap is asserted directly rather than raced against a wall clock.
         // The previous form allowed 110ms for three 40ms sources and failed
-        // intermittently under full-suite load (observed at 150ms) — a red that
+        // intermittently under full-suite load (observed at 150ms), a red that
         // said nothing about concurrency and everything about the machine.
         //
         // Counting concurrent occupancy cannot be fooled by a slow timer: run

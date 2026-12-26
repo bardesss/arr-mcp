@@ -17,7 +17,7 @@ import { jsonResponse } from './helpers/serve.ts';
 
 /**
  * The one thing this pair has to get right is that Radarr and Sonarr both
- * answer a DELETE of a blocklist id that does not exist with success — probed
+ * answer a DELETE of a blocklist id that does not exist with success, probed
  * live against both. Without an existence check, a stale id is reported as
  * removed when nothing happened.
  */

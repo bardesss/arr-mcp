@@ -5565,7 +5565,7 @@ export interface paths {
         };
         /**
          * Get notification settings for a user
-         * @description Returns notification settings for a specific user. Requires `MANAGE_USERS` permission if viewing other users.
+         * @description Returns notification settings for a specific user. Requires `MANAGE_USERS` permission if viewing other users. Saved tokens are masked for security.
          */
         get: {
             parameters: {
@@ -5587,12 +5587,26 @@ export interface paths {
                         "application/json": components["schemas"]["UserSettingsNotifications"];
                     };
                 };
+                /** @description User does not have permission to read this user's settings */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description User not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         put?: never;
         /**
          * Update notification settings for a user
-         * @description Updates and returns notification settings for a specific user. Requires `MANAGE_USERS` permission if editing other users.
+         * @description Updates and returns notification settings for a specific user. Requires `MANAGE_USERS` permission if editing other users. Sending the masked tokens will retain their current values.
          */
         post: {
             parameters: {
@@ -5618,8 +5632,80 @@ export interface paths {
                         "application/json": components["schemas"]["UserSettingsNotifications"];
                     };
                 };
+                /** @description User does not have permission to modify this user's settings */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description User not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/{userId}/settings/notifications/pushover/sounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pushover sounds
+         * @description Returns valid Pushover sound options in a JSON array.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Returned Pushover sounds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            name?: string;
+                            description?: string;
+                        }[];
+                    };
+                };
+                /** @description User does not have permission to view this user's settings */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description User not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7874,7 +7960,7 @@ export interface paths {
                      * @description New status
                      * @example available
                      */
-                    status: "available" | "partial" | "processing" | "pending" | "unknown" | "deleted";
+                    status: "available" | "partial" | "processing" | "pending" | "unknown";
                 };
                 cookie?: never;
             };

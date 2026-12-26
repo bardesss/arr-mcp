@@ -1,7 +1,7 @@
 /**
  * Row-selection and path-building helpers for `capture-fixtures.ts`'s Plex
  * endpoints, split out so they can be unit tested against `PlexAdapter`
- * (src/services/plex.ts) directly — `capture-fixtures.ts` itself runs a
+ * (src/services/plex.ts) directly: `capture-fixtures.ts` itself runs a
  * top-level `loadConfig()` on import and can't be pulled into a test.
  */
 
@@ -9,15 +9,15 @@
  * Server-side field trim, adopted only on `history` and `onDeck`: not
  * fetching `Media`/`Part` (a file path), cast/crew (`Role`, `Writer`,
  * `Director`, `Producer`) and `summary` is strictly better than fetching and
- * then scrubbing them, and `#commonPlayback` (src/services/plex.ts — the
+ * then scrubbing them, and `#commonPlayback` (src/services/plex.ts, the
  * mapper every `history`/`onDeck` row goes through) never reads any of them.
  * Verified on the tester's server: `onDeck` dropped `Media[].Part[].file`,
  * `Role` and `summary`; `history` had none of the three to begin with, so the
  * params are a no-op there but harmless. Writer/Director/Producer were added
  * after a live capture showed their `tagKey` (the plex.tv person id)
- * surviving `anonymiseNested`'s scrub of `tag` (the name) — the id alone
+ * surviving `anonymiseNested`'s scrub of `tag` (the name): the id alone
  * still resolves back to the real person, so the array is better never
- * fetched. Deliberately NOT applied to `section-all`/`metadata-detail` —
+ * fetched. Deliberately NOT applied to `section-all`/`metadata-detail`:
  * `getMediaDetails` genuinely reads `Media[0].Part[0].file`/`.size`, and
  * excluding `Media` from `section-all`'s raw capture would also break
  * `firstPartBearingSectionAll` (N5), which picks `metadata-detail`'s
@@ -28,7 +28,7 @@ const PLEX_UNWATCHED_ELEMENTS = 'excludeElements=Media,Role,Writer,Director,Prod
 /**
  * The `history` endpoint's exact query form. Must mirror every param
  * `PlexAdapter#getWatchHistory` sends except `X-Plex-Container-Size`,
- * deliberately smaller here — five rows proves the shape without pulling the
+ * deliberately smaller here: five rows proves the shape without pulling the
  * tester's whole server-wide history onto disk. `excludeElements`/
  * `excludeFields` are a capture-only trim (see `PLEX_UNWATCHED_ELEMENTS`),
  * not a mirror of the adapter, same reasoning as the smaller page size.
@@ -42,7 +42,7 @@ export const plexHistoryPath = (start: number, size: number): string =>
     `/status/sessions/history/all?X-Plex-Container-Start=${start}&X-Plex-Container-Size=${size}&sort=viewedAt:desc&${PLEX_UNWATCHED_ELEMENTS}`;
 
 /** `onDeck`'s query form. `PlexAdapter#getPlayback`/`#getNextUp` send no
- *  query at all — the exclusion params are a pure capture-only trim, same
+ *  query at all: the exclusion params are a pure capture-only trim, same
  *  reasoning as `plexHistoryPath`'s. See B3. */
 export const plexOnDeckPath = (): string => `/library/onDeck?${PLEX_UNWATCHED_ELEMENTS}`;
 
@@ -65,7 +65,7 @@ export const plexSearchPath = (query: string): string => `/search?query=${encode
 
 /**
  * `accounts`'s query form. Unlike the others, `PlexAdapter#listUsers` sends
- * no paging at all — it reads `/accounts` unbounded to find the one owner
+ * no paging at all: it reads `/accounts` unbounded to find the one owner
  * row it needs. Capping here is a capture-only privacy trim, not a mirror of
  * the adapter: the tester's server answers ~103 rows uncapped, most of it
  * other households' account names. See G2.
@@ -80,12 +80,12 @@ const hasPart = (row: PartBearingRow): boolean =>
 
 /**
  * The `ratingKey` of the first row in a captured Plex `MediaContainer`
- * fixture that carries a `Media[0].Part` — falling back to the first row when
+ * fixture that carries a `Media[0].Part`, falling back to the first row when
  * none do, so the `metadata-detail` capture is deterministic either way.
  *
  * `getMediaDetails` (src/services/plex.ts) reads `Media[0].Part[0].file` and
  * `.size`. Without this, the fixture is built from whatever row a section
- * happens to list first — on the tester's server, the TV section's first row
+ * happens to list first: on the tester's server, the TV section's first row
  * was a bare `show` container with no `Media`/`Part`/`file` at all, so a
  * fixture built from it never contracts the mapping it exists to prove. See G3.
  */
@@ -104,7 +104,7 @@ const hasPartBearingRow = (body: unknown): boolean => {
 
 /**
  * Every movie/show library section's `key`, in the order `/library/sections`
- * lists them — filtered to `type` the same way `PlexAdapter#listUserLibrary`
+ * lists them, filtered to `type` the same way `PlexAdapter#listUserLibrary`
  * filters its own section read (`#sections('movie', 'show')`,
  * src/services/plex.ts). Without the filter, a photo or music section can
  * still be walked below: every photo carries `Media[0].Part[0]` the same
@@ -122,7 +122,7 @@ export const sectionKeys = (body: unknown, types: readonly string[] = ['movie', 
 
 /**
  * Walks a server's library sections in listed order, fetching a small page
- * of each via `fetchPage` until one contains a Part-bearing row — falling
+ * of each via `fetchPage` until one contains a Part-bearing row, falling
  * back to the first section's own page when none do, so `section-all`'s
  * capture is deterministic either way rather than silently landing on
  * whichever section happens to be listed first.
@@ -131,8 +131,8 @@ export const sectionKeys = (body: unknown, types: readonly string[] = ['movie', 
  * (`listUserLibrary`), so trying more than the first here is a capture-only
  * search for a *good* fixture, not a mirror of the adapter. See N5: on the
  * tester's server the first section (a TV library) listed 364 rows, every
- * one `type: "show"` with no `Media`/`Part`/`file` at all — seasons carry
- * none either, only episodes do — so a fixture built from just the first
+ * one `type: "show"` with no `Media`/`Part`/`file` at all (seasons carry
+ * none either, only episodes do), so a fixture built from just the first
  * section never contracted `getMediaDetails`'s `Media[0].Part[0].file`/
  * `.size` mapping.
  */

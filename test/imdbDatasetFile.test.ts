@@ -74,7 +74,7 @@ describe('the physical schema', () => {
      * forever and quietly never get the saving.
      *
      * Rebuilt rather than migrated, because this is a cache: losing it costs a
-     * download, not data — the module has said so since it was written — and
+     * download, not data. The module has said so since it was written, and
      * the refresh that follows startup refills it immediately.
      */
     it('rebuilds a database still carrying the old rowid schema', () => {
@@ -102,7 +102,7 @@ describe('the physical schema', () => {
      * The upgrade path every real 1.15.5 install takes, not the pre-`WITHOUT
      * ROWID` one above: `title` was already `WITHOUT ROWID` by then, just
      * without `bucket`. That is the shape `#dropSuperseded`'s
-     * `OR sql NOT LIKE '%bucket%'` disjunct exists for — without it, a table
+     * `OR sql NOT LIKE '%bucket%'` disjunct exists for: without it, a table
      * that already satisfies `WITHOUT ROWID` is left in place, and the first
      * `discover` against it throws for a missing column.
      */
@@ -152,7 +152,7 @@ describe('giving space back', () => {
     /**
      * SQLite does not return freed pages to the OS on its own, so a replace
      * that shrinks the dataset used to leave the file at its high-water mark
-     * for good — and the ~125 MB in the README was a figure only
+     * for good, and the ~125 MB in the README was a figure only
      * `measure-imdb.ts` ever saw, because it vacuumed and the running server
      * did not.
      */

@@ -3,25 +3,25 @@
     {
       "indexerId": 20,
       "indexerName": "The Pirate Bay",
-      "averageResponseTime": 203,
+      "averageResponseTime": 142,
       "averageGrabResponseTime": 0,
-      "numberOfQueries": 91,
-      "numberOfGrabs": 1,
-      "numberOfRssQueries": 4195,
+      "numberOfQueries": 439,
+      "numberOfGrabs": 0,
+      "numberOfRssQueries": 6921,
       "numberOfAuthQueries": 0,
       "numberOfFailedQueries": 0,
       "numberOfFailedGrabs": 0,
-      "numberOfFailedRssQueries": 21,
+      "numberOfFailedRssQueries": 18,
       "numberOfFailedAuthQueries": 0
     },
     {
-      "indexerId": 9,
-      "indexerName": "DrunkenSlug",
-      "averageResponseTime": 286,
+      "indexerId": 8,
+      "indexerName": "altHUB",
+      "averageResponseTime": 168,
       "averageGrabResponseTime": 0,
-      "numberOfQueries": 60,
-      "numberOfGrabs": 86,
-      "numberOfRssQueries": 4352,
+      "numberOfQueries": 667,
+      "numberOfGrabs": 123,
+      "numberOfRssQueries": 7300,
       "numberOfAuthQueries": 0,
       "numberOfFailedQueries": 0,
       "numberOfFailedGrabs": 0,
@@ -29,84 +29,75 @@
       "numberOfFailedAuthQueries": 0
     },
     {
-      "indexerId": 8,
-      "indexerName": "altHUB",
-      "averageResponseTime": 241,
+      "indexerId": 9,
+      "indexerName": "DrunkenSlug",
+      "averageResponseTime": 528,
       "averageGrabResponseTime": 0,
-      "numberOfQueries": 112,
-      "numberOfGrabs": 67,
-      "numberOfRssQueries": 4535,
+      "numberOfQueries": 429,
+      "numberOfGrabs": 22,
+      "numberOfRssQueries": 4770,
       "numberOfAuthQueries": 0,
       "numberOfFailedQueries": 0,
       "numberOfFailedGrabs": 0,
-      "numberOfFailedRssQueries": 0,
+      "numberOfFailedRssQueries": 31,
       "numberOfFailedAuthQueries": 0
     },
     {
       "indexerId": 34,
       "indexerName": "Spotarr",
-      "averageResponseTime": 818,
+      "averageResponseTime": 785,
       "averageGrabResponseTime": 0,
-      "numberOfQueries": 126,
-      "numberOfGrabs": 4,
-      "numberOfRssQueries": 4478,
+      "numberOfQueries": 686,
+      "numberOfGrabs": 1,
+      "numberOfRssQueries": 7026,
       "numberOfAuthQueries": 0,
       "numberOfFailedQueries": 0,
       "numberOfFailedGrabs": 0,
       "numberOfFailedRssQueries": 0,
       "numberOfFailedAuthQueries": 0
-    },
-    {
-      "indexerId": 21,
-      "indexerName": "Nyaa.si",
-      "averageResponseTime": 226,
-      "averageGrabResponseTime": 0,
-      "numberOfQueries": 150,
-      "numberOfGrabs": 0,
-      "numberOfRssQueries": 8642,
-      "numberOfAuthQueries": 0,
-      "numberOfFailedQueries": 0,
-      "numberOfFailedGrabs": 0,
-      "numberOfFailedRssQueries": 4,
-      "numberOfFailedAuthQueries": 0
     }
   ],
   "userAgents": [
     {
-      "userAgent": "Sonarr",
-      "numberOfQueries": 17846,
-      "numberOfGrabs": 123
-    },
-    {
-      "userAgent": "Radarr",
-      "numberOfQueries": 8827,
-      "numberOfGrabs": 34
-    },
-    {
-      "userAgent": "Prowlarr",
-      "numberOfQueries": 38,
+      "userAgent": "Lidarr",
+      "numberOfQueries": 10160,
       "numberOfGrabs": 0
     },
     {
-      "userAgent": "Other",
-      "numberOfQueries": 30,
+      "userAgent": "Sonarr",
+      "numberOfQueries": 12693,
+      "numberOfGrabs": 107
+    },
+    {
+      "userAgent": "Radarr",
+      "numberOfQueries": 5371,
+      "numberOfGrabs": 38
+    },
+    {
+      "userAgent": "Prowlarr",
+      "numberOfQueries": 14,
+      "numberOfGrabs": 0
+    },
+    {
+      "userAgent": "okhttp",
+      "numberOfQueries": 0,
       "numberOfGrabs": 1
     }
   ],
   "hosts": [
     {
       "host": "homelab",
-      "numberOfQueries": 26703,
-      "numberOfGrabs": 158
+      "numberOfQueries": 28224,
+      "numberOfGrabs": 145
     },
     {
-      "host": "192.0.2.10",
-      "numberOfQueries": 3,
-      "numberOfGrabs": 0
+      "host": "Android_G0OGAO9G",
+      "numberOfQueries": 8,
+      "numberOfGrabs": 1
     },
     {
-      "host": "192.0.2.10",
-      "numberOfQueries": 35,
+      "host": "Android_G0NJ6COO",
+      "numberOfQueries": 6,
       "numberOfGrabs": 0
     }
   ]

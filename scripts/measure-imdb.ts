@@ -2,7 +2,7 @@
  * One real IMDb ingest, measured.
  *
  * The numbers in the README come from here. Run it again when they need
- * refreshing — IMDb's dumps grow, and a disk figure quoted in a README is only
+ * refreshing: IMDb's dumps grow, and a disk figure quoted in a README is only
  * as good as the day it was taken.
  *
  *   node --experimental-strip-types scripts/measure-imdb.ts
@@ -52,7 +52,7 @@ try {
 
     // What the running server actually leaves behind, measured before this
     // script touches anything. `replaceAll` vacuums for itself now, so this is
-    // the honest figure — it used to be measured only after the VACUUM below,
+    // the honest figure. It used to be measured only after the VACUUM below,
     // which meant the README quoted a size no live install ever reached.
     const asLeft = onDisk(dir);
 
@@ -75,6 +75,6 @@ try {
     try {
         rmSync(dir, { recursive: true, force: true });
     } catch {
-        console.log('(could not remove', dir, '— delete it by hand)');
+        console.log(`(could not remove ${dir}: delete it by hand)`);
     }
 }

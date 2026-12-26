@@ -7,7 +7,7 @@ import { GRIMMORY_HISTORY_ACTIONS } from '../src/services/grimmory.ts';
 /**
  * Design spec §17 asks contract tests to catch upstream drift before users do.
  *
- * This asserts that the response fields each adapter *reads* still exist —
+ * This asserts that the response fields each adapter *reads* still exist,
  * deliberately not that every fixture validates against its whole spec schema.
  * The generated *arr specs are loose about nullability and upstream adds fields
  * routinely, so whole-schema validation would go red for drift that cannot
@@ -28,7 +28,7 @@ type Dependency = {
 
 type ServiceContract = { spec?: string; dependencies: Dependency[] };
 
-/** Does one sample (never itself an array — see `fixtureHasField`) carry this dotted path? */
+/** Does one sample (never itself an array; see `fixtureHasField`) carry this dotted path? */
 function sampleHasField(sample: unknown, dotted: string): boolean {
     if (sample === undefined || sample === null) return false;
 
@@ -48,7 +48,7 @@ function sampleHasField(sample: unknown, dotted: string): boolean {
  * real service only ever populates on some rows (Radarr's `movieFile`, only
  * present once a movie actually has one) would otherwise never be
  * contractable at all against a whole-library fixture whose first movie
- * happens to have none — a check that appears to pass or fail is not the
+ * happens to have none. A check that appears to pass or fail is not the
  * same as a check that actually exercises the field (whole-phase review item
  * 6: "a path that passes for the wrong reason guards nothing"). Interior
  * arrays reached partway through a dotted path (e.g. Jellyfin's nested
@@ -146,12 +146,12 @@ const CONTRACTS: Record<string, ServiceContract> = {
             { fixture: 'test/fixtures/radarr/calendar.json', fields: ['id', 'title', 'hasFile', 'monitored'] },
             {
                 // `movieFile.size` and `movieFile.quality.quality.name` are
-                // only ever present on a row that actually has a file — the
+                // only ever present on a row that actually has a file: the
                 // whole-library fixture's first movie does not, so these are
                 // only assertable at all because `fixtureHasField` now checks
                 // every element, not just the first. They feed
                 // `acquisition.sizeBytes`/`acquisition.quality`, and
-                // `get_library`'s `quality` filter runs on the latter — an
+                // `get_library`'s `quality` filter runs on the latter: an
                 // upstream rename would silently make that filter match
                 // nothing, with a green suite, if these went uncontracted.
                 fixture: 'test/fixtures/radarr/movie.json',
@@ -217,7 +217,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 // run found every folder in this instance's root mapped, so
                 // the recorded array is empty and there is no row to assert
                 // against. Same reasoning as the absent health dependencies
-                // above — left open rather than closed on an assumption. Add
+                // above, left open rather than closed on an assumption. Add
                 // it the first time a real instance reports an unmapped
                 // folder.
                 path: '/api/v3/rootfolder',
@@ -231,16 +231,16 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 fields: ['id', 'title', 'seasonNumber', 'episodeNumber', 'airDateUtc', 'hasFile', 'monitored']
             },
             {
-                // `ratings` here is flat — { votes, value } — not Radarr's
+                // `ratings` here is flat ({ votes, value }), not Radarr's
                 // per-source map. §21.2, resolved by the capture run.
                 //
                 // `statistics.episodeFileCount` is read by listLibrary to
-                // derive hasFile — a series has no single file, so this count
+                // derive hasFile: a series has no single file, so this count
                 // stands in for it. Without this entry an upstream rename
                 // would make every series report hasFile: false with a green
                 // suite: the bare `statistics` key would still resolve.
                 // `statistics.sizeOnDisk` feeds `acquisition.sizeBytes`,
-                // displayed by get_library/get_media_details — uncontracted
+                // displayed by get_library/get_media_details, uncontracted
                 // before this phase turned display text into a filter input
                 // elsewhere in this same object (`statistics.episodeFileCount`,
                 // just above).
@@ -248,7 +248,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 // The `seasons[]` fields are the same argument one level down.
                 // `seasonNumber` is what every season row is keyed and merged
                 // on, and the three counts become `onDisk`, `aired` and
-                // `total` — with `total` the denominator `complete` is
+                // `total`, with `total` the denominator `complete` is
                 // computed against. A rename of `totalEpisodeCount` would make
                 // `complete` vanish library-wide, silently, since every unit
                 // test builds its own fixture and would keep passing.
@@ -271,7 +271,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // `episodeFileId` is what delete_episode_files.ts resolves an
-                // episode id to a file id through — it reads the field off
+                // episode id to a file id through: it reads the field off
                 // `EpisodeSummary`, itself mapped straight from this one.
                 // Without this entry an upstream rename would make every
                 // episode look fileless to that tool: it would report
@@ -285,13 +285,13 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 // from these three fields, and nothing else in the suite would
                 // notice them changing: every unit test builds its own episode
                 // -file rows, so the mapping stays green whatever upstream
-                // does. `seasonNumber` is the sharpest case — `listEpisodeFiles`
+                // does. `seasonNumber` is the sharpest case: `listEpisodeFiles`
                 // reads it as `f.seasonNumber ?? 0`, so a rename would put
                 // *every* file in season 0 and `delete_episode_files
                 // { season: 1 }` would resolve an empty id set: "no files on
                 // disk" reported as a no-op for a season plainly full of them,
                 // with a green suite. `id` is what the bulk DELETE body carries
-                // — losing it deletes nothing — and `size` is the number the
+                // (losing it deletes nothing), and `size` is the number the
                 // preview shows to make someone hesitate before confirming.
                 path: '/api/v3/episodefile',
                 method: 'get',
@@ -326,7 +326,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 // No `episodeNumber` and no `airDateUtc`, unlike Sonarr's
                 // otherwise identical calendar row. `releaseDate` is what dates
                 // a scene, and `readSonarrCalendar` drops every row missing the
-                // field it is told to date by — so a rename here empties the
+                // field it is told to date by, so a rename here empties the
                 // Whisparr calendar rather than erroring, which is exactly the
                 // silent failure this entry exists to catch.
                 fixture: 'test/fixtures/whisparr/calendar.json',
@@ -336,7 +336,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 // The same argument as Sonarr's series entry, and it holds
                 // field for field because V2 is that fork. `seasonNumber` is a
                 // release year here, which changes nothing about the join it
-                // keys — only what a caller has to pass to match it.
+                // keys, only what a caller has to pass to match it.
                 fixture: 'test/fixtures/whisparr/series.json',
                 fields: [
                     'id',
@@ -366,8 +366,8 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // Flat fields only. Unlike Sonarr's, a Whisparr queue record
-                // carries no nested `series` or `episode` object — just the
-                // ids — which is all `readArrQueue` reads anyway.
+                // carries no nested `series` or `episode` object, just the
+                // ids, which is all `readArrQueue` reads anyway.
                 path: '/api/v3/queue',
                 method: 'get',
                 fixture: 'test/fixtures/whisparr/queue.json',
@@ -603,7 +603,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // Records carry `successful` and `data`, but `data` has **no
-                // reason field** — the adapter describes the event instead.
+                // reason field**: the adapter describes the event instead.
                 fixture: 'test/fixtures/prowlarr/history.json',
                 fields: ['records']
             },
@@ -653,11 +653,11 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // `Items.Genres` is read by listUserLibrary and fenced into
-                // the merged item's genre list — omitted here, an upstream
+                // the merged item's genre list: omitted here, an upstream
                 // rename would silently make every item report no genres.
                 //
                 // The bare `Items.UserData` entry only asserts the container
-                // exists — `listUserLibrary` reads the two sub-fields below
+                // exists: `listUserLibrary` reads the two sub-fields below
                 // directly, and `get_library`'s `watched` filter runs on both,
                 // so a rename to either would silently make that filter match
                 // nothing with a green suite.
@@ -728,7 +728,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 method: 'get',
                 fixture: 'test/fixtures/jellyfin/show-episodes.json',
                 // `Items.Path` comes back only because the read asks for it
-                // via `Fields=Path` — it is absent from an unqualified
+                // via `Fields=Path`: it is absent from an unqualified
                 // episode read, so the fixture had to be recaptured for it.
                 // fix_metadata compares it against `Name` and the index
                 // numbers, which is the whole mismatch heuristic.
@@ -844,7 +844,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 // `results.media.tvdbId` is read as the diagnose matcher's
                 // fallback when a request carries no tmdbId (Task 7 Finding
                 // B). Present but null on every recorded row, since the
-                // capture happens to hold only movie requests — nullability
+                // capture happens to hold only movie requests: nullability
                 // is confirmed against specs/seerr.json's MediaInfo schema.
                 fixture: 'test/fixtures/seerr/request.json',
                 fields: ['results', 'results.media.tvdbId']
@@ -871,7 +871,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 fields: ['data.radarrId', 'data.title', 'data.sceneName', 'data.missing_subtitles']
             },
             {
-                // `episode_number` is a combined "5x2" string — there are no
+                // `episode_number` is a combined "5x2" string: there are no
                 // separate season and episode fields.
                 fixture: 'test/fixtures/bazarr/episodes-wanted.json',
                 fields: ['data.sonarrEpisodeId', 'data.seriesTitle', 'data.episode_number', 'data.missing_subtitles']
@@ -903,7 +903,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             { fixture: 'test/fixtures/sabnzbd/queue.json', fields: ['queue.diskspace1', 'queue.diskspacetotal1'] },
             // Hand-written from a live `mode=pause`, not captured: the capture
             // script only issues reads. The point of contracting a two-field
-            // body is `status` itself — SABnzbd answers a *failure* with HTTP
+            // body is `status` itself: SABnzbd answers a *failure* with HTTP
             // 200 and `status: false`, so this is the field that tells a pause
             // that happened from one that did not.
             { fixture: 'test/fixtures/sabnzbd/pause.json', fields: ['status'] }
@@ -1053,7 +1053,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // #sections() backs listUserLibrary, listUserSeasons and
-                // getScanState — refreshing/scannedAt feed getScanState directly.
+                // getScanState: refreshing/scannedAt feed getScanState directly.
                 fixture: 'test/fixtures/plex/sections.json',
                 fields: [
                     'MediaContainer.Directory',
@@ -1084,7 +1084,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // getPlayback's resume half and getNextUp, split by viewOffset.
-                // No User field on this endpoint — see #isResuming's doc comment.
+                // No User field on this endpoint: see #isResuming's doc comment.
                 fixture: 'test/fixtures/plex/ondeck.json',
                 fields: [
                     'MediaContainer.Metadata',
@@ -1099,8 +1099,8 @@ const CONTRACTS: Record<string, ServiceContract> = {
             },
             {
                 // getWatchHistory. lastViewedAt is read too (RawPlexItem), but
-                // this capture's rows carry only viewedAt — the field the
-                // adapter prefers — so lastViewedAt isn't contractable here.
+                // this capture's rows carry only viewedAt (the field the
+                // adapter prefers), so lastViewedAt isn't contractable here.
                 fixture: 'test/fixtures/plex/history.json',
                 fields: [
                     'MediaContainer.Metadata',
@@ -1261,7 +1261,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             }
         ]
     },
-    // No vendored spec: Dispatcharr serves its OpenAPI at runtime only. These fixtures are its live 0.33.0 answers.
+    // No vendored spec: Dispatcharr serves its OpenAPI at runtime only. These fixtures are its live 0.35.1 answers.
     dispatcharr: {
         dependencies: [
             { path: '/api/core/version/', fixture: 'test/fixtures/dispatcharr/version.json', fields: ['version'] },
@@ -1294,6 +1294,36 @@ const CONTRACTS: Record<string, ServiceContract> = {
             { path: '/api/metadata/search', fixture: 'test/fixtures/shelfmark/metadata-search.json', fields: ['books.provider', 'books.provider_id', 'books.title', 'books.authors', 'books.publish_year'] },
             { path: '/api/releases', fixture: 'test/fixtures/shelfmark/releases.json', fields: ['releases.source', 'releases.source_id', 'releases.title', 'releases.indexer', 'releases.format', 'releases.protocol', 'releases.size_bytes'] },
             { path: '/api/releases/download', fixture: 'test/fixtures/shelfmark/download.json', fields: ['status'] }
+        ]
+    },
+    // Captured live from v3.3.3 (2026-12-19). Tracearr serves its OpenAPI at runtime, behind the key.
+    tracearr: {
+        dependencies: [
+            {
+                path: '/api/v2/public/servers',
+                fixture: 'test/fixtures/tracearr/servers.json',
+                fields: ['tracearr_version', 'data.server_name', 'data.status', 'data.reason', 'data.historical']
+            },
+            {
+                path: '/api/v2/public/users',
+                fixture: 'test/fixtures/tracearr/users.json',
+                fields: ['data.id', 'data.accounts.server_id', 'data.accounts.server_type', 'data.accounts.server_user_id', 'data.accounts.external_user_id', 'data.accounts.username', 'meta.nextCursor']
+            },
+            {
+                path: '/api/v2/public/history',
+                fixture: 'test/fixtures/tracearr/history.json',
+                fields: ['data.media_type', 'data.media_title', 'data.show_title', 'data.year', 'data.started_at', 'data.product', 'data.is_transcode', 'data.video_decision', 'data.audio_decision', 'data.source_video_codec', 'data.source_audio_codec', 'data.resolution', 'data.transcode_info.reasons', 'data.user.server_user_id']
+            },
+            {
+                path: '/api/v2/public/watched-media',
+                fixture: 'test/fixtures/tracearr/watched-movies.json',
+                fields: ['data.media_type', 'data.title', 'data.year', 'data.tmdb_id', 'data.tvdb_id', 'data.imdb_id', 'data.watched_state', 'data.plays', 'data.last_watched_day']
+            },
+            {
+                path: '/api/v2/public/watched-media',
+                fixture: 'test/fixtures/tracearr/watched-episodes.json',
+                fields: ['data.show_title', 'data.show_tmdb_id', 'data.show_tvdb_id', 'data.show_imdb_id', 'data.season_number', 'data.episode_number']
+            }
         ]
     },
     // Hand-written against fixtures captured live from v3.5.0 (2026-11-27). The public /api/v1 serves OpenAPI

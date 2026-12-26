@@ -12,6 +12,7 @@ import {
 import { classifyQueueStatus, queueRowsFor, SEEDING, wholeRemoval } from './diagnose/chain.ts';
 import { readTitleRequests, requestsFor } from './diagnose/evidence.ts';
 import { removalSentence, upcomingSentence } from './cleanupStatus.ts';
+import { householdSentence, type HouseholdPlays } from './household.ts';
 import type { LibraryLoader } from './library.ts';
 import { deadline, TIMED_OUT } from '../core/timeout.ts';
 
@@ -104,7 +105,7 @@ function watchSentence(label: string, kind: CrossCheckSubject['kind'], found: Me
     return `${label} is only partly watched by the default user: ${watched} ${watched === 1 ? 'episode' : 'episodes'} watched so far.`;
 }
 
-export function buildCrossChecker(adapters: readonly ServiceAdapter[], library: LibraryLoader): CrossChecker {
+export function buildCrossChecker(adapters: readonly ServiceAdapter[], library: LibraryLoader, household?: HouseholdPlays): CrossChecker {
     // One of each, as `diagnose_media` does, so a second instance cannot make the two disagree.
     const seerr = adapters.find(hasRequests);
     const cleanupService = cleanupSource(adapters);
@@ -201,7 +202,13 @@ export function buildCrossChecker(adapters: readonly ServiceAdapter[], library: 
                 queueAdapters.map(a => read(a.id, () => a.getQueue()))
             ).then(lists => lists.flatMap(rows => rows ?? []));
 
-            const [requests, cleanup, queue, found] = await Promise.all([requestsP, cleanupP, queueP, foundP]);
+            // Not for a season, which the plays are not split by, nor when the files stay playable.
+            const householdP =
+                household === undefined || profile !== 'delete' || subject.seasons !== undefined || subject.filesStay === true
+                    ? Promise.resolve(undefined)
+                    : read('tracearr', () => household.read());
+
+            const [requests, cleanup, queue, found, played] = await Promise.all([requestsP, cleanupP, queueP, foundP, householdP]);
             const ids = idsFrom(found);
 
             // Same title, not just same number: TMDB's film and series ids are
@@ -257,6 +264,11 @@ export function buildCrossChecker(adapters: readonly ServiceAdapter[], library: 
                 if (subject.seasons === undefined && subject.filesStay !== true && found?.playback?.watched === false) {
                     warnings.push(watchSentence(label, subject.kind, found));
                 }
+                const sentence =
+                    played === undefined
+                        ? undefined
+                        : householdSentence(label, { ...item, ...(found?.playback === undefined ? {} : { playback: found.playback }) }, played);
+                if (sentence !== undefined) warnings.push(sentence);
                 // `=== false`, not `!== true`: `complete` is absent when either
                 // half of the join is missing, and "unknown" is not "unwatched".
                 const unwatched = (subject.seasons ?? []).filter(

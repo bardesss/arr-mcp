@@ -156,7 +156,7 @@ describe('set_watched when Jellyfin fails part way', () => {
 
 describe('set_watched', () => {
     it('lists the episode count in the effects, not just the season', async () => {
-        // "Marks season 2 watched" is not approvable — the caller cannot see
+        // "Marks season 2 watched" is not approvable: the caller cannot see
         // how much that is.
         const h = harness({ episodes: Array.from({ length: 10 }, (_, i) => episode(i + 1, false)) });
         const { structuredContent } = await h.call({ item_id: SERIES, season: 2, watched: true });

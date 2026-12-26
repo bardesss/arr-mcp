@@ -13,7 +13,7 @@ import { runIngest } from '../src/metadata/refresh.ts';
  *
  * A real HTTP server rather than a stubbed `fetch`: the ingest runs in another
  * thread, which has its own globals, so `vi.stubGlobal` reaches nothing. That
- * is also the point of the test — proving the work really left this thread.
+ * is also the point of the test: proving the work really left this thread.
  */
 
 const fixture = (name: string): Buffer =>

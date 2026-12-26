@@ -10,7 +10,7 @@ import type { ToolContext } from '../src/tools/register.ts';
 
 /**
  * The resources, read through a real `McpServer` registration rather than by
- * calling the callbacks directly — the registration itself (uri, mimeType,
+ * calling the callbacks directly: the registration itself (uri, mimeType,
  * cacheHint) is half of what is being asserted.
  */
 
@@ -36,7 +36,7 @@ const instance = (id: string, safe_write: boolean, destructive: boolean): Servic
     ({
         id,
         type: id.split('/')[0],
-        // Every real `ServiceInstance` carries a `url` — the config schema
+        // Every real `ServiceInstance` carries a `url`: the config schema
         // requires one, and `get_stack_health`'s `endpoints` reads it. A stand-in
         // without it is a shape production cannot produce.
         config: { url: 'http://192.0.2.10:7878', permissions: { safe_write, destructive } }
@@ -375,13 +375,13 @@ describe('saying when it was true', () => {
 
 describe('cache hints', () => {
     // The SDK hangs cacheHint off the registration itself, beside `metadata`
-    // rather than inside it — confirmed by inspecting a real registration
+    // rather than inside it, confirmed by inspecting a real registration
     // rather than inferred from the config object's shape.
     const hintFor = (uri: string) => (registered()[uri] as { cacheHint?: { ttlMs?: number } }).cacheHint;
 
     /**
      * A pinned "sonarr: reachable" five hours after Sonarr fell over is worse
-     * than the tool call it replaced — confidently wrong rather than absent.
+     * than the tool call it replaced: confidently wrong rather than absent.
      */
     it('forbids caching live health', () => {
         expect(hintFor('arr://health')?.ttlMs).toBe(0);

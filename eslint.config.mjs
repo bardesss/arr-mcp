@@ -11,7 +11,7 @@ export default tseslint.config(
     // `.claude` holds git worktrees, each a full checkout with its own
     // tsconfig.json. Without this, having one open fails the whole run with
     // "No tsconfigRootDir was set, and multiple candidate TSConfigRootDirs are
-    // present" — a lint that breaks depending on what you have checked out
+    // present", a lint that breaks depending on what you have checked out
     // elsewhere.
     { ignores: ['dist', 'node_modules', 'coverage', 'src/services/generated', 'tmp-config', '.claude'] },
     js.configs.recommended,
@@ -41,7 +41,7 @@ export default tseslint.config(
     {
         // `eslint.config.mjs` and `codegen.mjs` sit outside the main tsconfig
         // program (see `allowDefaultProject` above) and are untyped JS, so the
-        // type checker has nothing there to protect — every value it sees is
+        // type checker has nothing there to protect: every value it sees is
         // already `any` or unresolved, which is what these rules exist to flag
         // elsewhere.
         files: ['eslint.config.mjs', 'scripts/codegen.mjs'],
@@ -55,7 +55,7 @@ export default tseslint.config(
     {
         // `res.json()`/`res.text()` fed straight into `expect(...)`, `@ts-expect-error`
         // blocks that exist to prove a type error at compile time, casts on mock
-        // fixtures, and one documented `new Function` syntax check — none of it is a
+        // fixtures, and one documented `new Function` syntax check: none of it is a
         // real defect. `no-floating-promises` and `no-misused-promises` stay on here.
         files: ['test/**/*.ts'],
         rules: {
@@ -71,7 +71,7 @@ export default tseslint.config(
             // interfaces rely on for deliberately-unused parameters.
             //
             // `ignoreRestSiblings` covers the omit-by-destructuring idiom the
-            // tool projections use — `const { a, ...rest } = x` to drop a field
+            // tool projections use: `const { a, ...rest } = x` to drop a field
             // at a lower detail level. Without it every projection needs a
             // disable comment, which is how disable comments start spreading.
             '@typescript-eslint/no-unused-vars': [
@@ -79,8 +79,8 @@ export default tseslint.config(
                 { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }
             ],
             // Every finding here is a function that must match a shared async
-            // signature — `plan()` on write tools, vitest's `it(..., async () => {})`,
-            // the integration script's `check()` callback — without needing to await
+            // signature (`plan()` on write tools, vitest's `it(..., async () => {})`,
+            // the integration script's `check()` callback) without needing to await
             // inside. None of them are missing an await; the shape is the contract.
             '@typescript-eslint/require-await': 'off',
             // Every finding here is a deliberate `String(unknown)` coercion of data

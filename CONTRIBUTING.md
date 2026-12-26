@@ -17,6 +17,48 @@ tool, without recording anything.
 
 ## Testing, no code needed
 
+### Who tests which service
+
+I can only test what I run. For every other service, the tests rest on a
+contributor's or volunteer's live instance, and a new upstream version stays
+unchecked until someone who runs it reports back. If you run one of those,
+"it worked on version X" in an issue is the most useful report there is.
+
+| Service | Tested by | Last checked live on |
+| --- | --- | --- |
+| Radarr | maintainer | 7.1.2 |
+| Sonarr | maintainer | 4.0.20 |
+| Lidarr | maintainer | 3.1.6 |
+| Prowlarr | maintainer | 3.2.1 |
+| Bazarr | maintainer | 1.6.3 |
+| Jellyfin | maintainer | 12.4.0 |
+| Seerr | maintainer | 3.5.2 |
+| SABnzbd | maintainer | 5.2.0 |
+| Transmission | maintainer | 4.1.5 |
+| Profilarr | maintainer | 2.3.1 |
+| Dispatcharr | maintainer | 0.35.1 |
+| Shelfmark | maintainer | 1.9.1 |
+| Grimmory | maintainer | 3.5.0 |
+| Tracearr | maintainer | 3.4.0 |
+| Plex | contributors | 1.43.3 |
+| Emby | contributors | 4.10.2.0 |
+| NZBGet | contributors | 26.3 |
+| Deluge | contributors | 2.2.0 |
+| qBittorrent | contributors | 5.2.3, login and health only |
+| Whisparr | contributors | 2.2.0 |
+| Cleanuparr | contributors | 2.11.0 |
+| Reclaimerr | contributors | 0.6.5 |
+| Maintainerr | contributors | 3.33.0 |
+| SuggestArr | contributors | its API reports no version |
+
+For the maintainer's services, a check is `npm run integration`: every read, and
+the writes as dry runs. Real writes are proven one at a time, and
+[docs/writes.md](docs/writes.md#not-yet-run-against-a-live-service) lists the
+paths, on any service, that have never run live. Update the version here in the
+pull request that checks a newer one.
+
+### Where testing helps most
+
 If you run one of these, the most useful thing you can do is point arr-mcp at
 it and tell me what happened. Please only test a service you actually run:
 a report from a real instance is worth more than one from a stack set up for
@@ -39,9 +81,10 @@ test a branch, ask for a preview image (see
 [Adding a service adapter](#adding-a-service-adapter)).
 
 Adapters I would accept but will not build myself, because I don't run them:
-Sportarr ([#431](../../issues/431)) and Listenarr ([#432](../../issues/432)).
-Listenarr also needs an argument for a stability waiver, since every release so
-far is beta or canary.
+Sportarr ([#431](../../issues/431)), Listenarr ([#432](../../issues/432)) and
+Tdarr ([#805](../../issues/805)). Listenarr also needs an argument for a
+stability waiver, since every release so far is beta or canary. Tdarr is
+read-only: the issue says what the pull request needs.
 
 ## The three gates
 
@@ -86,8 +129,9 @@ UI, the docs, commit messages and pull requests. Two rules:
 - **No em dashes**, and no en dash or `--` standing in for one. Pick the
   punctuation that says how the two parts relate: a period, comma, colon,
   semicolon or parentheses. `test/writingStyle.test.ts` fails on an em or en
-  dash anywhere in `src/` or the docs. `CHANGELOG.md` is exempt because
-  release-please writes it.
+  dash anywhere in `src/`, `test/`, `scripts/`, the docs or the config files.
+  `CHANGELOG.md` is exempt because release-please writes it, and
+  `test/fixtures/` because it holds what the services really answered.
 - **No other AI writing patterns.** Look for a contrast that only adds weight
   ("not just X, but Y"), a one-line closer that repeats the paragraph, an
   opener that announces the point instead of making it, three items where the
@@ -297,7 +341,7 @@ service in no slot at all is a different product.
 - **Plex: more testers.** The adapter has shipped. Its nine read endpoints
   were captured from a volunteer's live 1.43.3.10896 and are contracted in
   `test/contract.test.ts`; `trigger_scan` and `fix_metadata` have run on live
-  servers. The maintainer does not run Plex, so coverage is two servers' worth.
+  servers, so coverage is two servers' worth.
   Testers on a different version or library shape are welcome, particularly
   for the managed-user-token case `docs/tools.md` flags as unconfirmed.
 
@@ -316,10 +360,37 @@ service in no slot at all is a different product.
   Jellyfin servers arr-mcp already watches get their live TV, so a failing
   playlist or guide is a fault in the stack `get_stack_health` is asked about. That
   precedent does not extend to analytics or other services that merely sit
-  near a media server, which is why Tautulli stays below. Building
+  near a media server; Tautulli, next, has a waiver of its own. Building
   playlists, that is channel profiles, needs its own case: it spends at least
   one new tool against the ceiling, and its writes change what every client of
   that playlist sees.
+
+**Beside the chain: what playback says about the next download**
+
+- **Tracearr: the plays themselves.** The adapter has shipped, read-only, by
+  maintainer waiver on 2026-12-19, with its health in `get_stack_health`,
+  what transcoded in `get_playback`, and whether anyone played a title in
+  `get_library` and the `delete_media` preview. It
+  missed two checks above: only the maintainer asked for it, and play tracking
+  never passes through the chain `diagnose_media` walks. The waiver rests on the
+  same reason as Tautulli's, next: what transcodes, and what nobody watches,
+  is a reason to change what Radarr and Sonarr keep and download. Jellyfin keeps
+  no record of a past transcode either. It reads its history for
+  that and nothing else: account rules, stream limits and per-person statistics
+  stay out, and another person's plays need `allow_other_users`.
+
+- **Tautulli: help wanted, read-only.** Accepted by maintainer waiver on
+  2026-12-19, and not built yet. It misses one check above: watch analytics never
+  pass through the chain `diagnose_media` walks. The waiver rests on
+  [#780](https://github.com/bardesss/arr-mcp/issues/780): which files transcode,
+  and why, is a reason to change what Radarr and Sonarr download next, and
+  Plex's own history rows do not say whether a play was transcoded.
+
+  **The scope is narrow.** Reads only, limited to what transcodes and why, and
+  preferably in an existing tool. General watch statistics stay out, and changing
+  a profile stays a separate step. Another person's plays need
+  `allow_other_users`, as they do in `get_playback`. The maintainer runs neither
+  Plex nor Tautulli, so a pull request needs fixtures from a live instance.
 
 **Beside the chain: the books the same stack downloads**
 
@@ -354,8 +425,6 @@ Named and **not** accepted, so nobody spends a weekend finding out:
 - **Readarr.** Archived upstream. Nothing to track.
 - **Chaptarr.** Public since June 2026, so it misses on age alone: a date, not
   a no.
-- **Tautulli.** Plex watch analytics. Real and well-run, and off the chain; it
-  cannot make `diagnose_media` smarter, which makes it a second product.
 - **Recyclarr.** A config sync tool rather than a service with state worth
   asking about. There is no question `diagnose_media` would put to it.
 - **autobrr.** Sits beside the chain rather than on it; it filters releases
@@ -366,11 +435,9 @@ Anything not named here is undecided rather than refused. Ask in an issue and it
 gets held against the four checks above, which is cheaper for everyone than
 finding out afterwards.
 
-**You will have to test it yourself, properly.** The maintainer runs neither
-Lidarr, Plex, qBittorrent nor Cleanuparr; their fixtures came from contributors'
-and volunteers' live instances, and what is still unproven live is listed in
-[docs/writes.md](docs/writes.md#not-yet-run-against-a-live-service). Whichever
-service you take on, your testing is the only testing it gets before it ships.
+**You will have to test it yourself, properly.** Unless the maintainer runs the
+service ([who tests which service](#who-tests-which-service)), your testing is
+the only testing it gets before it ships.
 
 Concretely: run it against your own live instance, say in the pull request what
 you tested and against which version, and capture fixtures from the real service
@@ -424,7 +491,7 @@ around them.
    `get_library`'s `presence` join reads, because that join needs a single
    counterparty.
 6. **Decide whether it can be configured twice**, and say so in the adapter.
-   Ten of the twenty-three services can be. Copying `plex.ts` gets you
+   Ten of the twenty-four services can be. Copying `plex.ts` gets you
    `readonly id: string = '<type>'`, the *single*-instance shape, which fails
    closed if wrong. Making it multi-instance is four moves:
 
@@ -482,7 +549,7 @@ tasks whose names contain "Refresh", only one of which is the library scan, and
 Jellyfin's task names are localised (a Dutch server returns "Mediabibliotheek
 scannen").
 
-Nine of the twenty-three services publish no usable OpenAPI spec, and five more
+Nine of the twenty-four services publish no usable OpenAPI spec, and six more
 have hand-written adapters anyway, so the adapter interface is defined by us and
 must stay hand-writable. Code generation is an implementation detail inside an
 adapter, never the shape of the contract.
@@ -586,7 +653,8 @@ fixtures captured from 0.33.0 and pins the minor it was written for instead.
 Shelfmark publishes no spec, only a written API page, and is hand-written
 against fixtures captured from v1.6.1. SuggestArr serves OpenAPI at runtime on
 its public `/api/v1`, and its adapter reads few enough fields that it is not
-vendored either, against fixtures captured from v3.5.0. Maintainerr serves
+vendored either, against fixtures captured from v3.5.0. Tracearr serves OpenAPI
+at runtime too, behind its API key, and its adapter reads four routes. Maintainerr serves
 OpenAPI only at
 runtime (`/api/swagger-json`), so its adapter is hand-written against fixtures
 captured from 3.33.0. Emby serves its swagger only from the running server, so

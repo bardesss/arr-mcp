@@ -287,7 +287,7 @@ describe('PUT /app/{type}/{name}', () => {
 });
 
 describe('PUT /app multi-user fields', () => {
-    const one = (type: 'jellyfin' | 'plex' | 'seerr') => {
+    const one = (type: 'jellyfin' | 'plex' | 'tracearr' | 'seerr') => {
         const value = stack.runtime.config.services[type];
         return (Array.isArray(value) ? value[0] : value) as Record<string, unknown> | undefined;
     };
@@ -322,12 +322,26 @@ describe('PUT /app multi-user fields', () => {
         expect(one('plex')?.default_user).toBeUndefined();
     });
 
-    it('refuses other users on plex, whose token is one account', async () => {
+    it('allows other users on plex with Tracearr, and then keeps Tracearr until that is off', async () => {
+        await seedApi({ extra: ["  plex: { url: 'http://plex:32400', api_key: 'plex-token-000' }", "  tracearr: { url: 'http://tracearr:3000', api_key: 'trr_pub_000' }"] });
+        expect((await api('/app/plex', json('PUT', { allowOtherUsers: true }))).status).toBe(200);
+        expect(one('plex')?.allow_other_users).toBe(true);
+
+        const refused = await api('/app/tracearr', { method: 'DELETE' });
+        expect(refused.status).toBe(400);
+        expect(((await refused.json()) as { message: string }).message).toMatch(/services\.plex\.allow_other_users: needs Tracearr.*turn this off/i);
+        expect(one('tracearr')).toBeDefined();
+
+        await api('/app/plex', json('PUT', { allowOtherUsers: false }));
+        expect((await api('/app/tracearr', { method: 'DELETE' })).ok).toBe(true);
+    });
+
+    it('refuses other users on plex without Tracearr, since its token is one account', async () => {
         await withPlex();
         const res = await api('/app/plex', json('PUT', { allowOtherUsers: true }));
         expect(res.status).toBe(400);
         expect(((await res.json()) as { message: string }).message).toBe(
-            'services.plex.allow_other_users: must be false. A Plex token is scoped to one account, so there is no second user to permit.'
+            "services.plex.allow_other_users: needs Tracearr. A Plex token answers only for its owner; the other users' plays come from Tracearr. Configure Tracearr, or turn this off."
         );
         expect(one('plex')?.allow_other_users).not.toBe(true);
     });

@@ -22,7 +22,7 @@ import { isLoopbackHost } from '../src/web/jwksProbe.ts';
 import { buildMcpConfig } from '../src/web/routes.ts';
 
 /**
- * The config UI driven through the real Hono app — same routes, same session
+ * The config UI driven through the real Hono app: same routes, same session
  * cookie, same form parsing a browser hits.
  *
  * These use a real temp directory rather than a fake filesystem because the
@@ -41,7 +41,7 @@ let logs: LogStore;
 let audit: WriteAudit;
 
 /**
- * The same fixture as `seed`, minus `password_hash` — an *unclaimed* instance,
+ * The same fixture as `seed`, minus `password_hash`: an *unclaimed* instance,
  * which is what a fresh install looks like before anyone visits it.
  *
  * `release` comes first because `beforeEach` has already opened a claimed
@@ -291,7 +291,7 @@ describe('access control', () => {
     // The username field routinely catches a password typed into the wrong
     // box, and this record is rendered at /ui/logs and in `docker logs`.
     //
-    // `attachLogStore` is what routes logger output into the store — without
+    // `attachLogStore` is what routes logger output into the store; without
     // it `recent()` is empty and the assertion below cannot fail, which is how
     // this test first passed against the unfixed route.
     it('does not log the attempted username when a sign-in is rejected', async () => {
@@ -527,7 +527,7 @@ describe('secrets', () => {
  * Every field on this page already carried `autocomplete="off"`, and it made no
  * difference: a card is a form holding a URL text input followed by a password
  * input, which is exactly what browsers and manager extensions recognise as a
- * login form — so on every load the URL field was overwritten with the saved
+ * login form, so on every load the URL field was overwritten with the saved
  * username and the key field with the saved password. `autocomplete="off"` is
  * ignored for credential fields on purpose, by all of them.
  *
@@ -1004,8 +1004,8 @@ describe('the configuration page', () => {
 });
 
 /**
- * The add form is a dialog opened by a button, and its fields follow the picker
- * — both of which need scripting. Neither may become a requirement: with
+ * The add form is a dialog opened by a button, and its fields follow the picker,
+ * both of which need scripting. Neither may become a requirement: with
  * scripting off the dialog is styled back into the flow and every field shows,
  * which is exactly the page as it was before, and the server still refuses what
  * does not make sense.
@@ -1045,6 +1045,24 @@ describe('the add dialog', () => {
         const only = (field: string) => new RegExp(`data-only="([^"]*)"[^>]*>\\s*<label for="add\\.${field}"`).exec(page)?.[1]?.split(' ').sort();
         expect(only('username')).toEqual(['grimmory', 'nzbget', 'qbittorrent', 'transmission']);
         expect(only('password')).toEqual(['deluge', 'grimmory', 'nzbget', 'qbittorrent', 'transmission']);
+    });
+
+    it('says for each service where its own API key is, one note per service', async () => {
+        await signIn();
+        const page = await everyConfigTab();
+        const field = /data-only="([^"]*)"[^>]*>\s*<label for="add\.api_key"[\s\S]*?<\/div>/.exec(page);
+        const notes = [...(field?.[0] ?? '').matchAll(/<p class="note" data-only="([^"]*)">([^<]*)<\/p>/g)].map(m => ({ only: m[1]!.split(' '), text: m[2]! }));
+        const noteFor = (id: string) => notes.filter(n => n.only.includes(id)).map(n => n.text);
+
+        // A service without a note leaves its reader guessing; one with two gets contradicting answers.
+        for (const id of (field?.[1] ?? '').split(' ')) expect(noteFor(id), id).toHaveLength(1);
+        expect(noteFor('radarr')[0]).toContain('Settings → General');
+        expect(noteFor('tracearr')[0]).toContain('Settings → Data &amp; API → API');
+        expect(noteFor('cleanuparr')[0]).toContain('Settings → Account');
+        expect(noteFor('reclaimerr')[0]).toContain('Settings → Integrations');
+        expect(noteFor('plex')[0]).toContain('X-Plex-Token');
+        // Without scripting every note shows at once, so each has to name its service.
+        for (const n of notes.filter(n => n.only.length === 1)) expect(n.text.toLowerCase()).toContain(n.only[0]);
     });
 
     it('the add dialog does not call the username optional', async () => {
@@ -1215,7 +1233,7 @@ describe('the add dialog', () => {
 /**
  * `default_user` is a name the service already knows, and typing it from memory
  * is how you get a Jellyfin that answers every library question with "no such
- * user". So the field suggests the real ones — as a datalist rather than a
+ * user". So the field suggests the real ones, as a datalist rather than a
  * dropdown, because the service is often unreachable at exactly the moment you
  * are configuring it and an empty dropdown would make the field unfillable.
  */
@@ -1276,7 +1294,7 @@ describe('the default user field', () => {
         });
     });
 
-    /** The field has to stay usable when the service is down — that is most of
+    /** The field has to stay usable when the service is down: that is most of
      *  why anyone opens this page. */
     it('says when the service does not answer', async () => {
         globalThis.fetch = (async () => {
@@ -1387,7 +1405,7 @@ describe('testing a connection', () => {
     /**
      * The page is a stack inventory before it is eight forms, so a card is a
      * closed row until you open it. The risk that buys is a card collapsing
-     * over the answer to what you just did — hence the three reopen cases.
+     * over the answer to what you just did, hence the three reopen cases.
      */
     describe('collapsing', () => {
         const TWO =
@@ -1675,7 +1693,7 @@ describe('testing from the add dialog', () => {
         expect(await (await call('/ui/config/test', form(fields))).text()).not.toContain('typed-key');
     });
 
-    // Unscripted, the answer has to come back on a page with the dialog open —
+    // Unscripted, the answer has to come back on a page with the dialog open:
     // a diagnosis behind a closed dialog is a diagnosis nobody reads.
     it('reopens the dialog when it answers as a page', async () => {
         reachable();
@@ -1692,7 +1710,7 @@ describe('testing from the add dialog', () => {
     });
 
     // It builds its candidate through `addInstance`, so it refuses exactly what
-    // Add would refuse — and says the same thing about it.
+    // Add would refuse, and says the same thing about it.
     it('answers with the add validation message rather than a latency', async () => {
         await seed('  radarr:\n    url: http://192.0.2.10:7878\n    api_key: saved-key\n');
         reachable();
@@ -1727,6 +1745,8 @@ describe('the Plex repair switch', () => {
         const page = await everyConfigTab();
 
         expect(page.match(/name="allow_metadata_repair"/g)).toHaveLength(1);
+        // What the shared switch means on Plex, where the token answers for one account.
+        expect(page).toContain('Needs Tracearr. Plays are shown as totals, never by name.');
         expect(page).not.toContain('experimental');
         expect(page).toContain('needs destructive');
     });
@@ -2058,7 +2078,7 @@ describe('removing an instance', () => {
  * Three cards where there was one form, each saving only itself.
  *
  * The page had a single button at the bottom covering Config UI credentials,
- * the IMDb dataset and the MCP endpoint at once — which read as a global save
+ * the IMDb dataset and the MCP endpoint at once, which read as a global save
  * because it was the last thing on the page, while every service card above
  * saved itself. Two save models on one page, and no way to tell which button
  * owned what you had just typed.
@@ -2075,7 +2095,7 @@ describe('each access card saves only itself', () => {
      * A host worth pinning, and the reason every call below carries it.
      *
      * `app.request()` sends no `Host` header of its own, and a non-empty
-     * `allowed_hosts` rejects a request with no matching one — so a fixture
+     * `allowed_hosts` rejects a request with no matching one, so a fixture
      * that pins a host and then posts without setting it gets 403 on every
      * save. The first draft did exactly that, and two of these tests passed
      * anyway because they asserted values the failed save would have left
@@ -2097,7 +2117,7 @@ describe('each access card saves only itself', () => {
         await runtime.reload();
     };
 
-    /** A save through the pinned host, asserting it was actually accepted —
+    /** A save through the pinned host, asserting it was actually accepted,
      *  without which every test here risks passing on a 403. */
     const post = async (path: string, body: Record<string, string> = {}) => {
         const page = await (await call('/ui/config', { headers: { host: PINNED } })).text();
@@ -2148,7 +2168,7 @@ describe('each access card saves only itself', () => {
     });
 
     /** The dataset still has to be switchable *off*, which is the one case the
-     *  "absent means unchanged" rule above cannot express — so the IMDb card
+     *  "absent means unchanged" rule above cannot express, so the IMDb card
      *  reads its own checkbox as authoritative, and only its own. */
     it('still switches the dataset off from its own card', async () => {
         await ready();
@@ -2164,7 +2184,7 @@ describe('each access card saves only itself', () => {
      * broke it: the config algebra rebuilt the file from `auth` and `services`,
      * so `metadata` went missing and `saveConfig` deleted the block. Adding a
      * service, or nudging a timeout on one, switched the IMDb dataset off and
-     * closed the database — a card away from anything the user had touched.
+     * closed the database, a card away from anything the user had touched.
      *
      * Asserted against the file as well as the runtime: the runtime reads back
      * from disk on reload, but naming the block makes the failure say what went
@@ -2198,7 +2218,7 @@ describe('each access card saves only itself', () => {
             timeout_ms: '12000'
         });
 
-        // The edit landed, so the save really ran — without which the dataset
+        // The edit landed, so the save really ran, without which the dataset
         // would still be on for the boring reason.
         expect(runtime.config.services.radarr).toMatchObject({ timeout_ms: 12_000 });
         expect(runtime.config.metadata?.imdb?.enabled).toBe(true);
@@ -2576,7 +2596,7 @@ describe('allowed_hosts', () => {
      * The lockout the README warns about, demonstrated.
      *
      * Once a host is pinned, the config page is only reachable *through that
-     * host* — so the browser you pinned from stops working if you pinned the
+     * host*, so the browser you pinned from stops working if you pinned the
      * wrong name. Undoing it therefore has to come from an allowed Host, which
      * is why the second save below sets the header explicitly. From a real
      * browser with no matching name, the only way back is editing config.yaml.
@@ -2760,7 +2780,7 @@ describe('logs and audit', () => {
     });
 
     it('filters by an instance id, which is what a second Radarr logs under', async () => {
-        // Log rows carry the *instance* id — `radarr/4k` — and the dropdown is
+        // Log rows carry the *instance* id (`radarr/4k`), and the dropdown is
         // built from those same values. Validating the choice against the bare
         // eight-service enum threw it away and returned every line from every
         // service, so anyone running two Radarrs could not filter their logs
@@ -2819,8 +2839,8 @@ describe('logs and audit', () => {
 
 /**
  * A background ingest with no visible state is one nobody can tell has failed.
- * The state that matters most is the middle one — enabled, first ingest not
- * finished — where silence is indistinguishable from a broken download.
+ * The state that matters most is the middle one: enabled, first ingest not
+ * finished, where silence is indistinguishable from a broken download.
  */
 describe('the IMDb dataset in the config UI', () => {
     const seedWithDataset = async () => {
@@ -2852,7 +2872,7 @@ describe('the IMDb dataset in the config UI', () => {
         expect(await everyConfigTab()).toContain('name="metadata.imdb"');
     });
 
-    /** The toggle has to reach config.yaml — `saveConfig` edits the document in
+    /** The toggle has to reach config.yaml: `saveConfig` edits the document in
      *  place, so a key nothing writes is a key that silently never persists. */
     it('writes the block to disk when switched on', async () => {
         await signIn();
@@ -2864,7 +2884,7 @@ describe('the IMDb dataset in the config UI', () => {
 
     /**
      * Off is the block disappearing, not `enabled: false`. Written as null it
-     * would fail the strict schema on the next start — a save that produces an
+     * would fail the strict schema on the next start: a save that produces an
      * instance which will not boot.
      */
     it('removes the block entirely when switched off', async () => {
@@ -3019,7 +3039,7 @@ describe('claiming an instance', () => {
 });
 
 /**
- * The `fields` a line was logged with — `ip`, `via`, the serialized `err` — were
+ * The `fields` a line was logged with (`ip`, `via`, the serialized `err`) were
  * stored from the start and rendered nowhere, so a month of warnings said what
  * had happened and never to whom or why.
  */

@@ -18,8 +18,8 @@ import { instancesOf } from './helpers/instances.ts';
  * A bad argument and a missing item are different answers, and only one of them
  * is a `ServiceError`.
  *
- * `ServiceError` prefixes the service and its kind — "sonarr not found: `id` is
- * required" — so a missing parameter read as a library that does not hold the
+ * `ServiceError` prefixes the service and its kind: "sonarr not found: `id` is
+ * required", so a missing parameter read as a library that does not hold the
  * item, and the caller went looking in the wrong place. The schema cannot carry
  * this alone: `id` is optional there because `title` can stand in for it, so
  * every service is checked at runtime instead, and these tests are what holds

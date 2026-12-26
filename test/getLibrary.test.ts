@@ -5,6 +5,7 @@ import { LibraryIndex, type IndexInput, type MergedItem } from '../src/core/reso
 import { IdentityResolver } from '../src/core/identity.ts';
 import { ImdbDataset } from '../src/metadata/imdbDataset.ts';
 import { LibraryLoader } from '../src/tools/library.ts';
+import type { HouseholdPlays, HouseholdRead } from '../src/tools/household.ts';
 import { buildGetLibrary, libraryLine, registerGetLibrary, withoutEmpty } from '../src/tools/getLibrary.ts';
 import { fenceText } from '../src/core/fence.ts';
 import { ServiceError } from '../src/core/errors.ts';
@@ -27,7 +28,7 @@ const stub = (id: 'radarr' | 'sonarr' | 'lidarr', items: IndexInput[]): ServiceA
     }) as unknown as ServiceAdapter;
 
 /**
- * A healthy, empty Jellyfin contributor — present so these fixtures' *arr
+ * A healthy, empty Jellyfin contributor: present so these fixtures' *arr
  * items are genuinely `arr_only` (Jellyfin answered and does not have them),
  * not merely `unknown` because Jellyfin was never configured (item 1 of the
  * whole-phase review: `LibraryIndex` must not report `arr_only` across a
@@ -121,7 +122,7 @@ describe('get_library filters', () => {
     it('filters by presence, the question no single service can answer', async () => {
         const items = [film(), { ...film({ ids: { tmdb: 2 } }), playback: { user: 'Someone', watched: true } }];
         const result = await buildGetLibrary(loaderOf(items), { ...base, presence: 'arr_only' });
-        // Not just `.every()`, which an empty result would also satisfy —
+        // Not just `.every()`, which an empty result would also satisfy:
         // this pins that the filter actually kept the one arr_only item.
         expect(result.total).toBe(1);
         expect(result.items.every(i => i.presence === 'arr_only')).toBe(true);
@@ -210,7 +211,7 @@ describe('get_library rating filtering', () => {
         film({ ids: { tmdb: 2 }, ratings: { imdb: 6.0 } }),
         film({ ids: { tmdb: 3 } })
     ];
-    // The third film has no `ratings` key at all — 26% of a real library.
+    // The third film has no `ratings` key at all, 26% of a real library.
 
     it('filters on the named source', async () => {
         const result = await buildGetLibrary(loaderOf(rated), { ...base, min_rating: 8, rating_source: 'imdb' });
@@ -251,7 +252,7 @@ describe('get_library rating filtering', () => {
      * flat TVDB value was the only rating one could carry. 0.8's IMDb dataset
      * makes `imdb` reachable for a series, so the refusal narrowed to the
      * sources that still have no path to one. The reason it exists is
-     * unchanged — an empty list would read as "no such series exist".
+     * unchanged: an empty list would read as "no such series exist".
      */
     it('refuses a per-source rating filter a series still cannot have', async () => {
         await expect(
@@ -279,10 +280,10 @@ describe('get_library rating filtering', () => {
     });
 });
 
-describe('get_library rating filtering — cross-source scale', () => {
+describe('get_library rating filtering: cross-source scale', () => {
     // `min_rating` is documented 0-10 for every source, but Radarr/Sonarr pass
     // Rotten Tomatoes and Metacritic through on their site's native 0-100
-    // scale — nothing upstream rescales them. A raw comparison against a 0-10
+    // scale: nothing upstream rescales them. A raw comparison against a 0-10
     // threshold makes "rated at all" read as "rated 8+" for those two sources:
     // a real library measured 136 of 136 metacritic-rated films and 121 of 121
     // rottenTomatoes-rated films "passing" an 8+ filter.
@@ -309,12 +310,12 @@ describe('get_library rating filtering — cross-source scale', () => {
             rating_source: 'rottenTomatoes'
         });
         expect(result.total).toBe(1);
-        // The stored/returned value stays on Rotten Tomatoes' own 0-100 scale —
+        // The stored/returned value stays on Rotten Tomatoes' own 0-100 scale:
         // rescaling is for the comparison only, not the reported number.
         expect(result.items[0]?.ratings?.rottenTomatoes).toBe(82);
     });
 
-    it('leaves an imdb comparison unchanged — it was already 0-10', async () => {
+    it('leaves an imdb comparison unchanged: it was already 0-10', async () => {
         const items = [
             film({ ids: { tmdb: 1 }, ratings: { imdb: 8.5 } }),
             film({ ids: { tmdb: 2 }, ratings: { imdb: 7.9 } })
@@ -323,7 +324,7 @@ describe('get_library rating filtering — cross-source scale', () => {
         expect(result.total).toBe(1);
     });
 
-    it('does not change rated/unrated coverage counts — coverage is presence, not magnitude', async () => {
+    it('does not change rated/unrated coverage counts: coverage is presence, not magnitude', async () => {
         const items = [
             film({ ids: { tmdb: 1 }, ratings: { metacritic: 64 } }),
             film({ ids: { tmdb: 2 }, ratings: { metacritic: 95 } }),
@@ -374,7 +375,7 @@ describe('get_library shaping', () => {
 
     it('carries the loader\'s note through to the result, not just the snapshot', async () => {
         // LibrarySnapshot.note is how the jellyfin-with-no-default_user case
-        // (LibraryLoader#build) reaches a caller — worth nothing if it dies
+        // (LibraryLoader#build) reaches a caller, worth nothing if it dies
         // at the snapshot and never reaches get_library's own result shape.
         const loader = {
             load: async () => ({
@@ -418,7 +419,7 @@ describe('get_library shaping', () => {
     /**
      * The reported symptom of #234, end to end and through a real adapter
      * rather than a stub: a Plex that does not serve `/accounts` used to fail
-     * the entire read — Radarr's half included — with an error about
+     * the entire read (Radarr's half included) with an error about
      * reverse-proxy prefixes, because the endpoint's 404 and "no user by that
      * name" both arrive as `NotFound` and `#resolveUser` propagates that kind.
      */
@@ -431,7 +432,7 @@ describe('get_library shaping', () => {
             default_user: 'Bartus',
             permissions: { safe_write: false, destructive: false }
         };
-        // No `/accounts` route, so the fake fetch 404s it — a reverse proxy or
+        // No `/accounts` route, so the fake fetch 404s it: a reverse proxy or
         // a token without the scope to read it looks exactly like this.
         const plex = new PlexAdapter(plexConfig, serving({ '/library/sections': { MediaContainer: { Directory: [] } } }));
         const loader = new LibraryLoader([stub('radarr', [film()]), plex], new IdentityResolver(plex, plexConfig));
@@ -453,7 +454,7 @@ describe('get_library shaping', () => {
  * A series could not carry an IMDb rating before 0.8, and `get_library` said
  * so in three places at once: the guard refused the filter, the default source
  * was hard-coded to `tvdb`, and the tool description told the model series
- * carry one flat TVDB rating. None of that was wrong — it accurately described
+ * carry one flat TVDB rating. None of that was wrong: it accurately described
  * a stack where Sonarr was the only possible source. The IMDb dataset is what
  * makes it false.
  */
@@ -498,7 +499,7 @@ describe('series ratings, once the dataset can supply them', () => {
     /**
      * `tvdb` stays the default for a series even though `imdb` is now
      * reachable. Changing it would silently re-scale every saved prompt's
-     * `min_rating` against a different source — the exact silent break
+     * `min_rating` against a different source, the exact silent break
      * CONTRIBUTING warns about for the tool surface.
      */
     it('still defaults a series query to tvdb', async () => {
@@ -541,7 +542,7 @@ describe('series ratings, once the dataset can supply them', () => {
 
 /**
  * A superlative cannot be answered by a filter. With more items than `limit`,
- * "the best rated" is answered from an arbitrary window — and the model then
+ * "the best rated" is answered from an arbitrary window, and the model then
  * reports it confidently, wrong in a way that looks exactly like being right.
  */
 const rated = (title: string, imdb: number, over: Partial<IndexInput> = {}): IndexInput =>
@@ -552,7 +553,7 @@ const rated = (title: string, imdb: number, over: Partial<IndexInput> = {}): Ind
  * one came back unrated, and nothing anywhere said why.
  *
  * `ratingCoverage` already reported "0 rated, 40 unrated", which is true and
- * useless — it reads as "your library has no good series" rather than "the one
+ * useless: it reads as "your library has no good series" rather than "the one
  * thing that could answer this is switched off". A model handed that number
  * reasonably concludes the question cannot be answered, which is what it told
  * them.
@@ -582,7 +583,7 @@ describe('explaining an imdb rating nothing could supply', () => {
         expect(result.ratingCoverage?.note).toContain('metadata.imdb.enabled');
     });
 
-    /** Enabled but empty is a wait, not a config change — and saying "turn it
+    /** Enabled but empty is a wait, not a config change, and saying "turn it
      *  on" to someone who already did would send them in a circle. */
     it('says to wait when the dataset is on but has not ingested yet', async () => {
         db = ImdbDataset.ephemeral();
@@ -616,7 +617,7 @@ describe('explaining an imdb rating nothing could supply', () => {
     });
 
     /** Films reach IMDb through Radarr, so an off dataset is not the whole
-     *  story — but it is still the only thing that would fill the gap. */
+     *  story, but it is still the only thing that would fill the gap. */
     it('explains a film query that found no imdb ratings too', async () => {
         const result = await buildGetLibrary(
             new LibraryLoader([stub('radarr', [film()]), jellyfinStub()], healthyJellyfinIdentity),
@@ -649,7 +650,7 @@ describe('ordering', () => {
 
     /**
      * An unrated item sorted to the bottom is indistinguishable from a badly
-     * rated one, so a rating sort drops them — and must then say how many, or
+     * rated one, so a rating sort drops them, and must then say how many, or
      * it is exactly the silent omission `ratingCoverage` exists to prevent.
      * Note there is no `min_rating` here: coverage has to appear for a sort
      * alone.
@@ -736,7 +737,7 @@ describe('sorting by when things arrived', () => {
 
     /**
      * Media Jellyfin alone knows about has no acquisition half and so no added
-     * date. Sorting it as the epoch would answer "we do not know" with "1970" —
+     * date. Sorting it as the epoch would answer "we do not know" with "1970",
      * the same failure as ranking an unrated title zero.
      */
     it('excludes items with no added date rather than dating them to the epoch', async () => {
@@ -753,7 +754,7 @@ describe('sorting by when things arrived', () => {
  * "What am I still waiting for" is one of the most commonly asked questions of
  * an *arr stack, and every comparable MCP server has a wanted/missing tool for
  * it. arr-mcp could not express it at all: `monitored` existed, nothing about
- * whether a file was on disk, and `presence` answers a different question —
+ * whether a file was on disk, and `presence` answers a different question,
  * which services know about an item, not whether one exists.
  */
 describe('filtering by whether a file exists', () => {
@@ -781,7 +782,7 @@ describe('filtering by whether a file exists', () => {
 
     /**
      * Absent is not false. Media no *arr manages is not "waiting for a
-     * download" — nothing is going to fetch it — so sweeping it into
+     * download": nothing is going to fetch it, so sweeping it into
      * `has_file: false` would put it on a list of things to chase. The same
      * distinction `presence: unknown` exists to protect.
      */
@@ -843,7 +844,7 @@ describe('seasons projection', () => {
  * reporter's agent was reaching for when it invented the parameter.
  *
  * Driven through `buildGetLibrary` rather than the schema, because what matters
- * is that the window lands after sorting and filtering — an offset applied to
+ * is that the window lands after sorting and filtering: an offset applied to
  * the wrong list is a paging bug that no amount of schema testing would find.
  */
 describe('paging a library larger than one answer', () => {
@@ -1282,5 +1283,59 @@ describe('empty media-server series (#535)', () => {
     it('drops it where a service manages the series, which has_file already covers', () => {
         expect(libraryLine(series('both'))).not.toContain('empty folder');
         expect(withoutEmpty(series('both')).playback).not.toHaveProperty('empty');
+    });
+});
+
+describe('get_library household_played', () => {
+    const PLAY = { plays: 3, lastPlayed: '2026-12-01', finished: true };
+    const read: HouseholdRead = { since: '2026-10-08', of: i => (i.ids.tmdb === 1 ? PLAY : undefined), canJudge: i => i.kind === 'movie' && i.ids.tmdb !== undefined };
+    const source = (answer: HouseholdRead | Error) =>
+        ({ read: async () => { if (answer instanceof Error) throw answer; return answer; } }) as unknown as HouseholdPlays;
+    const films = [film({ title: 'Played', ids: { tmdb: 1 } }), film({ title: 'Unplayed', ids: { tmdb: 2 } }), film({ title: 'No ids', ids: {} })];
+    const titles = (r: { items: { title: string }[] }) => r.items.map(i => i.title);
+
+    it('keeps what someone played, with the play on the row', async () => {
+        const result = await buildGetLibrary(loaderOf(films), { ...base, household_played: true }, source(read));
+        expect(result.items).toEqual([expect.objectContaining({ title: 'Played', household: PLAY })]);
+        expect(result.household).toEqual({ since: '2026-10-08', notJudged: 1 });
+    });
+
+    it('keeps what nobody played, leaving out and counting what it cannot judge', async () => {
+        const result = await buildGetLibrary(loaderOf(films), { ...base, household_played: false }, source(read));
+        expect(titles(result)).toEqual(['Unplayed']);
+        expect(result.household).toEqual({ since: '2026-10-08', notJudged: 1 });
+    });
+
+    it('does not call a film unplayed that the media server marks watched', async () => {
+        const seen: IndexInput = { kind: 'movie', title: 'Seen before Tracearr', ids: { tmdb: 2 }, playback: { user: 'Someone', itemId: 'j', watched: true } };
+        expect((await buildGetLibrary(loaderOf([seen]), { ...base, household_played: false }, source(read))).items).toEqual([]);
+        expect((await buildGetLibrary(loaderOf([seen]), { ...base, household_played: true }, source(read))).items).toHaveLength(1);
+    });
+
+    it('refuses instead of listing everything as unplayed while Tracearr cannot be read', async () => {
+        await expect(buildGetLibrary(loaderOf(films), { ...base, household_played: false }, source(new Error('down')))).rejects.toThrow(/household_played needs Tracearr/);
+    });
+
+    it.each(['artist', 'book'] as const)('refuses kind %s', async kind => {
+        await expect(buildGetLibrary(loaderOf(films), { ...base, kind, household_played: false }, source(read))).rejects.toThrow(/films and series/);
+    });
+
+    it('reads nothing from Tracearr without the filter', async () => {
+        expect(titles(await buildGetLibrary(loaderOf(films), base, source(new Error('asked'))))).toHaveLength(3);
+    });
+
+    it('offers the filter only where the household may be read, and says how far back it goes', async () => {
+        const toolOf = (household?: HouseholdPlays) => {
+            const server = new McpServer({ name: 'test', version: '0' });
+            registerGetLibrary(server, loaderOf(films), undefined, [], false, household);
+            return (server as unknown as { _registeredTools: Record<string, { inputSchema: z.ZodType; handler: (a: unknown, c: unknown) => Promise<{ content: { text: string }[] }> }> })._registeredTools.get_library!;
+        };
+        expect(toolOf().inputSchema.safeParse({ household_played: false }).success).toBe(false);
+        const tool = toolOf(source(read));
+        expect(tool.inputSchema.safeParse({ household_played: false }).success).toBe(true);
+        // The refusal names what is accepted, so a parameter missing there is one a model never finds.
+        expect(tool.inputSchema.safeParse({ nonsense: 1 }).error?.message).toMatch(/accepts: .*household_played/);
+        const text = (await tool.handler({ ...base, household_played: false }, {})).content[0]?.text;
+        expect(text).toContain('Plays are known since 2026-10-08; an earlier one is not seen. 1 item(s) could not be matched and are left out.');
     });
 });

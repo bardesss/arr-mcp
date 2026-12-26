@@ -24,13 +24,13 @@ vi.mock('node:fs', async importOriginal => {
  *
  * `ingestOnce` removes its staging directory in a `finally`, which covers a
  * failed download and a failed parse. It does not cover the process being
- * killed — and that is the failure this project has actually had: the first
+ * killed, and that is the failure this project has actually had: the first
  * real ingest was OOM-killed (f3e4a95), and two days later 661 MB of
  * `title.basics.tsv` was still sitting in the OS temp directory. A weekly
  * refresh leaks slowly enough that nobody notices until the disk is full.
  *
  * Age-gated rather than "delete every staging dir I find", because a second
- * process — another container sharing /tmp, or `scripts/measure-imdb.ts` —
+ * process (another container sharing /tmp, or `scripts/measure-imdb.ts`)
  * may be part-way through an ingest of its own, and its staging directory
  * looks exactly like abandoned one. An ingest takes minutes; the gate is a
  * day.
@@ -103,9 +103,9 @@ describe('sweeping abandoned staging directories', () => {
 
     /**
      * A sweep is housekeeping. It runs immediately before a download that is
-     * the actual point of the exercise, so anything it cannot do — a
+     * the actual point of the exercise, so anything it cannot do (a
      * permission error, a directory that vanished under it, no temp directory
-     * at all — must not take the refresh down with it.
+     * at all) must not take the refresh down with it.
      */
     it('reports nothing rather than throwing when the root does not exist', () => {
         expect(sweepStaging(join(root, 'nope'), { now: NOW })).toBe(0);

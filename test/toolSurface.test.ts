@@ -21,7 +21,7 @@ import { registerSetWatched } from '../src/tools/setWatched.ts';
  *
  * 1.0 froze it with two names inconsistent, and both old spellings keep working
  * forever while only the new ones are described. That property is only real at
- * the registration layer — the build functions below it speak one vocabulary —
+ * the registration layer: the build functions below it speak one vocabulary,
  * so it has to be tested here.
  */
 
@@ -47,7 +47,7 @@ type Handler = (args: Record<string, unknown>, extra: Record<string, unknown>) =
 }>;
 
 // The SDK stores a tool's callback as `handler`, the same as a prompt's, and
-// calls it with (args, extra) — confirmed by inspecting a real registration.
+// calls it with (args, extra), confirmed by inspecting a real registration.
 const toolsOf = (register: (s: McpServer) => void): Record<string, { handler: Handler }> => {
     const server = new McpServer({ name: 'test', version: '0' });
     register(server);

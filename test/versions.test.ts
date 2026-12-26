@@ -109,7 +109,7 @@ describe('assertVersionSupported', () => {
         // and PlaystateController carry only `Users/{userId}/...` routes.
         //
         // With the floor at 10.8.0 a 10.8 install passed the connection test
-        // and then 404ed on mark_watched and the watch-target read — a
+        // and then 404ed on mark_watched and the watch-target read: a
         // half-working install is worse than a named refusal.
         const err = rejection(() => assertVersionSupported('jellyfin', '10.8.13'));
         expect(err.kind).toBe('VersionUnsupported');
@@ -129,7 +129,7 @@ describe('assertVersionSupported', () => {
     });
 
     it('has a parseable floor for every service', () => {
-        // The reported failure mode of an unparseable floor was wrong —
+        // The reported failure mode of an unparseable floor was wrong:
         // parseVersion("4..0") returns [4], not undefined. The genuine
         // silent-disable case is a digit-free floor: parseVersion("four")
         // returns undefined, assertVersionSupported's `minimum === undefined`
@@ -147,7 +147,7 @@ describe('assertVersionSupported against captured evidence', () => {
     // header comment). Checking each floor against that real version, rather
     // than a hand-written string, is the "no capability without a fixture"
     // discipline this project is held to elsewhere applied to the floors
-    // themselves — it is the test that would actually catch a floor
+    // themselves: it is the test that would actually catch a floor
     // accidentally set above what a real, currently-supported install
     // reports.
     const captured: Record<ServiceId, string> = {
@@ -174,7 +174,8 @@ describe('assertVersionSupported against captured evidence', () => {
         shelfmark: (read('test/fixtures/shelfmark/config.json') as { release_version: string }).release_version,
         grimmory: (read('test/fixtures/grimmory/healthcheck.json') as { data: { version: string } }).data.version.replace(/^v/, ''),
         // SuggestArr's API reports no version, so there is nothing captured to check the floor against.
-        suggestarr: '2.11.0'
+        suggestarr: '2.11.0',
+        tracearr: (read('test/fixtures/tracearr/servers.json') as { tracearr_version: string }).tracearr_version.replace(/^v/, '')
     };
 
     for (const [service, version] of Object.entries(captured)) {

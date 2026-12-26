@@ -46,7 +46,7 @@ describe('buildAdapters', () => {
         ]);
     });
 
-    // Two torrent clients is a real setup — one for public trackers and one for
+    // Two torrent clients is a real setup: one for public trackers and one for
     // private, or a migration with both running. Nothing here is exclusive.
     it('builds both torrent clients when both are configured', () => {
         const config = ConfigSchema.parse({

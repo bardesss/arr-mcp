@@ -1,3 +1,7 @@
+import { CleanuparrAdapter } from '../src/services/cleanuparr.ts';
+import { MaintainerrAdapter } from '../src/services/maintainerr.ts';
+import { ProfilarrAdapter } from '../src/services/profilarr.ts';
+import { ReclaimerrAdapter } from '../src/services/reclaimerr.ts';
 import { describe, expect, it } from 'vitest';
 import { apiKeyHeader, basicAuth, DELUGE_LOGIN_REMEDY, delugeSession, embyToken, grimmorySession, noAuth, plexToken, qbittorrentSession, queryParamKey, takeUserinfo, transmissionRpc } from '../src/core/auth.ts';
 import { ServiceHttp } from '../src/core/http.ts';
@@ -216,7 +220,7 @@ describe('qbittorrentSession', () => {
         expect(called).toBe(false);
     });
 
-    it('recovers from 403 only — a 404 is not an expired session', async () => {
+    it('recovers from 403 only: a 404 is not an expired session', async () => {
         expect(await session().recover?.(new Response('', { status: 404 }))).toBe(false);
     });
 
@@ -238,7 +242,7 @@ describe('qbittorrentSession', () => {
     });
 
     // The port in the name is the WebUI's configured port, which a container
-    // port mapping or a reverse proxy detaches from the one we dialled — so
+    // port mapping or a reverse proxy detaches from the one we dialled, so
     // the name has to be echoed, never rebuilt.
     it('echoes the cookie name it was offered rather than deriving it', async () => {
         const impl = (async () =>
@@ -434,5 +438,21 @@ describe('the remedy a 401 or 403 carries', () => {
         ['noAuth', () => noAuth, 401, 'This route asked for a credential arr-mcp does not send. Check the service authentication settings.']
     ])('%s', async (_name, make, status, remedy) => {
         await expect(answer(make(), status)).rejects.toMatchObject({ kind: 'AuthFailed', remedy });
+    });
+});
+
+describe('a refused key names the page that service keeps it on', () => {
+    const config = { url: 'http://192.0.2.10:8080', api_key: 'k', timeout_ms: 5000, permissions: { safe_write: false, destructive: false } };
+    const refuse = (async () => new Response('{}', { status: 401 })) as typeof fetch;
+
+    it.each([
+        ['cleanuparr', () => new CleanuparrAdapter(config, refuse), 'Settings → Account → API Key'],
+        ['profilarr', () => new ProfilarrAdapter(config, refuse), 'Settings → Security'],
+        ['reclaimerr', () => new ReclaimerrAdapter(config, refuse), 'Settings → Integrations'],
+        ['maintainerr', () => new MaintainerrAdapter(config, refuse), 'reverse proxy']
+    ])('%s', async (_id, adapter, page) => {
+        const result = await adapter().testConnection();
+        expect(result).toMatchObject({ ok: false });
+        expect(JSON.stringify(result)).toContain(page);
     });
 });

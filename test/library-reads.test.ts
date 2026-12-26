@@ -58,7 +58,7 @@ const ITEMS = {
             Type: 'Movie',
             ProductionYear: 2026,
             Genres: ['Drama'],
-            // Strings, as Jellyfin returns them — Radarr and Sonarr use numbers.
+            // Strings, as Jellyfin returns them; Radarr and Sonarr use numbers.
             ProviderIds: { Tmdb: '550', Imdb: 'tt0137523' },
             UserData: { Played: true, PlayCount: 2, LastPlayedDate: '2026-08-01T20:00:00Z' }
         },
@@ -206,7 +206,7 @@ describe('Sonarr.listLibrary', () => {
 
     // `get_media_details` returns the merged record for a title and Sonarr's
     // own view for a service+id, and both put their season rows on `seasons`.
-    // Before this, only the by-id form carried `monitored` — so a model that
+    // Before this, only the by-id form carried `monitored`, so a model that
     // asked the natural way saw season rows with no monitoring at all and,
     // reading absent as false, could delete files Sonarr then re-downloads.
     it('carries per-season monitoring, so seasons[].monitored means one thing on both forms', async () => {
@@ -355,7 +355,7 @@ describe('Jellyfin.listUserLibrary', () => {
         expect(items.map(i => i.kind)).toEqual(['movie', 'series']);
     });
 
-    it('contributes no acquisition half — Jellyfin manages nothing', async () => {
+    it('contributes no acquisition half: Jellyfin manages nothing', async () => {
         const items = await adapter().listUserLibrary(user);
         expect(items.every(i => i.acquisition === undefined)).toBe(true);
     });
@@ -405,7 +405,7 @@ const SERIES_ITEMS = {
     Items: [
         { Id: 'show-1', Name: 'Some Show', Type: 'Series', ProviderIds: { Tvdb: '292157' } },
         { Id: 'show-2', Name: 'Unwatched Show', Type: 'Series', ProviderIds: { Tvdb: '999' } },
-        // Watched, and carrying no external id at all — a real Jellyfin state
+        // Watched, and carrying no external id at all: a real Jellyfin state
         // for a series its metadata providers never matched.
         { Id: 'show-3', Name: 'Id-less Show', Type: 'Series' }
     ]
@@ -456,7 +456,7 @@ describe('Jellyfin.listUserSeasons', () => {
         // `LibraryIndex.build` keys on tmdb/tvdb/imdb. A seasons-only row with
         // none of them joins to nothing and becomes a second, near-empty item
         // beside the one `listUserLibrary` already returned for the same
-        // series — a duplicated title and an inflated `total` in get_library.
+        // series: a duplicated title and an inflated `total` in get_library.
         const items = await adapter().listUserSeasons(someone);
         expect(JSON.stringify(items)).not.toContain('Id-less Show');
         expect(items.every(i => Object.keys(i.ids).length > 0)).toBe(true);
@@ -523,7 +523,7 @@ describe('Jellyfin.getPlayback', () => {
     it('reads the resumable set from the supported endpoint', async () => {
         // /UserItems/Resume is the documented way to ask for the resumable set.
         // /Items?IsResumable=true looks like the right query but is silently
-        // ignored — it returns the entire library.
+        // ignored: it returns the entire library.
         const entries = await adapter().getPlayback(someone);
         expect(entries).toHaveLength(2);
         expect(entries.every(e => e.kind === 'resume')).toBe(true);
@@ -537,7 +537,7 @@ describe('Jellyfin.getPlayback', () => {
     it('marks episodes with series and numbers, so films can be told apart', async () => {
         const episode = (await adapter().getPlayback(someone)).find(e => e.season !== undefined);
         expect(episode).toMatchObject({ season: 2, episode: 3 });
-        // A film carries none of these — that is how a caller filters to films.
+        // A film carries none of these: that is how a caller filters to films.
         const film = (await adapter().getPlayback(someone)).find(e => e.season === undefined);
         expect(film).not.toHaveProperty('seriesTitle');
     });
@@ -545,7 +545,7 @@ describe('Jellyfin.getPlayback', () => {
 
 const NEXT_UP_ROUTE = '/Shows/NextUp?userId=u1';
 
-// Captured against a live 10.11.11 — see task-5-brief.md.
+// Captured against a live 10.11.11: see task-5-brief.md.
 const NEXT_UP = {
     Items: [
         {
@@ -582,7 +582,7 @@ describe('Jellyfin.getNextUp', () => {
 const HISTORY_ROUTE =
     '/Items?userId=u1&SortBy=DatePlayed&SortOrder=Descending&Filters=IsPlayed&IncludeItemTypes=Episode,Movie&Recursive=true&Limit=500&Fields=UserData';
 
-// Captured against a live 10.11.11 — see task-5-brief.md.
+// Captured against a live 10.11.11: see task-5-brief.md.
 const HISTORY = {
     Items: [
         {

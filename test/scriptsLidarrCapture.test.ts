@@ -188,7 +188,7 @@ describe('Lidarr scrubbers only touch fields the spec has', () => {
 
     it('invents no key the response did not carry', () => {
         // `anonymiseImages` used to write `remoteUrl` unconditionally, which
-        // left an `undefined` in memory and nothing in JSON — a scrubber that
+        // left an `undefined` in memory and nothing in JSON: a scrubber that
         // looks like it replaced a field the service never sent.
         const images = anonymiseImages([{ url: '/MediaCover/1/poster.jpg' }]) as Record<string, unknown>[];
         const members = anonymiseLidarrMembers([{ name: 'A Real Person' }]) as Record<string, unknown>[];

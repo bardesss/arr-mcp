@@ -90,7 +90,7 @@ describe('RadarrAdapter', () => {
         const state = await adapter({ '/api/v3/system/task': TASKS }).getScanState();
 
         expect(state.service).toBe('radarr');
-        // RefreshMovie, from 23 hours earlier — not RefreshMonitoredDownloads,
+        // RefreshMovie, from 23 hours earlier, not RefreshMonitoredDownloads,
         // which polls the download queue every minute and would make a stale
         // library look permanently fresh.
         expect(state.lastCompleted).toBe('2026-08-04T15:09:00Z');

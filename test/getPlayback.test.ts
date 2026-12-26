@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { IdentityResolver } from '../src/core/identity.ts';
+import type { TracearrAdapter } from '../src/services/tracearr.ts';
 import type { MediaServerAdapter } from '../src/services/types.ts';
 import { registerGetPlayback } from '../src/tools/getPlayback.ts';
 
@@ -61,6 +62,21 @@ describe('get_playback with two media servers', () => {
         expect(j.getPlayback).toHaveBeenCalledWith(jellyfinId.user);
         expect(jellyfinId.resolve).toHaveBeenCalledTimes(1);
         expect(plexId.resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the transcodes scope and since only with Tracearr', async () => {
+        const one = { primary: { adapter: server('jellyfin', 'jellyfin').adapter, identity: ident } };
+        const schemaOf = (tools: ReturnType<typeof toolsOf>) => (tools.get_playback as unknown as { inputSchema: { safeParse(v: unknown): { success: boolean; error?: { message: string } } } }).inputSchema;
+        const without = toolsOf(s => registerGetPlayback(s, one));
+        const withTracearr = toolsOf(s => registerGetPlayback(s, one, undefined, {} as TracearrAdapter));
+        for (const args of [{ scope: 'transcodes' }, { scope: 'transcodes', since: '2026-01-01' }]) {
+            expect(schemaOf(without).safeParse(args).success).toBe(false);
+            expect(schemaOf(withTracearr).safeParse(args).success).toBe(true);
+        }
+        expect(schemaOf(withTracearr).safeParse({ scope: 'transcodes', since: 'last week' }).success).toBe(false);
+        expect(schemaOf(withTracearr).safeParse({ sort: 'x' }).error?.message).toMatch(/accepts: .*since/);
+        // Ignoring it would answer a question about a period with plays from outside it.
+        await expect(withTracearr.get_playback!.handler({ scope: 'history', since: '2026-01-01', detail: 'standard', limit: 50, offset: 0 }, {})).rejects.toThrow(/since applies only/);
     });
 
     it('offers service', () => {

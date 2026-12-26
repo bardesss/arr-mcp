@@ -133,7 +133,7 @@ describe('readArrHistory', () => {
         // answers a bare HistoryResource[], not the {records, totalRecords}
         // envelope pageArr expects, so a scoped read through it always came
         // back empty. Scoping now happens on the paged /api/v3/history
-        // endpoint instead, via movieIds — confirmed live to return the real
+        // endpoint instead, via movieIds, confirmed live to return the real
         // envelope and to actually filter (2 of 1134 records for one movie).
         const seen: string[] = [];
         const rows = await history(
@@ -419,7 +419,7 @@ describe('readArrHistory', () => {
     });
 
     describe('paging against `since`', () => {
-        // 450 records, newest first, one minute apart — enough to span three
+        // 450 records, newest first, one minute apart: enough to span three
         // 200-record pages (ARR_PAGE_SIZE), so an early exit is distinguishable
         // from paging to completion by the fetch count alone.
         const total = 450;
@@ -470,16 +470,16 @@ describe('readArrHistory', () => {
             // where the first and last records are inverted relative to
             // what was asked for. Page one here has an old record first, a
             // genuinely recent one in the middle, and an old-but-not-as-old
-            // one last — so the naive "check only the last record" reading
+            // one last, so the naive "check only the last record" reading
             // would (wrongly) conclude the whole page, and everything after
             // it, predates `since`, and stop before ever fetching page two,
             // which holds three more records that are genuinely recent and
             // must not be lost.
             const since = dateAt(300);
             const page1 = [
-                { id: 1, eventType: 'grabbed', date: dateAt(1000), sourceTitle: 'x' }, // oldest — first
-                { id: 2, eventType: 'grabbed', date: dateAt(0), sourceTitle: 'x' }, // genuinely recent — middle
-                { id: 3, eventType: 'grabbed', date: dateAt(400), sourceTitle: 'x' } // old, but newer than page[0] — last
+                { id: 1, eventType: 'grabbed', date: dateAt(1000), sourceTitle: 'x' }, // oldest, first
+                { id: 2, eventType: 'grabbed', date: dateAt(0), sourceTitle: 'x' }, // genuinely recent, middle
+                { id: 3, eventType: 'grabbed', date: dateAt(400), sourceTitle: 'x' } // old, but newer than page[0], last
             ];
             const page2 = [
                 { id: 4, eventType: 'grabbed', date: dateAt(0), sourceTitle: 'x' },
@@ -496,7 +496,7 @@ describe('readArrHistory', () => {
 
             const rows = await history(http(inverted), 'radarr', 'movie', { since });
 
-            // Page two's three records survived — the early exit did not
+            // Page two's three records survived: the early exit did not
             // fire on page one's inverted first/last pair.
             expect(rows.map(r => r.id)).toEqual(expect.arrayContaining(['4', '5', '6']));
         });

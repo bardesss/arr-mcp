@@ -1,0 +1,70 @@
+{
+  "data": [
+    {
+      "media_id": "00000000-0000-4000-8003-000000000001",
+      "media_type": "movie",
+      "title": "Title 1",
+      "year": 2020,
+      "imdb_id": null,
+      "tmdb_id": null,
+      "tvdb_id": null,
+      "show_media_id": null,
+      "show_title": null,
+      "show_imdb_id": null,
+      "show_tmdb_id": null,
+      "show_tvdb_id": null,
+      "season_number": null,
+      "episode_number": null,
+      "watched_state": "partial",
+      "plays": 2,
+      "last_watched_day": "2026-01-28",
+      "episodes_watched": null,
+      "episode_count": null
+    },
+    {
+      "media_id": "00000000-0000-4000-8003-000000000002",
+      "media_type": "movie",
+      "title": "Title 2",
+      "year": 2020,
+      "imdb_id": "tt0000002",
+      "tmdb_id": 2,
+      "tvdb_id": null,
+      "show_media_id": null,
+      "show_title": null,
+      "show_imdb_id": null,
+      "show_tmdb_id": null,
+      "show_tvdb_id": null,
+      "season_number": null,
+      "episode_number": null,
+      "watched_state": "watched",
+      "plays": 1,
+      "last_watched_day": "2026-01-27",
+      "episodes_watched": null,
+      "episode_count": null
+    },
+    {
+      "media_id": "00000000-0000-4000-8003-000000000003",
+      "media_type": "movie",
+      "title": "Title 3",
+      "year": 2020,
+      "imdb_id": "tt0000003",
+      "tmdb_id": 3,
+      "tvdb_id": null,
+      "show_media_id": null,
+      "show_title": null,
+      "show_imdb_id": null,
+      "show_tmdb_id": null,
+      "show_tvdb_id": null,
+      "season_number": null,
+      "episode_number": null,
+      "watched_state": "watched",
+      "plays": 1,
+      "last_watched_day": "2026-01-26",
+      "episodes_watched": null,
+      "episode_count": null
+    }
+  ],
+  "meta": {
+    "nextCursor": null
+  }
+}

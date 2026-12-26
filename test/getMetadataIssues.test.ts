@@ -249,7 +249,7 @@ describe('get_metadata_issues', () => {
         });
     });
 
-    /** No media server is a configuration, not a failure — `degraded` is for
+    /** No media server is a configuration, not a failure: `degraded` is for
      *  things that were asked and did not answer. */
     it('answers empty rather than degraded when nothing can be swept', async () => {
         const result = await buildGetMetadataIssues([], undefined, { detail: 'full', limit: 50, offset: 0 });
@@ -291,7 +291,7 @@ describe('films', () => {
         const [row] = (await sweep(adapterWith({}, [], [wrong]))).items;
 
         // Not a rename. A film's year comes from the provider match rather than
-        // from a scan-time index, so re-identifying re-derives it — the episode
+        // from a scan-time index, so re-identifying re-derives it: the episode
         // rule does not carry over, and every matched film is pinned.
         expect(row).toMatchObject({ kind: 'movie', numbering: 1, remedy: 'refresh_metadata' });
         expect(row?.examples?.[0]).toContain('2011');
@@ -341,8 +341,8 @@ describe('films', () => {
 
 /**
  * M3. "Could not look" and "looked and found nothing" arrive at the same count.
- * A sweep whose token cannot see file paths — a non-administrator, which the
- * sibling tool's own remedy text warns about — answered "0 items disagree",
+ * A sweep whose token cannot see file paths (a non-administrator, which the
+ * sibling tool's own remedy text warns about) answered "0 items disagree",
  * a clean bill of health from comparing nothing. `fix_metadata` already refuses
  * that exact state as an error; the two must not contradict each other.
  */

@@ -5,6 +5,8 @@ import { ServiceHttp } from '../core/http.ts';
 import type { components } from './generated/profilarr.ts';
 import { diagnoseConnection, type ConnectionDiagnosis, type ServiceAdapter } from './types.ts';
 
+const KEY_REMEDY = 'The API key is wrong. Create one in Profilarr under Settings → Security.';
+
 type RawStatus = components['schemas']['StatusResponse'];
 type RawArrInstance = components['schemas']['ArrInstance'];
 type RawJob = components['schemas']['JobResponse'];
@@ -60,7 +62,7 @@ export class ProfilarrAdapter implements ServiceAdapter {
     readonly #http: ServiceHttp;
 
     constructor(config: ConfigByService['profilarr'], fetchImpl: typeof fetch = fetch) {
-        this.#http = new ServiceHttp(this.id, config, apiKeyHeader('X-Api-Key', config.api_key), fetchImpl);
+        this.#http = new ServiceHttp(this.id, config, { ...apiKeyHeader('X-Api-Key', config.api_key), remedy: KEY_REMEDY }, fetchImpl);
     }
 
     async getVersion(): Promise<string> {

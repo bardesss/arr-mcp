@@ -2,7 +2,7 @@
  * The stack the screenshots show. Invented, and deliberately so.
  *
  * The pages render token names, an MCP endpoint host and every configured
- * service URL, and `screenshots/` is committed to a public repo — so the shots
+ * service URL, and `screenshots/` is committed to a public repo, so the shots
  * are built from data that never touched `config.yaml` rather than from a live
  * instance with the secrets blanked afterwards. Nothing here is a credential,
  * so nothing here can leak one.
@@ -46,7 +46,7 @@ export const VERSION: string = (
 
 /**
  * Every supported service, all reachable. A dashboard is not the place to
- * demonstrate a failure — the Problems table below it is, and it does, so the
+ * demonstrate a failure: the Problems table below it is, and it does, so the
  * hero shot shows a working stack while the page still shows what a problem
  * looks like. Seventeen tiles run past the fixed viewport, which cuts off that
  * table in the committed PNG; the full page is one `fullPage` capture away.
@@ -190,7 +190,7 @@ export const LOG_ROWS: LogRow[] = [
         level: 40,
         levelName: 'warn',
         service: 'radarr/4k',
-        msg: 'connection failed — timed out after 10000 ms',
+        msg: 'connection failed: timed out after 10000 ms',
         fields: '{"kind":"timeout"}'
     },
     {
@@ -217,7 +217,7 @@ export const LOG_ROWS: LogRow[] = [
         level: 50,
         levelName: 'error',
         service: 'transmission',
-        msg: 'session handshake rejected — 409 without a session id',
+        msg: 'session handshake rejected: 409 without a session id',
         fields: '{"kind":"auth"}'
     }
 ];
@@ -258,7 +258,7 @@ export const AUDIT_ROWS: AuditRow[] = [
         service: 'seerr',
         operation: 'approve',
         tier: 'safe_write',
-        target: 'request 412 — Poor Things (2023)',
+        target: 'request 412: Poor Things (2023)',
         args: '{"request_id":412,"verdict":"approve"}',
         outcome: 'applied',
         detail: null,

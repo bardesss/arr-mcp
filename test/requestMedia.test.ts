@@ -16,7 +16,7 @@ import { jsonResponse } from './helpers/serve.ts';
  * `request_media` is the one write whose whole point is that it goes through
  * somebody else's approval pipeline. Two things follow: the identity gate has
  * to hold before anything is created, and "already requested" has to be
- * detected here — a live Seerr does not refuse a duplicate, it makes a second
+ * detected here, because a live Seerr does not refuse a duplicate, it makes a second
  * request row.
  */
 
@@ -173,7 +173,7 @@ describe('request_media', () => {
 
     it('asks for every season when none is named, rather than sending nothing', async () => {
         // A live Seerr answers HTTP 500 for a tv request with no `seasons` at
-        // all — not a whole-series request. `all` is what "the show" means.
+        // all, not a whole-series request. `all` is what "the show" means.
         const h = harness({ created: requestRow({ media: { tmdbId: 1396, mediaType: 'tv' } }) });
         const args = { media_type: 'tv', media_id: 1396 };
         const preview = await h.call(args);

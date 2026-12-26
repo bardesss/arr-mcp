@@ -293,7 +293,7 @@ describe('scene releases that carry no episode title', () => {
         expect(findMismatches(items)).toEqual([]);
     });
 
-    /** A delimited name is still trusted — this is the library-manager shape. */
+    /** A delimited name is still trusted: this is the library-manager shape. */
     it('title-checks a delimited name with a single field', () => {
         const items: EpisodeRecord[] = [
             ep({
@@ -336,7 +336,7 @@ describe('summariseSeries', () => {
 
     /**
      * The Furious shape. This used to be sent to a rename on the strength of one
-     * series where the filenames were the outlier — but the identical finding is
+     * series where the filenames were the outlier, but the identical finding is
      * produced by a server holding correct titles in another language, and
      * nothing here separates the two. It says "look" rather than naming a fix.
      */
@@ -595,7 +595,7 @@ describe('false positives on a real Plex library', () => {
 describe('movieRemedy', () => {
     /** The episode rule does not carry over. A film's year comes from the
      *  provider match, not from a scan-time index, so re-identifying re-derives
-     *  it — and every matched film is pinned, so the episode rule would have
+     *  it, and every matched film is pinned, so the episode rule would have
      *  sent every single film finding to a pointless rename. */
     it('sends a wrong year to a re-identify, even though the film is matched', () => {
         expect(movieRemedy(['year'], true)).toBe('refresh_metadata');

@@ -75,7 +75,7 @@ const jellyfin = (over: Partial<MultiUserServiceConfig> = {}, routes: Record<str
     return { adapter, resolver: new IdentityResolver(adapter, config) };
 };
 
-// Captured against a live 10.11.11 — see task-5-brief.md.
+// Captured against a live 10.11.11: see task-5-brief.md.
 const NEXT_UP = {
     Items: [
         { Id: 'nu-1', Name: 'Faceless Men', SeriesName: 'House of the Dragon', ParentIndexNumber: 3, IndexNumber: 6 }
@@ -441,7 +441,7 @@ describe('get_requests', () => {
         ).rejects.toThrow(/auth failed/);
     });
 
-    it('reads another user when allow_other_users is true — the point of the setting', async () => {
+    it('reads another user when allow_other_users is true: the point of the setting', async () => {
         const { adapter, resolver } = seerr();
         const result = await buildGetRequests(adapter, resolver, { detail: 'full', limit: 50, user: 'guest' });
 
@@ -467,8 +467,8 @@ describe('get_requests', () => {
 
     it('filters by user in memory regardless of what the server did', async () => {
         // The guarantee that makes SEERR_FILTERS_SERVER_SIDE safe to flip:
-        // a server that ignores requestedBy — this fake one always returns
-        // both rows, however the request was routed — must not widen what a
+        // a server that ignores requestedBy (this fake one always returns
+        // both rows, however the request was routed) must not widen what a
         // user sees.
         const unfiltered = {
             results: [
@@ -486,7 +486,7 @@ describe('get_requests', () => {
     it('asks Seerr for a status it can filter on, rather than narrowing 500 rows in memory', async () => {
         // The window is the newest 500 by `added`. A household with 600
         // lifetime requests whose pending ones are older than that got an empty
-        // list for `status: pending` — which reads as "nothing is pending"
+        // list for `status: pending`, which reads as "nothing is pending"
         // rather than as a truncation.
         const urls: string[] = [];
         const impl = (async (input: string | URL | Request) => {

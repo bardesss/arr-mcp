@@ -33,6 +33,8 @@ import {
 } from './types.ts';
 import { compareVersions, parseVersion } from './versions.ts';
 
+const KEY_REMEDY = 'The API key is wrong. Copy it from Cleanuparr under Settings → Account → API Key.';
+
 const CLEANUPARR_API = '/api';
 
 export const TESTED_MINOR = '2.11';
@@ -467,7 +469,7 @@ export class CleanuparrAdapter implements ServiceAdapter, HealthCheckCapable, Cl
     readonly #statusRead = cached(SHORT_READ_TTL_MS, () => this.#http.get<RawStatus>(`${CLEANUPARR_API}/status`));
 
     constructor(config: ConfigByService['cleanuparr'], fetchImpl: typeof fetch = fetch) {
-        this.#http = new ServiceHttp(this.id, config, apiKeyHeader('X-Api-Key', config.api_key), fetchImpl);
+        this.#http = new ServiceHttp(this.id, config, { ...apiKeyHeader('X-Api-Key', config.api_key), remedy: KEY_REMEDY }, fetchImpl);
     }
 
     /** Reported as `2.10.9.0`; the fourth part is a build number. */
@@ -685,9 +687,13 @@ export class CleanuparrAdapter implements ServiceAdapter, HealthCheckCapable, Cl
                 return { items, total: items.length, ...(local && page < pages && page >= MAX_PAGES ? { atMost: true as const } : {}) };
             }
             if (opts.want !== undefined && items.length >= opts.want) {
-                // A local filter stopped early: the upstream count is a ceiling, not the matches.
-                if (local) return { items, total: Math.max(items.length, (body.totalCount ?? 0) - dropped), atMost: true };
-                return { items, total: Math.max(items.length, (body.totalCount ?? 0) - dropped) };
+                // Unless Cleanuparr filtered by type itself, its count includes rows on the
+                // pages not read that this read would leave out: a ceiling, not a count.
+                return {
+                    items,
+                    total: Math.max(items.length, (body.totalCount ?? 0) - dropped),
+                    ...(upstream === undefined ? { atMost: true as const } : {})
+                };
             }
         }
     }

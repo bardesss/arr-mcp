@@ -40,7 +40,7 @@ describe('reading without writing', () => {
      * names. A read must not have side effects on the user's credentials.
      *
      * Before `persist: false` existed, `npm run integration` against a config
-     * predating the config UI silently backfilled a `password_hash` into it —
+     * predating the config UI silently backfilled a `password_hash` into it,
      * generating a password the script never printed, so nobody could ever
      * know it. It happened to a real config.
      */
@@ -62,7 +62,7 @@ describe('reading without writing', () => {
     /**
      * The inverse of what this test used to assert. Backfilling a generated
      * password was how a missing hash got repaired; now a missing hash is a
-     * state — unclaimed — and repairing it would claim the instance on the
+     * state (unclaimed), and repairing it would claim the instance on the
      * user's behalf with a password only the log ever saw.
      */
     it('never invents a password, even when persisting', async () => {
@@ -88,7 +88,7 @@ describe('reading without writing', () => {
     });
 
     // `auth: "abc"` reached `auth.bearer_token = ...`, which in strict mode is
-    // assigning a property to a string primitive — a raw TypeError instead of
+    // assigning a property to a string primitive, a raw TypeError instead of
     // the schema message the user can act on.
     it('reports a non-object auth block through the schema, not as a TypeError', async () => {
         const dir = await freshDir();
@@ -239,7 +239,7 @@ describe('auth.oauth', () => {
         expect(result.success).toBe(true);
     });
 
-    // A loopback hostname does not excuse every scheme — only http on it.
+    // A loopback hostname does not excuse every scheme: only http on it.
     it('refuses a non-http(s) issuer even on localhost', () => {
         const oauth = { ...OAUTH, issuer: 'ftp://localhost/x' };
         const result = ConfigSchema.safeParse({ auth: { ...AUTH, oauth }, services: {} });
@@ -324,7 +324,7 @@ describe('an unclaimed config', () => {
 
     /**
      * `setIn` with `undefined` writes a null-valued key, which reads back as a
-     * *claimed* instance holding an empty hash — one nobody can sign in to and
+     * *claimed* instance holding an empty hash, one nobody can sign in to and
      * that the setup page will not rescue, because it no longer looks
      * unclaimed. The only step in the unclaimed change the types do not catch.
      */
@@ -457,17 +457,23 @@ describe('plex', () => {
         });
     });
 
-    it('refuses allow_other_users: true on plex — a token is scoped to one account', () => {
-        // Unlike Jellyfin/Seerr's admin-scoped keys, a Plex X-Plex-Token names
-        // exactly one account: there is no second user to permit, and the
-        // adapter never reads this flag, so accepting it here would admit a
-        // shape the code then silently ignores. See F7.
+    it('accepts allow_other_users: true on plex when Tracearr is configured, which has the plays of every user', () => {
+        const c = ConfigSchema.parse({
+            auth: AUTH2,
+            services: { plex: { ...media('http://192.0.2.10:32400'), allow_other_users: true }, tracearr: media('http://192.0.2.10:3000') }
+        });
+        expect(c.services.plex?.allow_other_users).toBe(true);
+    });
+
+    it('refuses allow_other_users: true on plex without Tracearr', () => {
+        // A Plex X-Plex-Token names exactly one account, so on its own there is
+        // no second user to permit and the setting would do nothing.
         const run = () =>
             ConfigSchema.parse({
                 auth: AUTH2,
                 services: { plex: { ...media('http://192.0.2.10:32400'), allow_other_users: true } }
             });
-        expect(run).toThrow(/allow_other_users/);
+        expect(run).toThrow(/needs Tracearr/);
     });
 
     it('still accepts allow_other_users: false on plex, which is the default', () => {
@@ -713,7 +719,7 @@ describe('per-service config shapes', () => {
         expect(singleCredential(parsed.services.transmission)?.username).toBe('u');
     });
 
-    it('accepts transmission with no credentials at all — LAN RPC is often unauthenticated', () => {
+    it('accepts transmission with no credentials at all: LAN RPC is often unauthenticated', () => {
         const result = ConfigSchema.safeParse({
             auth: AUTH,
             services: { transmission: { url: 'http://h:9091' } }
@@ -879,7 +885,7 @@ describe('loadConfig', () => {
  * The IMDb dataset's config block (0.8 spec §3).
  *
  * It holds no credential, which is why there is nothing here about secrets
- * being echoed back — the rule the rest of the config page is shaped by does
+ * being echoed back: the rule the rest of the config page is shaped by does
  * not apply to a boolean.
  */
 describe('the metadata block', () => {
@@ -900,7 +906,7 @@ describe('the metadata block', () => {
 
     /**
      * There is no interval a user could choose that would serve them better
-     * than the weekly one — see `REFRESH_INTERVAL_MS`, which explains why the
+     * than the weekly one: see `REFRESH_INTERVAL_MS`, which explains why the
      * publish cadence is not the useful cadence. The setting a user is most
      * likely to invent is therefore one that cannot help them, and silently
      * ignoring it is worse than refusing it, because a user who sets it
@@ -1008,7 +1014,7 @@ describe('the metadata block through a save', () => {
 describe('comments through a save', () => {
     it('keeps the annotations people wrote inside the services block', async () => {
         // The module's first stated property is that comments survive, and the
-        // README told people to hand-edit this file for five releases — so the
+        // README told people to hand-edit this file for five releases, so the
         // annotations they wrote are exactly the ones a save must not eat.
         // `setIn(['services'], …)` replaced the whole node with plain values
         // and took every comment inside it along with it.
@@ -1038,7 +1044,7 @@ describe('comments through a save', () => {
     it('refuses rather than deleting a service added on disk since the page was loaded', async () => {
         // The config UI assembles its save from the snapshot it rendered. A
         // service hand-added after that render is absent from the snapshot, so
-        // a wholesale write deleted it — and answered "Saved. Applied
+        // a wholesale write deleted it, and answered "Saved. Applied
         // immediately; no restart needed."
         const dir = await freshDir();
         const path = join(dir, 'config.yaml');
@@ -1057,7 +1063,7 @@ describe('comments through a save', () => {
     });
 
     // The check compared service *names*, so every edit that left the key set
-    // intact — a rotated key, anything under auth — passed it and was then
+    // intact (a rotated key, anything under auth) passed it and was then
     // overwritten under a "Saved." message.
     it('refuses when a service field was hand-edited, not just when a service was added', async () => {
         const dir = await freshDir();
@@ -1168,8 +1174,8 @@ describe('writeFileAtomic', () => {
         expect(await readdir(dir)).toEqual(['sessions.json']);
     });
     // `saveConfig` serialises its writes through a queue; callers that reach
-    // `writeFileAtomic` directly — the repair page and the bearer-token
-    // backfill — did not, so two of them raced the rename. On Windows that
+    // `writeFileAtomic` directly (the repair page and the bearer-token
+    // backfill) did not, so two of them raced the rename. On Windows that
     // rename fails outright (measured at ~7% per call); on Linux it silently
     // last-write-wins, which is the thing the queue exists to prevent.
     it('serialises concurrent writes to the same path', async () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fenceText } from '../src/core/fence.ts';
 import { DispatcharrAdapter, refreshReason } from '../src/services/dispatcharr.ts';
 
-/** Dispatcharr's own formats (apps/m3u/tasks.py, apps/epg/tasks.py at v0.33.0), with a credentialed URL. */
+/** Dispatcharr's own formats (apps/m3u/tasks.py, apps/epg/tasks.py at v0.35.1), with a credentialed URL. */
 const URL_ = 'http://h/get.php?username=bob&password=s3cret';
 const REASONS: [string | null, string][] = [
     [`Server returned HTTP 884 (authentication/authorization failure) from URL: ${URL_}. Server message: bob s3cret`, 'the provider refused the login (HTTP 884)'],
@@ -23,6 +23,15 @@ const REASONS: [string | null, string][] = [
     // Seen live on 0.33.0.
     ['No M3U source available (missing URL and file)', 'no playlist URL or file is set'],
     ['EPG file appears incomplete (missing closing </tv>). Keeping previous data when available; will retry on next refresh.', 'the guide file was incomplete or malformed'],
+    // Reworded in 0.35.
+    [
+        'EPG file appears incomplete (missing closing </tv> or unsupported trailing content). Keeping previous data when available; will retry on next refresh.',
+        'the guide file was incomplete or malformed'
+    ],
+    ['M3U Hash Key must include at least one field: group, m3u_id, name, tvg_id, url.', 'the M3U Hash Key setting in Dispatcharr has no valid field'],
+    // What a key below admin gets since 0.35, whatever went wrong.
+    ['M3U refresh failed. Contact an administrator.', 'Dispatcharr shows the reason to admin keys only'],
+    ['EPG refresh failed. Contact an administrator.', 'Dispatcharr shows the reason to admin keys only'],
     // The rest of the fixed messages in apps/m3u/tasks.py and apps/epg/tasks.py.
     ['Missing server URL for Xtream Codes account', 'no playlist URL or file is set'],
     ['Missing username or password for Xtream Codes account', 'the account has no username or password set'],
@@ -261,13 +270,27 @@ describe('DispatcharrAdapter health findings', () => {
     });
 
     it('warns when Dispatcharr is newer than the tested minor', async () => {
-        expect(await findings([], [], { version: '0.34.0', timestamp: null })).toEqual([
+        expect(await findings([], [], { version: '0.36.0', timestamp: null })).toEqual([
             {
                 service: 'dispatcharr',
                 source: 'version',
                 type: 'warning',
-                message: 'Dispatcharr 0.34.0 is newer than 0.33.x, which this adapter was written against; untested, results may be wrong'
+                message: 'Dispatcharr 0.36.0 is newer than 0.35.x, which this adapter was written against; untested, results may be wrong'
             }
+        ]);
+    });
+
+    it('says nothing about the version on the tested minor', async () => {
+        expect(await findings([], [], { version: '0.35.1', timestamp: null })).toEqual([]);
+    });
+
+    it('reads the rows a key below admin gets since 0.35, without the admin-only fields', async () => {
+        const hidden = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([k]) => !['server_url', 'url', 'username', 'password', 'custom_properties'].includes(k)));
+        const accounts = [hidden(account({ status: 'error', last_message: 'M3U refresh failed. Contact an administrator.' }))];
+        const sources = [hidden(source({ status: 'error', last_message: 'EPG refresh failed. Contact an administrator.' }))];
+        expect((await findings(accounts, sources)).map(x => x.message)).toEqual([
+            `M3U account ${f('Example Provider 1')} failed to refresh: Dispatcharr shows the reason to admin keys only`,
+            `EPG source ${f('Example EPG 1')} failed to refresh: Dispatcharr shows the reason to admin keys only`
         ]);
     });
 
@@ -305,24 +328,31 @@ describe('DispatcharrAdapter health findings', () => {
 
 const captured = (name: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'dispatcharr', `${name}.json`), 'utf8'));
 
-describe('DispatcharrAdapter against the live 0.33.0 capture', () => {
+describe('DispatcharrAdapter against the live 0.35.1 capture', () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['Date'] });
-        vi.setSystemTime(new Date('2026-11-03T12:00:00Z'));
+        vi.setSystemTime(new Date('2026-12-26T12:00:00Z'));
     });
     afterEach(() => vi.useRealTimers());
 
-    it('reads the captured accounts and sources into the findings their state implies', async () => {
-        const adapter = new DispatcharrAdapter(
+    const read = (sources: unknown) =>
+        new DispatcharrAdapter(
             config,
-            stub({ '/api/core/version/': captured('version'), '/api/m3u/accounts/': captured('m3u-accounts'), '/api/epg/sources/': captured('epg-sources') })
-        );
+            stub({ '/api/core/version/': captured('version'), '/api/m3u/accounts/': captured('m3u-accounts'), '/api/epg/sources/': sources })
+        ).getFailedHealthChecks();
+
+    it('finds nothing wrong with the captured accounts and sources', async () => {
         // Provider 1 is the locked built-in "custom" account, in error since install:
-        // not a finding. Provider 2 is healthy and expires in 2027. The EPG source
-        // was in error when captured.
+        // not a finding. Provider 2 is healthy and expires in 2027.
         const accounts = captured('m3u-accounts') as { locked: boolean; status: string }[];
         expect(accounts.some(a => a.locked && a.status === 'error')).toBe(true);
-        expect(await adapter.getFailedHealthChecks()).toEqual([
+        expect(await read(captured('epg-sources'))).toEqual([]);
+    });
+
+    it('reports the captured source once its refresh fails', async () => {
+        // Healthy when captured, so the failure is set here.
+        const failed = (captured('epg-sources') as Record<string, unknown>[]).map(s => ({ ...s, status: 'error', last_message: 'Error parsing XML file: example' }));
+        expect(await read(failed)).toEqual([
             { service: 'dispatcharr', source: 'epg', type: 'error', message: `EPG source ${f('Example EPG 1')} failed to refresh: the guide file was incomplete or malformed` }
         ]);
     });

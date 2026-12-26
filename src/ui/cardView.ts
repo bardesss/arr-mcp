@@ -24,9 +24,15 @@ export const CARD_VIEW_HTML = String.raw`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>arr-mcp media cards</title>
 <style>
 :root {
+  /* html and body stay transparent so the host shows through. That only
+     composites when this document's used color-scheme matches the iframe
+     element's; a mismatch paints an opaque canvas, white in the default
+     light scheme, under the dark palette's light text. */
+  color-scheme: light dark;
   --bg: var(--color-background-primary, #ffffff);
   --bg-2: var(--color-background-secondary, #f3f3f1);
   --fg: var(--color-text-primary, #1d1d1b);
@@ -43,6 +49,7 @@ export const CARD_VIEW_HTML = String.raw`<!doctype html>
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: var(--color-background-primary, #1f1e1d);
     --bg-2: var(--color-background-secondary, #2b2a28);
     --fg: var(--color-text-primary, #f3f2ee);
@@ -50,7 +57,11 @@ export const CARD_VIEW_HTML = String.raw`<!doctype html>
     --line: var(--color-border-tertiary, rgba(255, 255, 255, 0.12));
   }
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: var(--color-background-primary, #1f1e1d);
   --bg-2: var(--color-background-secondary, #2b2a28);
   --fg: var(--color-text-primary, #f3f2ee);
@@ -152,7 +163,12 @@ html, body { margin: 0; background: transparent; color: var(--fg); font: 14px/1.
 
   function applyContext(ctx) {
     var root = document.documentElement;
-    if (ctx.theme === "light" || ctx.theme === "dark") root.setAttribute("data-theme", ctx.theme);
+    if (ctx.theme === "light" || ctx.theme === "dark") {
+      root.setAttribute("data-theme", ctx.theme);
+      // Pin the used color-scheme to the host theme. prefers-color-scheme
+      // follows the OS, which can disagree with hostContext.theme.
+      root.style.colorScheme = ctx.theme;
+    }
     var vars = ctx.styles && ctx.styles.variables;
     if (vars) for (var key in vars) if (/^--[a-z0-9-]+$/.test(key) && typeof vars[key] === "string") root.style.setProperty(key, vars[key]);
   }

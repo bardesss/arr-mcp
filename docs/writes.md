@@ -381,6 +381,7 @@ exercise. Where the tool has its own section, the same path carries an
 | Tool | Service | What | Why |
 | --- | --- | --- | --- |
 | `get_playback` | `plex` | Reading a non-zero `viewOffset` as resume and the rest as next-up, in `/library/onDeck`; the play webhook dropping someone else's play, and a play on another server the account owns | Plex marks neither kind, and nobody has checked the split against a live server with an in-progress item; the read itself is captured. Only the owner's own plays on one server were posted to the webhook, so its drop rests on Plex's `user`, `owner` and `Server.uuid` |
+| `get_playback` | `emby` | What a session is transcoded to and why, and the codecs of its tracks | The captured session was a direct play with no track list, so only its play method and container are proven |
 | `pause_downloads` | `qbittorrent` | Pause, resume and the speed limit, on both the v4 and v5 verbs, and the `arr-mcp-paused` tag | No qBittorrent on the maintainer's stack; written from the WebUI API description |
 | `pause_downloads` | `transmission` | The whole-client pause and resume by the `arr-mcp-paused` label, and the alternative speed mode read | Written from the RPC spec; no label has been written on the live Transmission |
 | `pause_downloads` | `deluge` | Resuming one torrent in error, one being moved, one Deluge's queue holds back, or one at its stop ratio | None came up on the test Deluges; read from Deluge's source |
@@ -391,6 +392,9 @@ exercise. Where the tool has its own section, the same path carries an
 | `get_stack_health` | `maintainerr` | Members of a season or episode collection, and the exclusion count on a non-empty list | The live instance has one movie and one show collection and no exclusions |
 | `get_queue` | `grimmory` | A file waiting in the Bookdrop | The live Bookdrop was empty at capture; the row is tested on a constructed file |
 | `get_stack_health` | `grimmory` | The warning for books left in the Bookdrop over a day | Rests on the same constructed file |
+| `get_library` | `tracearr` | Household plays on Plex and Emby, with two media servers, and on a history older than a few months | The live Tracearr watches one Jellyfin since October 2026 |
+| `get_playback` | `tracearr` | `scope: "transcodes"` for a Plex or Emby user, and a history longer than one page | The live Tracearr watches one Jellyfin and held 79 plays |
+| `get_stack_health` | `tracearr` | A media server reported `down` or `unknown`, one switched to historical, and no server at all | The live Tracearr has one media server and it was up; the states are read from Tracearr's source |
 | `get_stack_health` | `suggestarr` | Skipping the delivery-queue read for a key that is not an administrator | Only an administrator key has met a live SuggestArr, so the 403 the gate assumes was never seen |
 | `get_queue` | `cleanuparr` | Seeding rules for a Transmission or Deluge client | Only hand-written fixtures; the one tester runs qBittorrent |
 | `grab_release` | `shelfmark` | The default grab, with no release named | Mock-only; the live Shelfmark has not been asked for one |
@@ -414,7 +418,7 @@ exercise. Where the tool has its own section, the same path carries an
 | `fix_profile` | `whisparr` | The profile read and write | No Whisparr on the maintainer's stack; shares the code and path with Radarr, whose exchange was captured, but was not captured itself |
 | `fix_profile` | `lidarr` | The profile write | The profile read is proven on Lidarr 3.1.6; the `PUT` shares Radarr's code and path but was not sent, and the live instance has no custom formats to give a floor finding |
 | `blocklist_media` | `sonarr` | Adding and removing an import exclusion | The list read is checked against a live Sonarr 4.0; the writes were not run |
-| `blocklist_media` | `lidarr` | Import exclusions | No Lidarr on the maintainer's stack; written from Lidarr's spec |
+| `blocklist_media` | `lidarr` | Import exclusions | Written from Lidarr's spec; never run against the live Lidarr |
 | `set_watched` | `grimmory` | Marking a book read or unread | The test response is a hand-made mock; no live book has been changed |
 | `import_download` | `grimmory` | Approving one Bookdrop file (`id`) | Built from Grimmory's OpenAPI spec and mocks; the first real approval is its test |
 | `get_history` | `grimmory` | The `BOOK_UPLOADED` audit row | No upload has been captured, so the shape follows Grimmory's API description |

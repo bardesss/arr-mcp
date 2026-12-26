@@ -29,7 +29,7 @@
   "SystemArchitecture": "X64",
   "LocalAddress": "http://192.0.2.10:8096",
   "ServerName": "homelab",
-  "Version": "10.11.11",
+  "Version": "12.4.0",
   "ProductName": "Jellyfin Server",
   "OperatingSystem": "",
   "Id": "03b5e7fd4c8a4de8b4164d4d21b72608",

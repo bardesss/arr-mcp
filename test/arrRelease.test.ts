@@ -126,7 +126,7 @@ describe('findArrReleases', () => {
         }
     });
 
-    it('never retries a timed-out search — a retry would start a second full indexer sweep', async () => {
+    it('never retries a timed-out search: a retry would start a second full indexer sweep', async () => {
         let calls = 0;
         await expect(
             findArrReleases(

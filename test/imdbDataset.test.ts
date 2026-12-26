@@ -42,7 +42,7 @@ describe('reading ratings', () => {
     /**
      * The join's hole, made explicit. A title the dataset holds but has no
      * rating for, and a tconst IMDb has never heard of, are both simply absent
-     * from the map — never a zero, which would rank an unknown title below one
+     * from the map, never a zero, which would rank an unknown title below one
      * genuinely rated 1.0.
      */
     it('omits a tconst it has no rating for rather than returning zero', () => {
@@ -53,7 +53,7 @@ describe('reading ratings', () => {
         expect(seed().ratingsFor([])).toEqual(new Map());
     });
 
-    /** A 900-item library exceeds SQLite's variable limit in one IN clause —
+    /** A 900-item library exceeds SQLite's variable limit in one IN clause,
      *  and a large library is exactly where this feature earns its keep. */
     it('answers for more tconsts than SQLite allows variables in one statement', () => {
         const store = seed();
@@ -90,7 +90,7 @@ describe('discovering from the dataset', () => {
         // came back empty and discover_media could never leave page one.
         //
         // Both films carry a rating because `replaceAll` deletes every title
-        // that has none — an unrated title is not in the dataset at all.
+        // that has none: an unrated title is not in the dataset at all.
         db = ImdbDataset.ephemeral();
         db.replaceAll({
             titles: [
@@ -118,7 +118,7 @@ describe('discovering from the dataset', () => {
     });
 
     /**
-      * An unrated title is one nothing here can do anything with — every rating
+      * An unrated title is one nothing here can do anything with: every rating
       * lookup misses it, and it is the overwhelming majority of IMDb's 12.7M
       * rows. Since 1.0.1 they are dropped at ingest rather than stored and
       * skipped, which is most of the difference between a 1.3 GB database and a
@@ -164,7 +164,7 @@ describe('discovering from the dataset', () => {
 describe('keeping the file small', () => {
     /**
      * The saving. Ratings for titles nothing stores are dropped rather than
-     * carried in — episodes above all, at roughly ten million rows.
+     * carried in, episodes above all, at roughly ten million rows.
      */
     it('drops a rating for a title it did not store', () => {
         db = ImdbDataset.ephemeral();
@@ -191,7 +191,7 @@ describe('keeping the file small', () => {
      * prune these were rated purely because the rating table was unfiltered.
      * Delete the orphans without widening what is stored and a direct-to-video
      * film in Radarr, or a stand-up special in Sonarr, silently loses its
-     * rating — which reads as "unrated" and is indistinguishable from a title
+     * rating, which reads as "unrated" and is indistinguishable from a title
      * IMDb has never heard of.
      */
     it.each(['video', 'tvSpecial', 'tvShort'])('still rates a %s, which an *arr can manage', kind => {
@@ -279,7 +279,7 @@ describe('replacing the dataset', () => {
 /**
  * The genre goes into a LIKE pattern, so an unescaped `%` or `_` made a filter
  * that could not fail to match. Local read-only data, so this is a correctness
- * wrinkle rather than an injection — but a filter that matches everything is
+ * wrinkle rather than an injection, but a filter that matches everything is
  * worse than one that matches nothing.
  */
 describe('discover schema', () => {

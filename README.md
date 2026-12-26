@@ -6,7 +6,7 @@
 
 ### Talk to your entire media stack. One server, one endpoint, one conversation.
 
-**Radarr · Sonarr · Whisparr · Lidarr · Prowlarr · Bazarr · Jellyfin · Emby · Plex · Seerr · SABnzbd · NZBGet · Transmission · qBittorrent · Deluge · Profilarr · Cleanuparr · Reclaimerr · Maintainerr · Dispatcharr · Shelfmark · Grimmory · SuggestArr**
+**Radarr · Sonarr · Whisparr · Lidarr · Prowlarr · Bazarr · Jellyfin · Emby · Plex · Seerr · SABnzbd · NZBGet · Transmission · qBittorrent · Deluge · Profilarr · Cleanuparr · Reclaimerr · Maintainerr · Dispatcharr · Shelfmark · Grimmory · SuggestArr · Tracearr**
 
 [![Release](https://img.shields.io/github/v/release/bardesss/arr-mcp?style=flat-square&color=6f42c1)](https://github.com/bardesss/arr-mcp/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/bardesss/arr-mcp/release.yml?branch=main&label=build&style=flat-square)](https://github.com/bardesss/arr-mcp/actions)
@@ -39,6 +39,25 @@ diagnose_media { query: "Blade" }
 It even answers with a service down, and tells you which part it could not
 check rather than guessing across the hole.
 
+## Why not point your agent at the APIs directly?
+
+You can, and for one service it works fine. Across a whole stack, arr-mcp takes
+care of the parts that go wrong:
+
+- **Your API keys stay on the server.** An agent that calls Radarr itself has to
+  hold Radarr's key, which allows everything. Here it gets one MCP token, with
+  its own tier and expiry.
+- **Writes have brakes.** A raw API deletes on the first request. arr-mcp keeps
+  writes off until you allow them per service, shows a preview first and records
+  every attempt.
+- **The ids are already matched.** The same film has a different id in Radarr,
+  Seerr and Jellyfin. arr-mcp joins them, so the agent does not have to work that
+  out again in every conversation.
+- **Answers cost fewer tokens.** A full library from one service can be
+  megabytes of JSON. arr-mcp trims it, pages it and says when something is
+  missing. The tool list itself does take up context, and
+  [What it costs your context](#what-it-costs-your-context) has the numbers.
+
 ## Why people run it
 
 |  | |
@@ -50,7 +69,7 @@ check rather than guessing across the hole.
 | ✋ **Writes are opt-in, previewed, recorded** | Off until you turn them on, per service. Every write shows you exactly what it would do and waits for confirmation, and lands in an audit trail either way. |
 | 🖥️ **A config page that diagnoses** | Add services from a browser, see what is broken *and what to do about it*, read the logs and the write audit. No YAML required. |
 | 📚 **Forty-four tools, one vocabulary** | Every list pages the same way and answers readably whether or not your client reads `structuredContent`, every error names the config key that would fix it, every write takes ids rather than titles. |
-| 🪶 **It is careful with your context** | Twenty-three services behind one server, and a four-service stack still lists 36 tools for about 20,800 tokens. Tools your stack cannot use, kinds it does not hold and sentences about services you do not run are never sent. |
+| 🪶 **It is careful with your context** | Twenty-four services behind one server, and a four-service stack still lists 36 tools for about 20,800 tokens. Tools your stack cannot use, kinds it does not hold and sentences about services you do not run are never sent. |
 
 ## Quick start: about two minutes
 
@@ -199,7 +218,7 @@ them off. The cards are read-only for now.
 
 ## What it costs your context
 
-One server in front of twenty-three services is the whole idea, and it would be a
+One server in front of twenty-four services is the whole idea, and it would be a
 poor trade if it arrived as a wall of text. Every tool's name, description and
 schemas sit in your client's context from the moment it connects, so that bill
 is measured and capped rather than left to grow:
@@ -239,7 +258,7 @@ stack and everything that is trimmed.
 
 - At least one supported service, LAN-reachable: Radarr 4.0+, Sonarr 4.0+,
   Whisparr 2.x (V2 only, not Eros), Prowlarr 1.0+, Bazarr 1.4+, Jellyfin 10.9+, Emby 4.9.1.80+, Plex Media Server (no minimum enforced; verified on 1.43),
-  Seerr 1.0+, SABnzbd 3.0+, NZBGet 21.0+, Transmission 3.0+, qBittorrent 4.1+, Deluge 2.0.3+, Profilarr 2.2.0+, Cleanuparr 2.10.0+, Reclaimerr 0.6.0+, Maintainerr 3.33.0+, Dispatcharr 0.33.0+, Shelfmark 1.5.0+, Grimmory 3.5.0+, SuggestArr 2.11.0+
+  Seerr 1.0+, SABnzbd 3.0+, NZBGet 21.0+, Transmission 3.0+, qBittorrent 4.1+, Deluge 2.0.3+, Profilarr 2.2.0+, Cleanuparr 2.10.0+, Reclaimerr 0.6.0+, Maintainerr 3.33.0+, Dispatcharr 0.33.0+, Shelfmark 1.5.0+, Grimmory 3.5.0+, SuggestArr 2.11.0+, Tracearr 2.7.0+
 - Lidarr 2.1.3+ for reading, monitoring, adding, changing and deleting artists,
   its queue, its wanted list and calendar, release search, `diagnose_media`,
   `trigger_scan`, `fix_metadata` and `get_stack_health`. Artists join to
@@ -266,12 +285,12 @@ and **I cannot test a service I do not run**, so the second bar is that you test
 it against your own live instance and the PR says what you tested and against
 which version.
 
-**One adapter remains unverified: qBittorrent.** The maintainer runs neither
-Plex, qBittorrent nor NZBGet, so testing means running a build against your own
-server and reporting what worked. Plex and NZBGet have been verified live by
-volunteers and contributors; [qBittorrent](../../issues/147) still waits on
-that kind of report. [The design behind Plex, and what else is on the
-list](CONTRIBUTING.md#what-would-be-accepted-today).
+**Ten of the twenty-four services depend on contributors for testing**, because I
+do not run them: [who tests which service, and on which
+version](CONTRIBUTING.md#who-tests-which-service). qBittorrent needs it most:
+only its login and health have been confirmed on a real server
+([#147](../../issues/147)). If you run one of the ten, a report of what worked
+is a contribution too.
 
 **AI-assisted contributions are welcome**, held to the same bar and no other;
 arr-mcp is itself built with a coding agent. Point yours at
@@ -324,7 +343,7 @@ speaks to is free software maintained largely by volunteers: [Radarr](https://ra
 [Seerr](https://github.com/seerr-team/seerr), [SABnzbd](https://sabnzbd.org),
 [NZBGet](https://nzbget.com), [Transmission](https://transmissionbt.com), [qBittorrent](https://www.qbittorrent.org),
 [Deluge](https://deluge-torrent.org),
-[Profilarr](https://github.com/Dictionarry-Hub/profilarr), [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr), [Reclaimerr](https://github.com/jessielw/Reclaimerr), [Maintainerr](https://github.com/Maintainerr/Maintainerr), [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), [Shelfmark](https://github.com/calibrain/shelfmark), [Grimmory](https://github.com/grimmory-tools/grimmory), [SuggestArr](https://github.com/giuseppe99barchetta/SuggestArr), as are the libraries it is built
+[Profilarr](https://github.com/Dictionarry-Hub/profilarr), [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr), [Reclaimerr](https://github.com/jessielw/Reclaimerr), [Maintainerr](https://github.com/Maintainerr/Maintainerr), [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), [Shelfmark](https://github.com/calibrain/shelfmark), [Grimmory](https://github.com/grimmory-tools/grimmory), [SuggestArr](https://github.com/giuseppe99barchetta/SuggestArr), [Tracearr](https://github.com/connorgallopo/Tracearr), as are the libraries it is built
 on: [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk),
 [Hono](https://hono.dev), [Zod](https://zod.dev), [Pino](https://getpino.io),
 [better-sqlite3](https://github.com/WiseLibs/better-sqlite3),
