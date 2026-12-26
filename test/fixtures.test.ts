@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // The same pattern the capture script redacts with, not a second copy: the two
 // had already drifted, and the guard silently stopped covering session ids.
-import { SECRET_KEY } from '../scripts/lib/redact.ts';
+import { SECRET_KEY, secretParams } from '../scripts/lib/redact.ts';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const REDACTED = '__REDACTED__';
@@ -109,6 +109,9 @@ const PLACEHOLDER_USER_NAME = /^(?:user\d+|example-user)$/;
 export const realUserNames = (text: string): string[] =>
     [...text.matchAll(/"\w*user_?name"\s*:\s*"([^"]*)"/gi)].map(m => m[1]!).filter(n => n !== '' && !PLACEHOLDER_USER_NAME.test(n));
 
+/** A class name such as `DownloadClientRemovesCompletedDownloadsCheck`, which an *arr's health rows carry as `source`. */
+const CLASS_NAME = /^(?:[A-Z][a-z]{2,})+$/;
+
 type Finding = { file: string; path: string; reason: string };
 
 export function scan(file: string, node: unknown, path = '$', out: Finding[] = []): Finding[] {
@@ -127,7 +130,8 @@ export function scan(file: string, node: unknown, path = '$', out: Finding[] = [
                 !isIdKey(key) &&
                 value !== REDACTED &&
                 LONG_OPAQUE.test(value) &&
-                !looksDelimited(value)
+                !looksDelimited(value) &&
+                !CLASS_NAME.test(value)
             ) {
                 out.push({ file, path: here, reason: 'long opaque value that is not an id-named field' });
             }
@@ -157,6 +161,14 @@ describe('committed fixtures', () => {
         for (const { file, text } of await fixtureContents()) {
             findings.push(...scan(file, JSON.parse(text)));
         }
+        expect(findings).toEqual([]);
+    });
+
+    it('hold no credential in a URL query string', async () => {
+        // The file and a count, never the value: a failure prints to a public CI log.
+        const findings = (await fixtureContents())
+            .map(({ file, text }) => ({ file, count: secretParams(text).length }))
+            .filter(f => f.count > 0);
         expect(findings).toEqual([]);
     });
 
@@ -190,6 +202,11 @@ describe('committed fixtures', () => {
 });
 
 describe('the guard itself', () => {
+    it('passes a long class name, and still flags a long mixed-case token', () => {
+        expect(scan('f', { source: 'DownloadClientRemovesCompletedDownloadsCheck' })).toEqual([]);
+        expect(scan('f', { source: 'QzRkWmpTbnVYcEhqTGdFdFZiQ2tNeVJzQWZEd0hq' })).toHaveLength(1);
+    });
+
     it('flags a public address in any field, and passes private, documentation and version-shaped ones', () => {
         expect(publicAddresses('{"anything":"8.8.8.8","v6":"2606:4700::1111"}')).toEqual(['8.8.8.8', '2606:4700::1111']);
         expect(publicAddresses('{"version":"2.2.0.108"}')).toEqual([]);
