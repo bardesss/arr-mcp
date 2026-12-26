@@ -603,7 +603,16 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         },
         { name: 'queue', path: '/api/v3/queue' },
         { name: 'blocklist', path: '/api/v3/blocklist?page=1&pageSize=10' },
-        { name: 'calendar', path: '/api/v3/calendar' },
+        {
+            name: 'calendar',
+            // Without dates Radarr answers for a couple of days, which is often
+            // empty and then contracts nothing. Five rows are enough for the shape.
+            path: () => {
+                const day = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+                return `/api/v3/calendar?start=${day(-90)}&end=${day(90)}`;
+            },
+            anonymise: body => (Array.isArray(body) ? (body as unknown[]).slice(0, 5) : body)
+        },
         { name: 'movie', path: '/api/v3/movie' },
         // The detail endpoint returns the same shape as a list element, so the
         // list is what the contract test needs, but capturing one detail
