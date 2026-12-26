@@ -285,12 +285,12 @@ and **I cannot test a service I do not run**, so the second bar is that you test
 it against your own live instance and the PR says what you tested and against
 which version.
 
-**One adapter remains unverified: qBittorrent.** The maintainer runs neither
-Plex, qBittorrent nor NZBGet, so testing means running a build against your own
-server and reporting what worked. Plex and NZBGet have been verified live by
-volunteers and contributors; [qBittorrent](../../issues/147) still waits on
-that kind of report. [The design behind Plex, and what else is on the
-list](CONTRIBUTING.md#what-would-be-accepted-today).
+**Ten of the twenty-four services depend on contributors for testing**, because I
+do not run them: [who tests which service, and on which
+version](CONTRIBUTING.md#who-tests-which-service). qBittorrent needs it most:
+only its login and health have been confirmed on a real server
+([#147](../../issues/147)). If you run one of the ten, a report of what worked
+is a contribution too.
 
 **AI-assisted contributions are welcome**, held to the same bar and no other;
 arr-mcp is itself built with a coding agent. Point yours at
