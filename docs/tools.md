@@ -1080,7 +1080,7 @@ Jellyfin play from it:
 | A provider account's expiry date has passed | error |
 | A provider account expires within 14 days | warning |
 | An EPG source failed to refresh | error |
-| Dispatcharr is newer than 0.33.x, the minor this adapter was written against | warning |
+| Dispatcharr is newer than 0.35.x, the minor this adapter was written against | warning |
 
 Accounts, profiles and sources switched off in Dispatcharr are ignored, and so
 is the locked built-in `custom` account every install has, whose refreshes
@@ -1089,7 +1089,8 @@ always fail.
 A failed refresh says why in a fixed set of words, such as "no playlist URL or
 file is set", "the provider refused the login (HTTP 884)", "the guide file was
 incomplete or malformed" or "the request timed out", and "refresh failed" when
-the cause is not one it knows. Dispatcharr's own error text is never quoted:
+the cause is not one it knows. Since 0.35 Dispatcharr gives the cause to admin
+keys only, and with any other key the finding says so. Dispatcharr's own error text is never quoted:
 it carries the provider URL, and with it the subscription's username and
 password, along with whatever the provider sent back.
 

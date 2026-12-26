@@ -543,11 +543,13 @@ tab and generate one. A user at the Standard level is enough, and better than
 an admin: Dispatcharr returns provider passwords to admin keys, and arr-mcp
 needs none of them. It reads M3U accounts, EPG sources and the version, with GET
 requests only, and drops every provider username, password and URL when it
-parses them, so none reaches a tool result or a log line. `permissions` are
+parses them, so none reaches a tool result or a log line. The one thing a
+Standard key misses, since Dispatcharr 0.35, is why a refresh failed: the finding
+still appears, without the cause. `permissions` are
 read as off whatever the file says. Single instance only, because one
 Dispatcharr serves one set of playlists. If the connection test says the key
 cannot read M3U accounts, check the user's level and Dispatcharr's Settings →
-Network Access. Written against Dispatcharr 0.33.x; a newer minor is untested,
+Network Access. Checked against Dispatcharr 0.33.x and 0.35.x; a newer minor is untested,
 and `get_stack_health` flags it.
 
 Its findings appear in `get_stack_health`: failing or overdue playlists, provider
