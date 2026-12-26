@@ -86,6 +86,7 @@ const CASES: Case[] = [
     { tool: 'get_requests', args: { detail: 'full' } },
     { tool: 'get_library', args: { detail: 'standard', limit: 10 } },
     { tool: 'get_library', args: { presence: 'arr_only', limit: 10 } },
+    { tool: 'get_library', args: { presence: 'both', kind: 'movie', limit: 5 } },
     { tool: 'get_library', args: { min_rating: 8, limit: 5 } },
     { tool: 'get_library', args: { kind: 'movie', limit: 5 } },
     { tool: 'get_library', args: { min_rating: 8, rating_source: 'metacritic', limit: 5 } },
@@ -95,7 +96,8 @@ const CASES: Case[] = [
     { tool: 'search_media', args: { query: 'matrix', source: 'discover' } },
     { tool: 'discover_media', args: { media_type: 'movie', detail: 'full' } },
     { tool: 'diagnose_media', args: { query: 'the' } },
-    { tool: 'get_profile_issues', args: { detail: 'full' } }
+    { tool: 'get_profile_issues', args: { detail: 'full' } },
+    { tool: 'get_metadata_issues', args: { detail: 'full', limit: 20 } }
 ];
 
 // Same env var src/index.ts uses, so this reads the config the container
@@ -174,6 +176,10 @@ const DYNAMIC_TOOLS: ToolName[] = [
     'trigger_subtitle_search',
     // Dry run off a certain floor finding from get_profile_issues; skipped when there is none.
     'fix_profile',
+    // Dry runs off a film's media server item id, and a Lidarr artist when there is one.
+    'fix_metadata',
+    // Dry run off a failed download a retrying client still lists; skipped when there is none.
+    'retry_download',
     // Needs profilarr configured at all, which is optional; skipped rather
     // than invented on a stack that does not run it.
     'sync_database'
@@ -299,6 +305,32 @@ async function expectError(
 }
 
 /**
+ * Runs a case with two correct outcomes: a preview, or one named refusal. Which
+ * one a stack gives depends on its data, not on the tool.
+ */
+async function runOrRefusal(tool: string, args: Record<string, unknown>, refusal: RegExp, note: string): Promise<void> {
+    if (notListed(tool)) return;
+    const label = `${tool} ${JSON.stringify(args)}: ${note}`;
+    const started = performance.now();
+    try {
+        const result = await callTool(tool, args);
+        const ms = Math.round(performance.now() - started);
+        const text = redactHosts(result.content?.[0]?.text ?? '', hosts);
+        if (result.isError !== true || refusal.test(text)) {
+            console.log(`PASS ${label} (${ms}ms): ${result.isError === true ? 'refused as expected: ' : ''}${text}`);
+            passes += 1;
+            return;
+        }
+        console.error(`FAIL ${label} (${ms}ms): ${text}`);
+        failures += 1;
+    } catch (err) {
+        const ms = Math.round(performance.now() - started);
+        console.error(`FAIL ${label} (${ms}ms): ${redactHosts((err as Error).message, hosts)}`);
+        failures += 1;
+    }
+}
+
+/**
  * Runs a case whose whole point is that the result must not be empty:
  * `run` alone would pass just as happily against `total: 0` as against a
  * real result, which is exactly how the scoped-get_history defect (a bare
@@ -336,6 +368,8 @@ async function expectNonEmpty(tool: string, args: Record<string, unknown>, note:
 }
 
 let libraryResult: ToolCallResult | undefined;
+let moviesResult: ToolCallResult | undefined;
+let arrOnlyResult: ToolCallResult | undefined;
 let searchResult: ToolCallResult | undefined;
 let queueResult: ToolCallResult | undefined;
 let requestsResult: ToolCallResult | undefined;
@@ -348,7 +382,11 @@ let indexersResult: ToolCallResult | undefined;
 for (const { tool, args } of CASES) {
     const result = await run(tool, args);
     if (tool === 'get_library' && args.detail === 'standard') libraryResult = result;
-    if (tool === 'search_media') searchResult = result;
+    if (tool === 'get_library' && args.presence === 'both') moviesResult = result;
+    if (tool === 'get_library' && args.presence === 'arr_only') arrOnlyResult = result;
+    // Library hits only: a discover hit's id is a TMDB, TVDB or MusicBrainz id,
+    // which no tool below accepts.
+    if (tool === 'search_media' && args.source === 'library') searchResult = result;
     if (tool === 'get_queue') queueResult = result;
     if (tool === 'get_requests') requestsResult = result;
     if (tool === 'get_subtitles') subtitlesResult = result;
@@ -365,11 +403,22 @@ for (const { tool, args } of CASES) {
  * looks wrong), and, when the library actually has one, an item present on
  * one side and not the other, which is the case diagnose exists to explain.
  */
-type LibraryItemLike = { title?: unknown; presence?: unknown; kind?: unknown; ids?: { tmdb?: number } };
+type LibraryItemLike = {
+    title?: unknown;
+    presence?: unknown;
+    kind?: unknown;
+    ids?: { tmdb?: number };
+    playback?: { itemId?: unknown };
+    acquisition?: { service?: unknown; id?: unknown };
+};
 type SearchHitLike = { service?: unknown; id?: unknown };
 
-const libraryItems = ((libraryResult?.structuredContent as { items?: unknown[] } | undefined)?.items ??
-    []) as LibraryItemLike[];
+const itemsOf = (result: ToolCallResult | undefined): unknown[] =>
+    (result?.structuredContent as { items?: unknown[] } | undefined)?.items ?? [];
+// Films on disk and in the media server come first: the unfiltered page can be
+// all books or music, which carry no TMDB id, and an *arr-only film can be a
+// cancelled one TMDB no longer has.
+const libraryItems = [...itemsOf(moviesResult), ...itemsOf(libraryResult), ...itemsOf(arrOnlyResult)] as LibraryItemLike[];
 // Prefers an item present on both sides, so the "exists" case is a genuinely
 // different scenario from the "broken" one below rather than coincidentally
 // landing on the same item: get_library's own ordering put a presence:
@@ -792,7 +841,9 @@ if (queueRow === undefined) {
     };
 
     if (finished(queueRow)) {
-        await run('import_download', importArgs, 'DRY RUN ONLY: the manual import path');
+        // A finished download the *arr itself rejects, such as a possible sample,
+        // is reported file by file, and that report is the right answer.
+        await runOrRefusal('import_download', importArgs, /will not import any/, 'DRY RUN ONLY: the manual import path');
     } else {
         await expectError(
             'import_download',
@@ -969,6 +1020,38 @@ if (watchableId !== undefined) {
     }
 } else {
     console.log('SKIP set_watched: neither get_playback nor search_media returned a media server item id.');
+}
+
+/** fix_metadata, on a film by its media server item id, and on a Lidarr artist's tags. */
+const film = libraryItems.find(i => i.kind === 'movie' && typeof i.playback?.itemId === 'string');
+if (film !== undefined) {
+    await run('fix_metadata', { id: film.playback?.itemId, dry_run: true }, 'DRY RUN ONLY, never applied from this script');
+} else {
+    console.log('SKIP fix_metadata: get_library returned no film with a media server item id.');
+}
+const artist = libraryItems.find(i => i.kind === 'artist' && i.acquisition?.service === 'lidarr' && typeof i.acquisition.id === 'string');
+if (artist !== undefined) {
+    await run('fix_metadata', { id: `lidarr:${artist.acquisition?.id as string}`, dry_run: true }, 'DRY RUN ONLY, never applied from this script');
+} else {
+    console.log('SKIP fix_metadata on music: get_library returned no artist from a single Lidarr.');
+}
+
+/** retry_download, off a failed download on a client that can retry one. */
+let failedDownload: { service?: unknown; id?: unknown; event?: unknown } | undefined;
+for (const client of ['sabnzbd', 'nzbget', 'shelfmark'] as const) {
+    if (config.services?.[client] === undefined || failedDownload !== undefined) continue;
+    const history = await run('get_history', { service: client, detail: 'full', limit: 100 }, 'read to find a failed download for retry_download');
+    failedDownload = (itemsOf(history) as { service?: unknown; id?: unknown; event?: unknown }[]).find(r => r.event === 'failed' && r.id !== undefined);
+}
+if (failedDownload !== undefined) {
+    await runOrRefusal(
+        'retry_download',
+        { service: failedDownload.service, id: String(failedDownload.id), dry_run: true },
+        /cannot be retried/,
+        'DRY RUN ONLY, never applied from this script'
+    );
+} else {
+    console.log('SKIP retry_download: history holds no failed download on a client that can retry one.');
 }
 
 /**
