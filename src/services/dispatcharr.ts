@@ -7,7 +7,7 @@ import { ServiceHttp } from '../core/http.ts';
 import { diagnoseConnection, type ConnectionDiagnosis, type HealthCheck, type HealthCheckCapable, type ServiceAdapter } from './types.ts';
 import { compareVersions, parseVersion } from './versions.ts';
 
-export const TESTED_MINOR = '0.33';
+export const TESTED_MINOR = '0.35';
 
 const VERSION_PATH = '/api/core/version/';
 const ACCOUNTS_PATH = '/api/m3u/accounts/';
@@ -78,11 +78,18 @@ const STAND_IN_URL = 'http://provider.example/get.php?username=u&password=p';
 
 /**
  * Dispatcharr's fixed messages (apps/m3u/tasks.py, apps/epg/tasks.py at
- * v0.33.0), checked before the status: several also carry a number in
+ * v0.35.1), checked before the status: several also carry a number in
  * brackets, such as a profile id, that is not an HTTP status. `sample` is a
  * message of the same kind with no names in it, for the fixture scrubber.
  */
 const FIXED: { pattern: RegExp; reason: string; sample: string }[] = [
+    // Since 0.35 a key below admin gets this in place of the real message.
+    { pattern: /Contact an administrator/i, reason: 'Dispatcharr shows the reason to admin keys only', sample: 'M3U refresh failed. Contact an administrator.' },
+    {
+        pattern: /M3U Hash Key must/i,
+        reason: 'the M3U Hash Key setting in Dispatcharr has no valid field',
+        sample: 'M3U Hash Key must include at least one field: group, m3u_id, name, tvg_id, url.'
+    },
     { pattern: /No M3U source available|Missing server URL/i, reason: 'no playlist URL or file is set', sample: 'No M3U source available (missing URL and file)' },
     { pattern: /Missing username or password/i, reason: 'the account has no username or password set', sample: 'Missing username or password for Xtream Codes account' },
     {
@@ -166,7 +173,7 @@ export function sampleRefreshMessage(message: string): string {
 }
 
 /**
- * Dispatcharr's REST API, written against tag v0.33.0. Read only, and it
+ * Dispatcharr's REST API, written against tag v0.33.0 and checked against v0.35.1. Read only, and it
  * never keeps a provider credential: see the allowlist below.
  */
 export class DispatcharrAdapter implements ServiceAdapter, HealthCheckCapable {
