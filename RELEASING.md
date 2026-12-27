@@ -222,7 +222,7 @@ drifted:
 
 - [ ] **Service line, requirements and thanks**: every service the release
       supports, with the minimum version `src/services/versions.ts` enforces
-- [ ] **Quick start**: the pinned image tag in the example exists, and the
+- [ ] **Quick start**: the image tag in the example exists, and the
       instructions work start to finish for someone who has never run it
 - [ ] **Tool count and example questions**: match the tools the release
       exposes, and nothing it does not

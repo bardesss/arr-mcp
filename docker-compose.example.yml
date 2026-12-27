@@ -19,7 +19,7 @@ services:
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:6060/healthz']
 
-# Nothing to read out of the log. Start it, open http://<host>:6060, and choose
+# Nothing to read out of the log. Start it, open http://localhost:6060, and choose
 # a username and password on the setup page, then add your services from the
 # Configuration page. Saving applies immediately; no restart.
 #

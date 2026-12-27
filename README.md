@@ -106,7 +106,9 @@ services:
     image: ghcr.io/bardesss/arr-mcp:latest
     container_name: arr-mcp
     ports:
-      - 6060:6060
+      # This machine only, until you have claimed it (step 2). Then change it
+      # to 6060:6060 to reach it from the rest of your network.
+      - 127.0.0.1:6060:6060
     volumes:
       - ./config:/config
     environment:
@@ -116,8 +118,10 @@ services:
     restart: unless-stopped
 ```
 
-**1. Open `http://<host>:6060`**: the bare host, no path. Nothing to read out
-of the container log.
+**1. Open `http://localhost:6060`** on the machine running Docker: the bare
+host, no path. Nothing to read out of the container log. If that machine has no
+browser, run `ssh -L 6060:127.0.0.1:6060 <user>@<host>` on your own computer and
+open the same address there. On Unraid and Proxmox, open `http://<host>:6060`.
 
 **2. Claim it.** The first page is a setup form rather than a sign-in: choose a
 username and a password of at least 12 characters.
