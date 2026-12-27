@@ -304,11 +304,11 @@ and **I cannot test a service I do not run**, so the second bar is that you test
 it against your own live instance and the PR says what you tested and against
 which version.
 
-**Ten of the twenty-four services depend on contributors for testing**, because I
+**Eleven of the twenty-five services depend on contributors for testing**, because I
 do not run them: [who tests which service, and on which
 version](CONTRIBUTING.md#who-tests-which-service). qBittorrent needs it most:
 only its login and health have been confirmed on a real server
-([#147](../../issues/147)). If you run one of the ten, a report of what worked
+([#147](../../issues/147)). If you run one of the eleven, a report of what worked
 is a contribution too.
 
 **AI-assisted contributions are welcome**, held to the same bar and no other;

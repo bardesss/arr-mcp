@@ -50,6 +50,7 @@ unchecked until someone who runs it reports back. If you run one of those,
 | Reclaimerr | contributors | 0.6.5 |
 | Maintainerr | contributors | 3.33.0 |
 | SuggestArr | contributors | its API reports no version |
+| Tdarr | contributors | 2.86.01 |
 
 For the maintainer's services, a check is `npm run integration`: every read, and
 the writes as dry runs. Real writes are proven one at a time, and

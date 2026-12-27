@@ -2033,7 +2033,7 @@ export const hasArtistMonitor = (a: ServiceAdapter): a is ServiceAdapter & Artis
  * Where one file stands with a transcoder. `waiting` is not processed yet,
  * which may still end in no transcode; `unknown` is a state arr-mcp has no name for.
  */
-export type TranscodeState = 'waiting' | 'done' | 'failed' | 'unknown';
+export type TranscodeState = 'waiting' | 'done' | 'failed' | 'cancelled' | 'unknown';
 
 export type TranscodeOverview = {
     service: string;
@@ -2044,7 +2044,10 @@ export type TranscodeOverview = {
         /** CPU and GPU transcode workers the node may run. */
         transcodeWorkers: number;
     }[];
-    /** `heldBack` is every file in none of the other three: not in the queue, and not processed either. */
+    /**
+     * `heldBack` is every file in none of the other three: not in the queue, and not processed either.
+     * `failed` includes cancelled transcodes, which Tdarr counts together with the failed ones.
+     */
     files: { total: number; queued: number; heldBack: number; done: number; failed: number };
 };
 

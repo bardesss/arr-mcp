@@ -108,9 +108,10 @@ export type Evidence = {
     /**
      * Where the item's newest files stand with Tdarr, one entry per file looked
      * up; `unmatched` is a path Tdarr has no file at. `files` counts every file
-     * the *arr has. null: not configured. undefined: could not look.
+     * the *arr has, and `noPaths` marks an *arr that arr-mcp reads no paths from
+     * (Whisparr). null: not configured. undefined: could not look.
      */
-    transcodes?: { service: string; files: number; states: (TranscodeState | 'unmatched')[] } | null | undefined;
+    transcodes?: { service: string; files: number; states: (TranscodeState | 'unmatched')[]; noPaths?: true } | null | undefined;
     /** Reclaimerr's view of this title: candidates, protections, removals. null: not configured. */
     cleanup?: CleanupStatus | null | undefined;
     /** The cleanup service that was configured but could not be read, so a missing file's cause is unknown. */
@@ -1284,10 +1285,11 @@ function transcodeStep(ev: Evidence, item: MergedItem): { step: Step; sentence: 
     const { service, files, states } = read;
     if (item.kind === 'artist') return none(SKIPPED('transcode', `Music is not looked up in ${service}.`));
     if (item.acquisition?.hasFile !== true) return none(SKIPPED('transcode', 'No file on disk, so there is nothing to transcode yet.'));
+    if (read.noPaths) return none(SKIPPED('transcode', `A title in ${item.acquisition.service} is not looked up in ${service}.`));
     if (states.length === 0) return none({ stage: 'transcode', service, status: 'unknown', detail: `${item.acquisition.service} gave no file path to look up in ${service}.` });
 
     const count = (s: (typeof states)[number]): number => states.filter(x => x === s).length;
-    const [waiting, failed, unmatched, unknown] = [count('waiting'), count('failed'), count('unmatched'), count('unknown')];
+    const [waiting, failed, cancelled, unmatched, unknown] = [count('waiting'), count('failed'), count('cancelled'), count('unmatched'), count('unknown')];
     const arr = item.acquisition.service;
     const mismatch = `${service} may see the library under another path than ${arr}, or not cover it`;
     let detail: string;
@@ -1295,16 +1297,19 @@ function transcodeStep(ev: Evidence, item: MergedItem): { step: Step; sentence: 
         detail =
             failed > 0
                 ? `${service} failed to transcode its file; the report in ${service} says why.`
-                : waiting > 0
-                  ? `Its file is waiting in ${service}, which has not processed it yet.`
-                  : unmatched > 0
-                    ? `Its file could not be matched in ${service}, so whether a transcode is waiting is not known: ${mismatch}.`
-                    : unknown > 0
-                      ? `${service} has its file in a state arr-mcp does not know.`
-                      : `${service} is done with its file.`;
+                : cancelled > 0
+                  ? `The transcode of its file was cancelled in ${service}.`
+                  : waiting > 0
+                    ? `Its file is waiting in ${service}, which has not processed it yet.`
+                    : unmatched > 0
+                      ? `Its file could not be matched in ${service}, so whether a transcode is waiting is not known: ${mismatch}.`
+                      : unknown > 0
+                        ? `${service} has its file in a state arr-mcp does not know.`
+                        : `${service} is done with its file.`;
     } else {
         const parts = [
             ...(failed > 0 ? [`${failed} failed to transcode`] : []),
+            ...(cancelled > 0 ? [`${cancelled} cancelled`] : []),
             ...(waiting > 0 ? [`${waiting} waiting to be processed`] : []),
             ...(unmatched > 0 ? [`${unmatched} could not be matched (${mismatch})`] : []),
             ...(unknown > 0 ? [`${unknown} in a state arr-mcp does not know`] : [])
@@ -1312,7 +1317,7 @@ function transcodeStep(ev: Evidence, item: MergedItem): { step: Step; sentence: 
         const scope = states.length < files ? `the newest ${states.length} of its ${files} files` : `its ${files} file(s)`;
         detail = parts.length === 0 ? `${service} is done with ${scope}.` : `Of ${scope}, in ${service}: ${parts.join(', ')}.`;
     }
-    const status: StepStatus = failed + waiting > 0 ? 'warning' : unmatched + unknown > 0 ? 'unknown' : 'ok';
+    const status: StepStatus = failed + cancelled + waiting > 0 ? 'warning' : unmatched + unknown > 0 ? 'unknown' : 'ok';
     // In the summary as well, since not every client shows the steps.
     return { step: { stage: 'transcode', service, status, detail }, sentence: status === 'ok' ? '' : detail };
 }

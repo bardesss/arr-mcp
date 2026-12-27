@@ -639,7 +639,8 @@ Cleanuparr. An item with no id to match gaps by is `unknown`, not `ok`.
 
 With Tdarr configured, `diagnose_media` ends with a `transcode` step for a film or
 series that has a file, looked up in Tdarr by the path Radarr or Sonarr has for
-it. The step is `warning` when a file is waiting in Tdarr or failed there, and
+it. The step is `warning` when a file is waiting in Tdarr, or its transcode failed
+or was cancelled there, and
 never `blocked`: the file is imported already, so the verdict and `certain` stay
 as they were, and the summary of a playable title carries the sentence. Waiting
 means Tdarr has not processed the file, so it may still find that it needs no
@@ -647,9 +648,11 @@ transcode. A file being transcoded at that moment is not told apart. When Tdarr
 has no file at that path the step is `unknown` and says the file could not be
 matched, because Tdarr may mount the library somewhere else. Each file takes one
 lookup, so a series is judged on its 20 newest files, and the step says so.
-A Whisparr title is not looked up.
+For a Whisparr title the step is `skipped`: it is not looked up. The lookup has a
+time limit of its own, so a Tdarr that hangs leaves the step `unknown` and does
+not hold up the rest.
 
-**Unverified live** (Tdarr): a file in a state other than queued, transcoded, not required or failed.
+**Unverified live** (Tdarr): a file that is on hold or whose transcode was cancelled.
 
 **Books.** A book never passes through the chain, so `diagnose_media` refuses one,
 including `service: "grimmory"`, before reading anything. The refusal points to
@@ -1089,7 +1092,7 @@ With Tdarr configured, its findings join the failing checks:
 |---|---|
 | No node is connected | warning |
 | Every node is paused | warning |
-| Files that failed to transcode, as a count | notice |
+| Transcodes that failed or were cancelled, as a count | notice |
 
 At `standard` and `full`, `transcoding` holds its `nodes`, each with `paused`,
 `busyWorkers` and `transcodeWorkers` (how many it may run), and its `files`:
@@ -1100,13 +1103,13 @@ At `standard` and `full`, `transcoding` holds its `nodes`, each with `paused`,
 | `queued` | Files in its transcode queue |
 | `heldBack` | Files not processed yet and not in the queue either, such as outside a library's schedule |
 | `done` | Transcoded, or found to need no transcode |
-| `failed` | The transcode failed |
+| `failed` | The transcode failed or was cancelled; Tdarr counts the two together |
 
 `heldBack` is `total` less the other three. Outside a library's schedule Tdarr
 counts none of its files as queued, so an empty queue alone does not mean
 Tdarr has finished.
 
-**Unverified live** (Tdarr): an API key, a paused, missing or second node, a busy worker, and a queue with files in it. The server it was tested on runs without authentication, has one node, and was outside its schedule.
+**Unverified live** (Tdarr): an API key, a missing or second node, a busy worker, and a queue with files in it. The server it was tested on runs without authentication, has one node, and was outside its schedule.
 
 ### Dispatcharr
 

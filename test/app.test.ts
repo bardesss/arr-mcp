@@ -534,6 +534,20 @@ describe('the advertised tool surface', () => {
         expect(Buffer.byteLength(JSON.stringify(await listTools()))).toBeLessThanOrEqual(SURFACE_BYTES_CAP);
     });
 
+    it('ends the sentence on what diagnose_media also says, whichever of those services are configured', async () => {
+        const about = async (...ids: string[]) => {
+            const keyed = Object.fromEntries(ids.map(id => [id, { url: 'http://192.0.2.10:1', api_key: 'k' }]));
+            const tools = await listToolsOf(withServices({ radarr: { url: 'http://192.0.2.10:7878', api_key: 'k' }, ...keyed }));
+            return tools.find(t => t.name === 'diagnose_media')?.description ?? '';
+        };
+        expect(await about()).not.toContain('It also says');
+        expect(await about('bazarr')).toContain('It also says which subtitles are missing. Field reference');
+        expect(await about('tdarr')).toContain('It also says whether a Tdarr transcode is waiting or failed. Field reference');
+        expect(await about('reclaimerr', 'bazarr', 'tdarr')).toContain(
+            'It also says when a Reclaimerr rule deleted or will delete the title, which subtitles are missing and whether a Tdarr transcode is waiting or failed. Field reference'
+        );
+    });
+
     it('stays under both caps with Tracearr, which adds a scope and a parameter to get_playback', async () => {
         const tracearr = new TracearrAdapter({ url: 'http://192.0.2.10:3000', api_key: 'k', timeout_ms: 5000, permissions: { safe_write: false, destructive: false } });
         const tools = await listToolsOf(appWith(config, [tracearr]));

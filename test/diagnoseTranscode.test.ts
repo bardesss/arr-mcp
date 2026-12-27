@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IndexInput } from '../src/core/resolver.ts';
 import { RadarrAdapter } from '../src/services/radarr.ts';
 import { SonarrAdapter } from '../src/services/sonarr.ts';
 import type { ServiceAdapter, TranscodeState } from '../src/services/types.ts';
 import type { Diagnosis } from '../src/tools/diagnose/chain.ts';
-import { TRANSCODE_FILE_LIMIT } from '../src/tools/diagnose/evidence.ts';
+import { DIAGNOSE_BUDGET_MS, TRANSCODE_FILE_LIMIT, TRANSCODE_READ_MS } from '../src/tools/diagnose/evidence.ts';
 import { buildDiagnose } from '../src/tools/diagnose/index.ts';
 import { LibraryLoader } from '../src/tools/library.ts';
 
@@ -21,14 +21,16 @@ const stub = (id: string, extra: Record<string, unknown>): ServiceAdapter =>
 type Setup = {
     kind?: 'movie' | 'series';
     hasFile?: boolean;
-    paths?: string[] | Error;
-    /** By path; an Error stands for a Tdarr that is down, `null` for a stack without one. */
-    states?: Record<string, TranscodeState> | Error | null;
+    /** `null` for an *arr that lists no paths, as Whisparr does not; 'never' for one that does not answer. */
+    paths?: string[] | Error | 'never' | null;
+    /** By path; an Error stands for a Tdarr that is down, 'never' for one that does not answer, `null` for a stack without one. */
+    states?: Record<string, TranscodeState> | Error | 'never' | null;
     asked?: string[];
+    arr?: string;
+    more?: ServiceAdapter[];
 };
 
-function diagnose({ kind = 'movie', hasFile = true, paths = ['/m/a.mkv'], states = {}, asked = [] }: Setup): Promise<Diagnosis> {
-    const arr = kind === 'movie' ? 'radarr' : 'sonarr';
+function diagnose({ kind = 'movie', hasFile = true, paths = ['/m/a.mkv'], states = {}, asked = [], arr = kind === 'movie' ? 'radarr' : 'sonarr', more = [] }: Setup): Promise<Diagnosis> {
     const row: IndexInput = {
         kind,
         title: 'Some Title',
@@ -40,18 +42,25 @@ function diagnose({ kind = 'movie', hasFile = true, paths = ['/m/a.mkv'], states
         stub(arr, {
             listLibrary: async () => [row],
             getQueue: async () => [],
-            listFilePaths: async (id: string) => {
-                expect(id).toBe('7');
-                if (paths instanceof Error) throw paths;
-                return paths;
-            }
+            ...(paths === null
+                ? {}
+                : {
+                      listFilePaths: async (id: string) => {
+                          expect(id).toBe('7');
+                          if (paths === 'never') return new Promise(() => {});
+                          if (paths instanceof Error) throw paths;
+                          return paths;
+                      }
+                  })
         }),
+        ...more,
         ...(states === null
             ? []
             : [
                   stub('tdarr', {
                       readTranscodeState: async (p: string) => {
                           asked.push(p);
+                          if (states === 'never') return new Promise(() => {});
                           if (states instanceof Error) throw states;
                           return states[p];
                       }
@@ -66,6 +75,7 @@ describe('diagnose_media with Tdarr', () => {
     it.each([
         ['waiting', 'warning', 'has not processed it yet'],
         ['failed', 'warning', 'failed to transcode'],
+        ['cancelled', 'warning', 'was cancelled'],
         ['unknown', 'unknown', 'does not know']
     ] as const)('mentions a %s file and keeps the verdict it had without Tdarr', async (state, status, says) => {
         const before = await diagnose({ states: null });
@@ -104,6 +114,14 @@ describe('diagnose_media with Tdarr', () => {
         expect(asked).toEqual([]);
     });
 
+    it('skips a title whose *arr gives no paths, as Whisparr does not, and says so', async () => {
+        const asked: string[] = [];
+        const d = await diagnose({ kind: 'series', arr: 'whisparr', paths: null, asked });
+        expect(step(d)).toEqual({ stage: 'transcode', status: 'skipped', detail: 'A title in whisparr is not looked up in tdarr.' });
+        expect(asked).toEqual([]);
+        expect(d.degraded).toEqual([]);
+    });
+
     it('is unknown and names the service when Tdarr or the *arr cannot be read, with the verdict still certain', async () => {
         const down = await diagnose({ states: new Error('down') });
         expect(step(down)?.status).toBe('unknown');
@@ -127,6 +145,42 @@ describe('diagnose_media with Tdarr', () => {
         expect(asked).toHaveLength(TRANSCODE_FILE_LIMIT);
         expect(asked).toContain('/0');
         expect(step(d)?.detail).toBe(`tdarr is done with the newest ${TRANSCODE_FILE_LIMIT} of its 50 files.`);
+    });
+});
+
+describe('a transcode lookup that never answers', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+    const at = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const reclaimerr = (reads: string[]) =>
+        stub('reclaimerr', {
+            readCleanupStatus: async () => {
+                reads.push('reclaimerr');
+                return { service: 'reclaimerr', candidates: [{ id: '1', kind: 'movie', scope: 'movie', title: 'Some Title', tmdbId: 550, rules: ['old'], operation: 'delete', state: 'scheduled', eligibleAt: at }], protections: [], removals: [] };
+            }
+        });
+
+    it.each([
+        ['Tdarr', { states: 'never' }, 'tdarr'],
+        ['the file paths', { paths: 'never' }, 'radarr:files']
+    ] as const)('gives up on %s early, and the cleanup service is still asked', async (_, setup, id) => {
+        vi.useFakeTimers();
+        const reads: string[] = [];
+        let done: Diagnosis | undefined;
+        const pending = diagnose({ ...setup, more: [reclaimerr(reads)] }).then(d => (done = d));
+        await vi.advanceTimersByTimeAsync(TRANSCODE_READ_MS);
+        expect(done).toBeDefined();
+        const d = await pending;
+        expect(reads).toEqual(['reclaimerr']);
+        expect(d.degraded).toEqual([id]);
+        expect(step(d)?.status).toBe('unknown');
+        expect(d.verdict.summary).toContain('old');
+        expect(d.verdict).toEqual((await diagnose({ states: null, more: [reclaimerr([])] })).verdict);
+    });
+
+    it('leaves time for the reads that follow, even with both of its own at their limit', () => {
+        expect(2 * TRANSCODE_READ_MS).toBeLessThan(DIAGNOSE_BUDGET_MS);
     });
 });
 

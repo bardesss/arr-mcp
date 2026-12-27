@@ -57,6 +57,12 @@ const CLEANUPARR_EVENT_LIMIT = 500;
 /** The transcoder is asked about one file at a time, so a long series is judged on its newest files. */
 export const TRANSCODE_FILE_LIMIT = 20;
 const TRANSCODE_LOOKUPS_AT_ONCE = 5;
+/**
+ * The transcode step never changes the verdict, so neither of its two reads
+ * (the file paths, then the states) may use up the budget the others share.
+ * Both at their limit still leave time for the cleanup reads that follow.
+ */
+export const TRANSCODE_READ_MS = 3_000;
 
 const rowsOf = (read: HistoryEntry[] | { items: HistoryEntry[] } | undefined): HistoryEntry[] =>
     read === undefined ? [] : Array.isArray(read) ? read : read.items;
@@ -116,6 +122,18 @@ function prober(budget: Deadline): Probe {
         }
         if (!degraded.includes(id)) degraded.push(id);
         return undefined;
+    };
+}
+
+/** A probe with a limit of its own, for a read that must not hold up the rest. */
+function proberWithin(ms: number): Probe {
+    return async (id, degraded, fn) => {
+        const own = deadline(ms);
+        try {
+            return await prober(own)(id, degraded, fn);
+        } finally {
+            own.clear();
+        }
     };
 }
 
@@ -504,6 +522,7 @@ export async function collectEvidence(deps: DiagnoseDeps, target: DiagnoseTarget
 
         // A transcoder knows a file only by its path, which the managing *arr has.
         // Read for a film or series with a file, and never part of the verdict.
+        const transcodeProbe = proberWithin(TRANSCODE_READ_MS);
         const transcoder = deps.adapters.find(hasTranscodes);
         const managing = item?.acquisition;
         const filesAdapter = managing === undefined ? undefined : deps.adapters.find(a => a.id === managing.service);
@@ -512,10 +531,15 @@ export async function collectEvidence(deps: DiagnoseDeps, target: DiagnoseTarget
             transcoder === undefined
                 ? Promise.resolve(null)
                 : isArtist || managing?.hasFile !== true || filesId === undefined || filesAdapter === undefined || !hasFilePaths(filesAdapter)
-                  ? Promise.resolve({ service: transcoder.id, files: 0, states: [] })
-                  : probe(`${filesAdapter.id}:files`, degraded, () => filesAdapter.listFilePaths(filesId)).then(async paths => {
+                  ? Promise.resolve({
+                        service: transcoder.id,
+                        files: 0,
+                        states: [],
+                        ...(filesAdapter !== undefined && !hasFilePaths(filesAdapter) ? { noPaths: true as const } : {})
+                    })
+                  : transcodeProbe(`${filesAdapter.id}:files`, degraded, () => filesAdapter.listFilePaths(filesId)).then(async paths => {
                         if (paths === undefined) return undefined;
-                        const states = await probe(transcoder.id, degraded, () =>
+                        const states = await transcodeProbe(transcoder.id, degraded, () =>
                             mapLimit(paths.slice(0, TRANSCODE_FILE_LIMIT), TRANSCODE_LOOKUPS_AT_ONCE, async p => (await transcoder.readTranscodeState(p)) ?? 'unmatched')
                         );
                         return states === undefined ? undefined : { service: transcoder.id, files: paths.length, states };

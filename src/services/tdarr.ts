@@ -25,7 +25,7 @@ type RawStatus = { version?: string };
 type RawNode = {
     nodeName?: string;
     nodePaused?: boolean;
-    workers?: Record<string, unknown> | null;
+    workers?: Record<string, { idle?: boolean } | null> | null;
     workerLimits?: { transcodecpu?: number; transcodegpu?: number } | null;
 };
 type RawStatistics = { totalFileCount?: number; table1Count?: number; table2Count?: number; table3Count?: number };
@@ -40,13 +40,19 @@ type RawFile = { _id?: string; TranscodeDecisionMaker?: string };
 const READ_MODE = 'getById';
 type ReadableCollection = 'FileJSONDB' | 'StatisticsJSONDB';
 
-/** `TranscodeDecisionMaker` as Tdarr stores it. Any other value reads as `unknown`. */
+/**
+ * `TranscodeDecisionMaker` as Tdarr stores it, all six values its plugin types
+ * list (`IFileObject.ts` in Tdarr_Plugins). Any other value reads as `unknown`.
+ */
 const STATES = new Map<string, TranscodeState>([
     // Not processed yet. Tdarr may still decide the file needs no transcode.
     ['Queued', 'waiting'],
+    // Kept out of the queue until its library's hold time has passed.
+    ['Hold', 'waiting'],
     ['Transcode success', 'done'],
     ['Not required', 'done'],
-    ['Transcode error', 'failed']
+    ['Transcode error', 'failed'],
+    ['Transcode cancelled', 'cancelled']
 ]);
 
 /**
@@ -56,7 +62,11 @@ const STATES = new Map<string, TranscodeState>([
  * - an unknown file id answers 200 with an empty body, not a 404;
  * - a file's id is its full path as Tdarr sees it;
  * - outside a library's schedule its files leave the queue count
- *   (`table1Count` reads 0) while every one of them is still `Queued`.
+ *   (`table1Count` reads 0) while every one of them is still `Queued`;
+ * - `table3Count` is the tab its web UI calls "Transcode: Error/Cancelled", so
+ *   it counts both, and the statistics do not tell them apart;
+ * - its web UI reads `idle` on each entry in a node's `workers`, so an entry
+ *   there is not proof of a busy worker.
  *
  * Single instance: one Tdarr server owns the file database and every node.
  */
@@ -96,7 +106,7 @@ export class TdarrAdapter implements ServiceAdapter, HealthCheckCapable, Transco
         if (nodes.length === 0) findings.push(found('nodes', 'warning', 'No node is connected, so nothing is transcoded.'));
         else if (nodes.every(n => n.paused)) findings.push(found('nodes', 'warning', 'Every node is paused, so nothing is transcoded.'));
         if (files.failed > 0) {
-            findings.push(found('transcodes', 'notice', `${files.failed} file(s) failed to transcode. The report Tdarr keeps for each file says why.`));
+            findings.push(found('transcodes', 'notice', `${files.failed} transcode(s) failed or were cancelled. The report Tdarr keeps for each file says why.`));
         }
         return findings;
     }
@@ -131,7 +141,7 @@ export class TdarrAdapter implements ServiceAdapter, HealthCheckCapable, Transco
         return Object.values(raw).map(n => ({
             name: fenceText(n.nodeName ?? '', { service: this.id, field: 'nodeName' }),
             paused: n.nodePaused === true,
-            busyWorkers: Object.keys(n.workers ?? {}).length,
+            busyWorkers: Object.values(n.workers ?? {}).filter(w => w?.idle !== true).length,
             transcodeWorkers: (n.workerLimits?.transcodecpu ?? 0) + (n.workerLimits?.transcodegpu ?? 0)
         }));
     }

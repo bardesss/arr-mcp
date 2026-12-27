@@ -525,7 +525,7 @@ export function transcodeLine(t: TranscodeOverview | undefined): string {
     if (t === undefined) return '';
     const { queued, heldBack, failed } = t.files;
     const held = heldBack === 0 ? '' : `, ${heldBack} not processed and held out of the queue`;
-    return ` ${t.service}: ${queued} file(s) queued${held}, ${failed} failed.`;
+    return ` ${t.service}: ${queued} file(s) queued${held}, ${failed} failed or cancelled.`;
 }
 
 /** One sentence on what is about to go, because that is the question a cleanup service raises. */
@@ -580,7 +580,7 @@ const stackHealthOutput = memoBy((withPrimary: boolean) => z.looseObject({
     transcoding: z
         .looseObject({ service: z.string() })
         .optional()
-        .describe('Tdarr nodes and file counts. `heldBack` files are unprocessed but not queued, such as outside a library schedule. Absent at `minimal`.'),
+        .describe('Tdarr nodes and file counts. `heldBack` files are unprocessed but not queued, such as outside a library schedule. `failed` includes cancelled ones. Absent at `minimal`.'),
     cleanuparrRemovals: z
         .object({ service: z.string(), queueCleaner: z.unknown().optional(), malwareBlocker: z.unknown().optional(), notes: z.array(z.string()) })
         .optional()

@@ -87,7 +87,7 @@ describe('TdarrAdapter health', () => {
     });
 
     it('counts failed transcodes as a notice', async () => {
-        expect(await tdarr().getFailedHealthChecks()).toMatchObject([{ service: 'tdarr', type: 'notice', message: expect.stringContaining('149 file(s) failed') }]);
+        expect(await tdarr().getFailedHealthChecks()).toMatchObject([{ service: 'tdarr', type: 'notice', message: expect.stringContaining('149 transcode(s) failed or were cancelled') }]);
     });
 
     it('warns when no node is connected', async () => {
@@ -108,6 +108,13 @@ describe('TdarrAdapter overview', () => {
         expect(files).toEqual({ total: s.totalFileCount, queued: 0, done: 4207, failed: 149, heldBack: s.totalFileCount! - 4207 - 149 });
         expect(files.heldBack).toBeGreaterThan(20_000);
         expect(nodes).toEqual([{ name: fenceText('Node 1', { service: 'tdarr', field: 'nodeName' }), paused: false, busyWorkers: 0, transcodeWorkers: 1 }]);
+    });
+
+    // No capture holds a worker yet. Tdarr's own web UI reads `idle` on each entry.
+    it('counts a worker listed as idle as not busy', async () => {
+        const workers = { a: { idle: true }, b: { idle: false }, c: {} };
+        const { nodes } = await tdarr({ nodes: { a: { ...NODE, workers } } }).readTranscodeOverview();
+        expect(nodes[0]?.busyWorkers).toBe(2);
     });
 
     it('passes on nothing else a node says, such as the API key in its config', async () => {
@@ -132,6 +139,14 @@ describe('TdarrAdapter file lookup', () => {
         ['file-error', 'failed']
     ])('reads the captured %s as %s', async (name, state) => {
         expect(await tdarr({ files: { [PATH]: fixture(name) } }).readTranscodeState(PATH)).toBe(state);
+    });
+
+    // Not captured: the live Tdarr has no such file. The values are from `IFileObject.ts` in Tdarr_Plugins.
+    it.each([
+        ['Hold', 'waiting'],
+        ['Transcode cancelled', 'cancelled']
+    ])('reads %s, which Tdarr lists in its plugin types, as %s', async (value, state) => {
+        expect(await tdarr({ files: { [PATH]: { _id: PATH, TranscodeDecisionMaker: value } } }).readTranscodeState(PATH)).toBe(state);
     });
 
     it('reads a state it has no name for as unknown', async () => {
@@ -165,8 +180,8 @@ describe('tdarr in get_stack_health', () => {
 
     it('says in the summary that unprocessed files are held out of the queue', () => {
         const line = (heldBack: number) => transcodeLine({ service: 'tdarr', nodes: [], files: { total: 9, queued: 0, heldBack, done: 4, failed: 1 } });
-        expect(line(4)).toBe(' tdarr: 0 file(s) queued, 4 not processed and held out of the queue, 1 failed.');
-        expect(line(0)).toBe(' tdarr: 0 file(s) queued, 1 failed.');
+        expect(line(4)).toBe(' tdarr: 0 file(s) queued, 4 not processed and held out of the queue, 1 failed or cancelled.');
+        expect(line(0)).toBe(' tdarr: 0 file(s) queued, 1 failed or cancelled.');
         expect(transcodeLine(undefined)).toBe('');
     });
 });
