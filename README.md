@@ -118,6 +118,9 @@ services:
     restart: unless-stopped
 ```
 
+`latest` is fine for most homelabs; [Which image tag](#which-image-tag) covers
+`:2` and the others.
+
 **1. Open `http://localhost:6060`** on the machine running Docker: the bare
 host, no path. Nothing to read out of the container log. If that machine has no
 browser, run `ssh -L 6060:127.0.0.1:6060 <user>@<host>` on your own computer and
@@ -166,9 +169,21 @@ back rather than a refusal for not also naming `text/event-stream`. A client
 that accepts a stream still gets one. Even a refusal is JSON, so a plain `curl`
 works as-is.
 
-Image tags are `X.Y.Z`, `X.Y`, `X` and `latest`, plus `main` for bleeding edge.
-Pin a major (`:2`) and no tool or parameter you rely on goes away; pin a minor
-(`:2.0`) if you would rather approve each new tool surface yourself. Images are published for **amd64 and arm64**, so a Raspberry Pi or an
+### Which image tag
+
+| Tag | What a pull gets you | Pick it when |
+|---|---|---|
+| `latest` | The newest release, including the next major | You want new features without editing the compose file. The examples use this |
+| `:2` | The newest 2.x release, never 3.0 | You update automatically and want no tool or parameter you rely on to go away |
+| `:2.11` | Fixes to 2.11 only | You would rather approve each new tool surface yourself |
+| `:2.11.4` | That release only | You need to stay on, or go back to, one version |
+| `main` | The latest commit, released or not | You are testing a change |
+
+Restarting the container does not update it. A new version arrives when you pull
+one, or when a tool such as Watchtower does it for you. On `latest`, read the
+[changelog](CHANGELOG.md) before moving to a new major.
+
+Images are published for **amd64 and arm64**, so a Raspberry Pi or an
 ARM NAS runs the same build as everything else.
 
 ## What you can ask it
