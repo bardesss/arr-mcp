@@ -89,7 +89,7 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     // log routes serve its own UI and are not a compatibility contract by its
     // README, and a minor ships about every two weeks, so no older one is claimed.
     maintainerr: '3.33.0',
-    // Written against tag v0.33.0 and checked live on 0.33.0. Pre-1.0, a
+    // Written against tag v0.33.0 and checked live on 0.33.0 and 0.35.1. Pre-1.0, a
     // minor about every three weeks: minors may break the API.
     dispatcharr: '0.33.0',
     // 1.5.0 is the first release with GET /api/stats and the read-only key

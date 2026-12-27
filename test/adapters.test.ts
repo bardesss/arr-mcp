@@ -1487,8 +1487,10 @@ describe('the media server item id on a library row', () => {
             multiUser(8096),
             serving({ '/Items': fixture('jellyfin/items-library.json') })
         );
+        const captured = fixture('jellyfin/items-library.json') as { Items: { Id: string }[] };
         const first = (await jelly.listUserLibrary({ id: 'u1', name: 'Someone' }))[0];
-        expect(first?.playback?.itemId).toBe('65cbd491b1ecb02fdb3d7cbaefab5353');
+        expect(captured.Items[0]?.Id).toMatch(/^[0-9a-f]{32}$/);
+        expect(first?.playback?.itemId).toBe(captured.Items[0]?.Id);
     });
 
     it('is omitted rather than empty when Jellyfin sent no id', async () => {

@@ -179,8 +179,10 @@ attacker-controllable strings flow straight into model context.
 - Escaped rather than censored: the words survive verbatim.
 
 Tool definitions themselves are static and registered in-process. Nothing
-fetches a tool description from a remote source, so there is no rug-pull surface
-where a tool's description changes after you approved it.
+fetches a tool description from a remote source, so a given image always carries
+the same descriptions. Pulling a newer image can change them, and a moving tag
+such as `latest` or `:2` does that without asking. To approve each change
+yourself, use an exact version or a digest.
 
 **What it does not solve.** Fencing does not make prompt injection impossible.
 It makes injected text *visibly* data and removes the characters that let a
@@ -201,7 +203,13 @@ server does without any change to its source.
   and land as soon as the advisory does.
 - Images are built with an SBOM and `provenance: mode=max`, and the pushed
   digest is attested with `actions/attest-build-provenance`, so you can verify
-  that the image you pulled came from this repository's workflow.
+  that an image came from this repository's workflow. With the
+  [GitHub CLI](https://cli.github.com) signed in, name the version you run:
+
+  ```bash
+  gh attestation verify oci://ghcr.io/bardesss/arr-mcp:<version> --repo bardesss/arr-mcp
+  ```
+
 - The MCP Registry publisher binary is pinned and SHA256-verified rather than
   curled from `releases/latest`.
 - `npm ci` from a committed lockfile, everywhere, including inside the image

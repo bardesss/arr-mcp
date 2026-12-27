@@ -3,8 +3,984 @@
   "pageSize": 10,
   "sortKey": "date",
   "sortDirection": "descending",
-  "totalRecords": 25,
+  "totalRecords": 28,
   "records": [
+    {
+      "movieId": 1720,
+      "sourceTitle": "THE.FURTHER.MIS-ADVENTURES.OF.CLIFF.BOOTH.2026.1080p.WEB.H264-CUPCAKES",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 3,
+          "name": "WEBDL-1080p",
+          "source": "webdl",
+          "resolution": 1080,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 119,
+          "name": "1080p WEB-DL"
+        },
+        {
+          "id": 197,
+          "name": "1080p WEB-DL (Efficient)"
+        }
+      ],
+      "date": "2026-12-25T10:14:28Z",
+      "protocol": "usenet",
+      "indexer": "altHUB (Prowlarr)",
+      "message": "Manually marked as failed",
+      "movie": {
+        "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+        "originalTitle": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "further misadventures of cliff booth",
+        "status": "released",
+        "overview": "Eight years after the events of Once Upon a Time in... Hollywood, Cliff Booth returns to a changing Los Angeles. Now working as a fixer in the shadows of the Hollywood studio system, Cliff finds himself entangled in a dangerous web of secrets, crimes and betrayals that will test everything he knows about loyalty and survival.",
+        "inCinemas": "2026-11-25T00:00:00Z",
+        "digitalRelease": "2026-12-23T00:00:00Z",
+        "releaseDate": "2026-11-25T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/thX8Rs7nfgmPHfCgjoFuRovy49l.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/mvq0BxiAkkoYo1lLJ5rS6rssqll.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/kzuF8jo49x9a1dqQYPOqvfC9t1x.png"
+          }
+        ],
+        "website": "https://www.cliffboothfilm.com",
+        "year": 2026,
+        "youTubeTrailerId": "fJH-wfSXnWg",
+        "studio": "Netflix",
+        "path": "/storage/movies/THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH (2026) {tmdb-1457866}",
+        "qualityProfileId": 8,
+        "movieFileId": 2508,
+        "monitored": true,
+        "minimumAvailability": "announced",
+        "isAvailable": true,
+        "folderName": "/storage/movies/THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH (2026) {tmdb-1457866}",
+        "runtime": 143,
+        "cleanTitle": "thefurthermisadventurescliffbooth",
+        "imdbId": "tt36408401",
+        "tmdbId": 1457866,
+        "titleSlug": "1457866",
+        "certification": "R",
+        "genres": [
+          "Comedy",
+          "Drama",
+          "Crime"
+        ],
+        "keywords": [
+          "1970s",
+          "arrogant",
+          "crime",
+          "dark comedy",
+          "dramedy",
+          "film noir",
+          "fixer",
+          "hollywood",
+          "irreverent",
+          "los angeles, california",
+          "offbeat",
+          "period drama",
+          "sequel",
+          "witty"
+        ],
+        "tags": [],
+        "added": "2026-09-27T07:37:23Z",
+        "ratings": {
+          "imdb": {
+            "votes": 18401,
+            "value": 7.5,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 241,
+            "value": 7.363,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 68,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 77,
+            "type": "user"
+          }
+        },
+        "collection": {
+          "title": "Once Upon a Time... in Hollywood Collection",
+          "tmdbId": 1458846
+        },
+        "popularity": 179.4753,
+        "lastSearchTime": "2026-12-25T10:14:32Z",
+        "id": 1720
+      },
+      "id": 493
+    },
+    {
+      "movieId": 1720,
+      "sourceTitle": "THE.FURTHER.MIS-ADVENTURES.OF.CLIFF.BOOTH.2026.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 141,
+          "name": "Dolby Atmos"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 76,
+          "name": "HDR"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 56,
+          "name": "NF"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
+        },
+        {
+          "id": 100,
+          "name": "WEB-DL Tier 1"
+        }
+      ],
+      "date": "2026-12-25T10:14:28Z",
+      "protocol": "usenet",
+      "indexer": "altHUB (Prowlarr)",
+      "message": "Manually marked as failed",
+      "movie": {
+        "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+        "originalTitle": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "further misadventures of cliff booth",
+        "status": "released",
+        "overview": "Eight years after the events of Once Upon a Time in... Hollywood, Cliff Booth returns to a changing Los Angeles. Now working as a fixer in the shadows of the Hollywood studio system, Cliff finds himself entangled in a dangerous web of secrets, crimes and betrayals that will test everything he knows about loyalty and survival.",
+        "inCinemas": "2026-11-25T00:00:00Z",
+        "digitalRelease": "2026-12-23T00:00:00Z",
+        "releaseDate": "2026-11-25T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/thX8Rs7nfgmPHfCgjoFuRovy49l.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/mvq0BxiAkkoYo1lLJ5rS6rssqll.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/kzuF8jo49x9a1dqQYPOqvfC9t1x.png"
+          }
+        ],
+        "website": "https://www.cliffboothfilm.com",
+        "year": 2026,
+        "youTubeTrailerId": "fJH-wfSXnWg",
+        "studio": "Netflix",
+        "path": "/storage/movies/THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH (2026) {tmdb-1457866}",
+        "qualityProfileId": 8,
+        "movieFileId": 2508,
+        "monitored": true,
+        "minimumAvailability": "announced",
+        "isAvailable": true,
+        "folderName": "/storage/movies/THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH (2026) {tmdb-1457866}",
+        "runtime": 143,
+        "cleanTitle": "thefurthermisadventurescliffbooth",
+        "imdbId": "tt36408401",
+        "tmdbId": 1457866,
+        "titleSlug": "1457866",
+        "certification": "R",
+        "genres": [
+          "Comedy",
+          "Drama",
+          "Crime"
+        ],
+        "keywords": [
+          "1970s",
+          "arrogant",
+          "crime",
+          "dark comedy",
+          "dramedy",
+          "film noir",
+          "fixer",
+          "hollywood",
+          "irreverent",
+          "los angeles, california",
+          "offbeat",
+          "period drama",
+          "sequel",
+          "witty"
+        ],
+        "tags": [],
+        "added": "2026-09-27T07:37:23Z",
+        "ratings": {
+          "imdb": {
+            "votes": 18401,
+            "value": 7.5,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 241,
+            "value": 7.363,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 68,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 77,
+            "type": "user"
+          }
+        },
+        "collection": {
+          "title": "Once Upon a Time... in Hollywood Collection",
+          "tmdbId": 1458846
+        },
+        "popularity": 179.4753,
+        "lastSearchTime": "2026-12-25T10:14:32Z",
+        "id": 1720
+      },
+      "id": 492
+    },
+    {
+      "movieId": 1744,
+      "sourceTitle": "We.Are.Your.Friends.2015.2160p.MA.WEB-DL.TrueHD.7.1.Atmos.DV.HDR.H.265-FLUX",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 76,
+          "name": "HDR"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 77,
+          "name": "MA"
+        },
+        {
+          "id": 70,
+          "name": "TrueHD"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
+        },
+        {
+          "id": 100,
+          "name": "WEB-DL Tier 1"
+        }
+      ],
+      "date": "2026-11-02T05:36:00Z",
+      "protocol": "usenet",
+      "indexer": "altHUB (Prowlarr)",
+      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
+      "movie": {
+        "title": "We Are Your Friends",
+        "originalTitle": "We Are Your Friends",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "we are your friends",
+        "status": "released",
+        "overview": "Young Cole Carter dreams of hitting the big time as a Hollywood disc jockey, spending his days and nights hanging with buddies and working on the one track that will set the world on fire. Opportunity comes knocking when he meets James Reed, a charismatic DJ who takes the 23-year-old under his wing. Soon, his seemingly clear path to success gets complicated when he starts falling for his mentor's girlfriend, jeopardizing his new friendship and the future he seems destined to fulfill.",
+        "inCinemas": "2015-08-26T00:00:00Z",
+        "digitalRelease": "2015-08-27T00:00:00Z",
+        "releaseDate": "2015-08-26T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/7RzpN4aLjM5FUc7Q3WsvNn2MuaR.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/bTme7w566uEyoJLR8gA1fwKsECY.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/129kfUpzz6IK5dzCFUP6TFP6dGO.png"
+          }
+        ],
+        "website": "",
+        "year": 2015,
+        "youTubeTrailerId": "aMPT2bhwAS4",
+        "studio": "Working Title",
+        "path": "/storage/movies/We Are Your Friends (2015) {tmdb-301351}",
+        "qualityProfileId": 8,
+        "movieFileId": 2435,
+        "monitored": true,
+        "minimumAvailability": "announced",
+        "isAvailable": true,
+        "folderName": "/storage/movies/We Are Your Friends (2015) {tmdb-301351}",
+        "runtime": 96,
+        "cleanTitle": "weareyourfriends",
+        "imdbId": "tt3787590",
+        "tmdbId": 301351,
+        "titleSlug": "301351",
+        "certification": "R",
+        "genres": [
+          "Drama",
+          "Music",
+          "Romance",
+          "Comedy"
+        ],
+        "keywords": [
+          "dj",
+          "duringcreditsstinger",
+          "los angeles, california",
+          "san fernando valley"
+        ],
+        "tags": [],
+        "added": "2026-11-02T05:35:07Z",
+        "ratings": {
+          "imdb": {
+            "votes": 43233,
+            "value": 6.2,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 2526,
+            "value": 6.799,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 46,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 40,
+            "type": "user"
+          },
+          "trakt": {
+            "votes": 1612,
+            "value": 6.4727,
+            "type": "user"
+          }
+        },
+        "popularity": 2.8007,
+        "lastSearchTime": "2026-11-02T05:36:02Z",
+        "id": 1744
+      },
+      "id": 491
+    },
+    {
+      "movieId": 1635,
+      "sourceTitle": "EB.2026.720p.AMZN.WEB-DL.DD+2.0.H.264-playWEB",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 5,
+          "name": "WEBDL-720p",
+          "source": "webdl",
+          "resolution": 720,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 57,
+          "name": "720p WEB-DL"
+        },
+        {
+          "id": 130,
+          "name": "Amazon Enhancement"
+        },
+        {
+          "id": 127,
+          "name": "AMZN"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 9,
+          "name": "WEB Tier 02"
+        },
+        {
+          "id": 236,
+          "name": "WEB-DL MoVie Tier 3"
+        },
+        {
+          "id": 104,
+          "name": "WEB-DL Tier 2"
+        }
+      ],
+      "date": "2026-10-21T10:04:30Z",
+      "protocol": "usenet",
+      "indexer": "altHUB (Prowlarr)",
+      "message": "Manually marked as failed",
+      "movie": {
+        "title": "Ebenezer",
+        "originalTitle": "Ebenezer",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "ebenezer",
+        "status": "inCinemas",
+        "overview": "An elderly miser embarks on a supernatural journey after visits from the ghost of his former business partner and the Spirits of Christmas Past, Present, and Yet to Come force him to confront his past and fight for a second chance at happiness.",
+        "inCinemas": "2026-11-11T00:00:00Z",
+        "digitalRelease": "2026-12-29T00:00:00Z",
+        "releaseDate": "2026-12-29T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/dW6CyAIlQTsvdJ3bLrCxY2SSchn.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/274ahmbkJSzdmcWrWSTu9DFv5rp.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/7sOSDgy7H5tYKBw4f2kkEcATDTT.png"
+          }
+        ],
+        "website": "https://www.ebenezermovie.com",
+        "year": 2026,
+        "youTubeTrailerId": "D-n-lqKVr78",
+        "studio": "Paramount Pictures",
+        "path": "/storage/movies/Ebenezer A Christmas Carol (2026) [tmdbid-1567605]",
+        "qualityProfileId": 8,
+        "movieFileId": 0,
+        "monitored": true,
+        "minimumAvailability": "released",
+        "isAvailable": false,
+        "folderName": "/storage/movies/Ebenezer A Christmas Carol (2026) [tmdbid-1567605]",
+        "runtime": 115,
+        "cleanTitle": "ebenezer",
+        "imdbId": "tt38773219",
+        "tmdbId": 1567605,
+        "titleSlug": "1567605",
+        "certification": "PG-13",
+        "genres": [
+          "Fantasy",
+          "Comedy"
+        ],
+        "keywords": [
+          "19th century",
+          "based on novel or book",
+          "cautionary",
+          "christmas",
+          "dark fantasy",
+          "ghost",
+          "gothic",
+          "gothic fantasy",
+          "holiday",
+          "introspective",
+          "london, england",
+          "pessimistic",
+          "redemption",
+          "reflective",
+          "scrooge",
+          "search for happiness",
+          "self reflection",
+          "spirit",
+          "victorian era"
+        ],
+        "tags": [],
+        "added": "2026-05-04T06:20:42Z",
+        "ratings": {
+          "imdb": {
+            "votes": 27158,
+            "value": 7.2,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 404,
+            "value": 7.532,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 46,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 55,
+            "type": "user"
+          }
+        },
+        "popularity": 78.238,
+        "lastSearchTime": "2026-10-21T10:03:53Z",
+        "id": 1635
+      },
+      "id": 490
+    },
+    {
+      "movieId": 1635,
+      "sourceTitle": "EB.2026.1080p.AMZN.WEB-DL.DD+2.0.H.264-playWEB",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 3,
+          "name": "WEBDL-1080p",
+          "source": "webdl",
+          "resolution": 1080,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 119,
+          "name": "1080p WEB-DL"
+        },
+        {
+          "id": 197,
+          "name": "1080p WEB-DL (Efficient)"
+        },
+        {
+          "id": 130,
+          "name": "Amazon Enhancement"
+        },
+        {
+          "id": 127,
+          "name": "AMZN"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 9,
+          "name": "WEB Tier 02"
+        },
+        {
+          "id": 236,
+          "name": "WEB-DL MoVie Tier 3"
+        },
+        {
+          "id": 104,
+          "name": "WEB-DL Tier 2"
+        }
+      ],
+      "date": "2026-10-21T10:03:51Z",
+      "protocol": "usenet",
+      "indexer": "altHUB (Prowlarr)",
+      "message": "Manually marked as failed",
+      "movie": {
+        "title": "Ebenezer",
+        "originalTitle": "Ebenezer",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "ebenezer",
+        "status": "inCinemas",
+        "overview": "An elderly miser embarks on a supernatural journey after visits from the ghost of his former business partner and the Spirits of Christmas Past, Present, and Yet to Come force him to confront his past and fight for a second chance at happiness.",
+        "inCinemas": "2026-11-11T00:00:00Z",
+        "digitalRelease": "2026-12-29T00:00:00Z",
+        "releaseDate": "2026-12-29T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/dW6CyAIlQTsvdJ3bLrCxY2SSchn.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/274ahmbkJSzdmcWrWSTu9DFv5rp.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/7sOSDgy7H5tYKBw4f2kkEcATDTT.png"
+          }
+        ],
+        "website": "https://www.ebenezermovie.com",
+        "year": 2026,
+        "youTubeTrailerId": "D-n-lqKVr78",
+        "studio": "Paramount Pictures",
+        "path": "/storage/movies/Ebenezer A Christmas Carol (2026) [tmdbid-1567605]",
+        "qualityProfileId": 8,
+        "movieFileId": 0,
+        "monitored": true,
+        "minimumAvailability": "released",
+        "isAvailable": false,
+        "folderName": "/storage/movies/Ebenezer A Christmas Carol (2026) [tmdbid-1567605]",
+        "runtime": 115,
+        "cleanTitle": "ebenezer",
+        "imdbId": "tt38773219",
+        "tmdbId": 1567605,
+        "titleSlug": "1567605",
+        "certification": "PG-13",
+        "genres": [
+          "Fantasy",
+          "Comedy"
+        ],
+        "keywords": [
+          "19th century",
+          "based on novel or book",
+          "cautionary",
+          "christmas",
+          "dark fantasy",
+          "ghost",
+          "gothic",
+          "gothic fantasy",
+          "holiday",
+          "introspective",
+          "london, england",
+          "pessimistic",
+          "redemption",
+          "reflective",
+          "scrooge",
+          "search for happiness",
+          "self reflection",
+          "spirit",
+          "victorian era"
+        ],
+        "tags": [],
+        "added": "2026-05-04T06:20:42Z",
+        "ratings": {
+          "imdb": {
+            "votes": 27158,
+            "value": 7.2,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 404,
+            "value": 7.532,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 46,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 55,
+            "type": "user"
+          }
+        },
+        "popularity": 78.238,
+        "lastSearchTime": "2026-10-21T10:03:53Z",
+        "id": 1635
+      },
+      "id": 489
+    },
+    {
+      "movieId": 1710,
+      "sourceTitle": "Mayday (2026) (2160p ATV WEB-DL Hybrid H265 DV HDR10+ DDP Atmos 5.1 English - HONE)",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 163,
+          "name": "ATV"
+        },
+        {
+          "id": 141,
+          "name": "Dolby Atmos"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 126,
+          "name": "HDR10+"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 236,
+          "name": "WEB-DL MoVie Tier 3"
+        },
+        {
+          "id": 104,
+          "name": "WEB-DL Tier 2"
+        }
+      ],
+      "date": "2026-09-07T15:56:00Z",
+      "protocol": "usenet",
+      "indexer": "altHUB (Prowlarr)",
+      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
+      "movie": {
+        "title": "Mayday",
+        "originalTitle": "Mayday",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "mayday",
+        "status": "released",
+        "overview": "When a U.S. Navy pilot on a top-secret mission during the Cold War gets trapped behind enemy lines, his only chance at survival is to form an alliance with an eccentric ex-KGB agent.",
+        "digitalRelease": "2026-09-03T00:00:00Z",
+        "releaseDate": "2026-09-03T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/hVXjX1jLZ1ljFSNGXpjJfbTUOa7.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/g7Ccid5kuD7A8hXWlsQiNfwOxaD.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/pGv2k86yKzO4viRfKvRlYbbedQ2.png"
+          }
+        ],
+        "website": "https://tv.apple.com/movie/umc.cmc.shin43vzfoz3h4ggx41z8rf",
+        "year": 2026,
+        "youTubeTrailerId": "om5Un9X720M",
+        "studio": "Skydance Media",
+        "path": "/storage/movies/Mayday (2026) [imdbid-tt28014327]",
+        "qualityProfileId": 8,
+        "movieFileId": 2380,
+        "monitored": true,
+        "minimumAvailability": "announced",
+        "isAvailable": true,
+        "folderName": "/storage/movies/Mayday (2026) [imdbid-tt28014327]",
+        "runtime": 111,
+        "cleanTitle": "mayday",
+        "imdbId": "tt28014327",
+        "tmdbId": 1137844,
+        "titleSlug": "1137844",
+        "certification": "PG-13",
+        "genres": [
+          "Action",
+          "Comedy"
+        ],
+        "keywords": [
+          "behind enemy lines",
+          "bitter",
+          "buddy comedy",
+          "cold war",
+          "duringcreditsstinger",
+          "ex kgb",
+          "fighter pilot",
+          "u.s. navy"
+        ],
+        "tags": [],
+        "added": "2026-09-07T15:55:24Z",
+        "ratings": {
+          "imdb": {
+            "votes": 63537,
+            "value": 6.8,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 1177,
+            "value": 7.733,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 60,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 82,
+            "type": "user"
+          }
+        },
+        "popularity": 8.2407,
+        "lastSearchTime": "2026-09-07T15:56:02Z",
+        "id": 1710
+      },
+      "id": 488
+    },
     {
       "movieId": 1654,
       "sourceTitle": "Creed.III.2023.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX",
@@ -34,6 +1010,10 @@
           "name": "2160p WEB-DL"
         },
         {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
           "id": 3,
           "name": "5.1 Surround"
         },
@@ -58,8 +1038,16 @@
           "name": "HDR"
         },
         {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
           "id": 7,
           "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
         },
         {
           "id": 100,
@@ -94,6 +1082,10 @@
           {
             "coverType": "fanart",
             "remoteUrl": "https://image.tmdb.org/t/p/original/gOIztYywR291pC4k3IpDq7Vj3Kj.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/cw3dD3grWIKX8LEcpjLwu12MLkE.png"
           }
         ],
         "website": "https://www.mgmstudios.com/creed-iii",
@@ -102,7 +1094,7 @@
         "studio": "Metro-Goldwyn-Mayer",
         "path": "/storage/movies/Creed III (2023) [tmdbid-677179]",
         "qualityProfileId": 8,
-        "movieFileId": 2293,
+        "movieFileId": 2493,
         "monitored": true,
         "minimumAvailability": "released",
         "isAvailable": true,
@@ -114,8 +1106,7 @@
         "titleSlug": "677179",
         "certification": "PG-13",
         "genres": [
-          "Drama",
-          "Action"
+          "Drama"
         ],
         "keywords": [
           "assertive",
@@ -138,13 +1129,13 @@
         "added": "2026-06-18T08:00:39Z",
         "ratings": {
           "imdb": {
-            "votes": 109389,
+            "votes": 113356,
             "value": 6.7,
             "type": "user"
           },
           "tmdb": {
-            "votes": 2915,
-            "value": 7.088,
+            "votes": 3091,
+            "value": 7.1,
             "type": "user"
           },
           "metacritic": {
@@ -167,7 +1158,7 @@
           "title": "Creed Collection",
           "tmdbId": 553717
         },
-        "popularity": 7.4622,
+        "popularity": 6.8225,
         "lastSearchTime": "2026-06-18T08:25:02Z",
         "id": 1654
       },
@@ -202,6 +1193,10 @@
           "name": "2160p WEB-DL"
         },
         {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
           "id": 3,
           "name": "5.1 Surround"
         },
@@ -226,8 +1221,16 @@
           "name": "HDR"
         },
         {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
           "id": 7,
           "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
         },
         {
           "id": 100,
@@ -262,6 +1265,10 @@
           {
             "coverType": "fanart",
             "remoteUrl": "https://image.tmdb.org/t/p/original/gOIztYywR291pC4k3IpDq7Vj3Kj.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/cw3dD3grWIKX8LEcpjLwu12MLkE.png"
           }
         ],
         "website": "https://www.mgmstudios.com/creed-iii",
@@ -270,7 +1277,7 @@
         "studio": "Metro-Goldwyn-Mayer",
         "path": "/storage/movies/Creed III (2023) [tmdbid-677179]",
         "qualityProfileId": 8,
-        "movieFileId": 2293,
+        "movieFileId": 2493,
         "monitored": true,
         "minimumAvailability": "released",
         "isAvailable": true,
@@ -282,8 +1289,7 @@
         "titleSlug": "677179",
         "certification": "PG-13",
         "genres": [
-          "Drama",
-          "Action"
+          "Drama"
         ],
         "keywords": [
           "assertive",
@@ -306,13 +1312,13 @@
         "added": "2026-06-18T08:00:39Z",
         "ratings": {
           "imdb": {
-            "votes": 109389,
+            "votes": 113356,
             "value": 6.7,
             "type": "user"
           },
           "tmdb": {
-            "votes": 2915,
-            "value": 7.088,
+            "votes": 3091,
+            "value": 7.1,
             "type": "user"
           },
           "metacritic": {
@@ -335,7 +1341,7 @@
           "title": "Creed Collection",
           "tmdbId": 553717
         },
-        "popularity": 7.4622,
+        "popularity": 6.8225,
         "lastSearchTime": "2026-06-18T08:25:02Z",
         "id": 1654
       },
@@ -370,6 +1376,10 @@
           "name": "2160p WEB-DL"
         },
         {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
           "id": 3,
           "name": "5.1 Surround"
         },
@@ -394,8 +1404,16 @@
           "name": "HDR"
         },
         {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
           "id": 7,
           "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
         },
         {
           "id": 100,
@@ -430,6 +1448,10 @@
           {
             "coverType": "fanart",
             "remoteUrl": "https://image.tmdb.org/t/p/original/gOIztYywR291pC4k3IpDq7Vj3Kj.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/cw3dD3grWIKX8LEcpjLwu12MLkE.png"
           }
         ],
         "website": "https://www.mgmstudios.com/creed-iii",
@@ -438,7 +1460,7 @@
         "studio": "Metro-Goldwyn-Mayer",
         "path": "/storage/movies/Creed III (2023) [tmdbid-677179]",
         "qualityProfileId": 8,
-        "movieFileId": 2293,
+        "movieFileId": 2493,
         "monitored": true,
         "minimumAvailability": "released",
         "isAvailable": true,
@@ -450,8 +1472,7 @@
         "titleSlug": "677179",
         "certification": "PG-13",
         "genres": [
-          "Drama",
-          "Action"
+          "Drama"
         ],
         "keywords": [
           "assertive",
@@ -474,13 +1495,13 @@
         "added": "2026-06-18T08:00:39Z",
         "ratings": {
           "imdb": {
-            "votes": 109389,
+            "votes": 113356,
             "value": 6.7,
             "type": "user"
           },
           "tmdb": {
-            "votes": 2915,
-            "value": 7.088,
+            "votes": 3091,
+            "value": 7.1,
             "type": "user"
           },
           "metacritic": {
@@ -503,7 +1524,7 @@
           "title": "Creed Collection",
           "tmdbId": 553717
         },
-        "popularity": 7.4622,
+        "popularity": 6.8225,
         "lastSearchTime": "2026-06-18T08:25:02Z",
         "id": 1654
       },
@@ -538,6 +1559,10 @@
           "name": "2160p WEB-DL"
         },
         {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
           "id": 3,
           "name": "5.1 Surround"
         },
@@ -562,8 +1587,16 @@
           "name": "HDR"
         },
         {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
           "id": 7,
           "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
         },
         {
           "id": 100,
@@ -598,6 +1631,10 @@
           {
             "coverType": "fanart",
             "remoteUrl": "https://image.tmdb.org/t/p/original/gOIztYywR291pC4k3IpDq7Vj3Kj.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/cw3dD3grWIKX8LEcpjLwu12MLkE.png"
           }
         ],
         "website": "https://www.mgmstudios.com/creed-iii",
@@ -606,7 +1643,7 @@
         "studio": "Metro-Goldwyn-Mayer",
         "path": "/storage/movies/Creed III (2023) [tmdbid-677179]",
         "qualityProfileId": 8,
-        "movieFileId": 2293,
+        "movieFileId": 2493,
         "monitored": true,
         "minimumAvailability": "released",
         "isAvailable": true,
@@ -618,8 +1655,7 @@
         "titleSlug": "677179",
         "certification": "PG-13",
         "genres": [
-          "Drama",
-          "Action"
+          "Drama"
         ],
         "keywords": [
           "assertive",
@@ -642,13 +1678,13 @@
         "added": "2026-06-18T08:00:39Z",
         "ratings": {
           "imdb": {
-            "votes": 109389,
+            "votes": 113356,
             "value": 6.7,
             "type": "user"
           },
           "tmdb": {
-            "votes": 2915,
-            "value": 7.088,
+            "votes": 3091,
+            "value": 7.1,
             "type": "user"
           },
           "metacritic": {
@@ -671,1081 +1707,11 @@
           "title": "Creed Collection",
           "tmdbId": 553717
         },
-        "popularity": 7.4622,
+        "popularity": 6.8225,
         "lastSearchTime": "2026-06-18T08:25:02Z",
         "id": 1654
       },
       "id": 484
-    },
-    {
-      "movieId": 1185,
-      "sourceTitle": "Apartment.7A.2024.REPACK.2160p.PMTP.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX",
-      "languages": [
-        {
-          "id": 1,
-          "name": "English"
-        }
-      ],
-      "quality": {
-        "quality": {
-          "id": 18,
-          "name": "WEBDL-2160p",
-          "source": "webdl",
-          "resolution": 2160,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 2,
-          "real": 0,
-          "isRepack": true
-        }
-      },
-      "customFormats": [
-        {
-          "id": 97,
-          "name": "2160p WEB-DL"
-        },
-        {
-          "id": 3,
-          "name": "5.1 Surround"
-        },
-        {
-          "id": 43,
-          "name": "Atmos"
-        },
-        {
-          "id": 141,
-          "name": "Dolby Atmos"
-        },
-        {
-          "id": 38,
-          "name": "Dolby Digital +"
-        },
-        {
-          "id": 135,
-          "name": "Dolby Vision"
-        },
-        {
-          "id": 76,
-          "name": "HDR"
-        },
-        {
-          "id": 58,
-          "name": "PMTP"
-        },
-        {
-          "id": 17,
-          "name": "Repack/Proper"
-        },
-        {
-          "id": 20,
-          "name": "Repack1"
-        },
-        {
-          "id": 7,
-          "name": "WEB Tier 01"
-        },
-        {
-          "id": 100,
-          "name": "WEB-DL Tier 1"
-        }
-      ],
-      "date": "2026-04-06T08:12:03Z",
-      "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
-      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
-      "movie": {
-        "title": "Apartment 7A",
-        "originalTitle": "Apartment 7A",
-        "originalLanguage": {
-          "id": 1,
-          "name": "English"
-        },
-        "alternateTitles": [],
-        "secondaryYearSourceId": 0,
-        "sortTitle": "apartment 7a",
-        "status": "released",
-        "overview": "A struggling young dancer finds herself drawn in by dark forces when a peculiar, well-connected older couple promise her a shot at fame.",
-        "physicalRelease": "2024-12-04T00:00:00Z",
-        "digitalRelease": "2024-09-26T00:00:00Z",
-        "releaseDate": "2024-09-26T00:00:00Z",
-        "images": [
-          {
-            "coverType": "poster",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/uipHKJHY1nNEQyprXjfNzH0GIOF.jpg"
-          },
-          {
-            "coverType": "fanart",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/bGwBlxl9Ht2zljBHfNQD0YCEtrk.jpg"
-          }
-        ],
-        "website": "",
-        "year": 2024,
-        "youTubeTrailerId": "Kj2GqMvhbNM",
-        "studio": "Sunday Night Productions",
-        "path": "/storage/movies/Apartment 7A (2024)",
-        "qualityProfileId": 8,
-        "movieFileId": 1439,
-        "monitored": false,
-        "minimumAvailability": "announced",
-        "isAvailable": true,
-        "folderName": "/storage/movies/Apartment 7A (2024)",
-        "runtime": 104,
-        "cleanTitle": "apartment7a",
-        "imdbId": "tt14371860",
-        "tmdbId": 807339,
-        "titleSlug": "807339",
-        "certification": "R",
-        "genres": [
-          "Horror",
-          "Thriller"
-        ],
-        "keywords": [
-          "1960s",
-          "apartment",
-          "manhattan, new york city",
-          "new york city",
-          "occult",
-          "prequel",
-          "pretentious",
-          "satanic cult",
-          "satanism"
-        ],
-        "tags": [],
-        "added": "2024-09-05T17:49:13Z",
-        "ratings": {
-          "imdb": {
-            "votes": 20956,
-            "value": 5.9,
-            "type": "user"
-          },
-          "tmdb": {
-            "votes": 415,
-            "value": 6.119,
-            "type": "user"
-          },
-          "metacritic": {
-            "votes": 0,
-            "value": 49,
-            "type": "user"
-          },
-          "rottenTomatoes": {
-            "votes": 0,
-            "value": 45,
-            "type": "user"
-          },
-          "trakt": {
-            "votes": 2101,
-            "value": 6.17563,
-            "type": "user"
-          }
-        },
-        "collection": {
-          "title": "Rosemary's Baby Collection",
-          "tmdbId": 264338
-        },
-        "popularity": 2.3167,
-        "lastSearchTime": "2026-05-26T08:01:53Z",
-        "id": 1185
-      },
-      "id": 468
-    },
-    {
-      "movieId": 1106,
-      "sourceTitle": "The.Lord.Of.The.Rings.The.Return.Of.The.King.2003.Extended.Edition.2160p.UHD.BluRay.TrueHD.7.1.HDR.x265-CtrlHD",
-      "languages": [
-        {
-          "id": 1,
-          "name": "English"
-        }
-      ],
-      "quality": {
-        "quality": {
-          "id": 19,
-          "name": "Bluray-2160p",
-          "source": "bluray",
-          "resolution": 2160,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 1,
-          "real": 0,
-          "isRepack": false
-        }
-      },
-      "customFormats": [
-        {
-          "id": 145,
-          "name": "2160p Quality Tier 2"
-        },
-        {
-          "id": 79,
-          "name": "Atmos (Missing)"
-        },
-        {
-          "id": 76,
-          "name": "HDR"
-        },
-        {
-          "id": 138,
-          "name": "Special Edition"
-        },
-        {
-          "id": 70,
-          "name": "TrueHD"
-        }
-      ],
-      "date": "2026-02-02T12:43:16Z",
-      "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
-      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
-      "movie": {
-        "title": "The Lord of the Rings: The Return of the King",
-        "originalTitle": "The Lord of the Rings: The Return of the King",
-        "originalLanguage": {
-          "id": 1,
-          "name": "English"
-        },
-        "alternateTitles": [],
-        "secondaryYearSourceId": 0,
-        "sortTitle": "lord of the rings the return of the king",
-        "status": "released",
-        "overview": "As armies mass for a final battle that will decide the fate of the world--and powerful, ancient forces of Light and Dark compete to determine the outcome--one member of the Fellowship of the Ring is revealed as the noble heir to the throne of the Kings of Men. Yet, the sole hope for triumph over evil lies with a brave hobbit, Frodo, who, accompanied by his loyal friend Sam and the hideous, wretched Gollum, ventures deep into the very dark heart of Mordor on his seemingly impossible quest to destroy the Ring of Power.​",
-        "inCinemas": "2003-12-17T00:00:00Z",
-        "physicalRelease": "2004-05-15T00:00:00Z",
-        "digitalRelease": "2006-11-18T00:00:00Z",
-        "releaseDate": "2003-12-17T00:00:00Z",
-        "images": [
-          {
-            "coverType": "poster",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg"
-          },
-          {
-            "coverType": "fanart",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/2u7zbn8EudG6kLlBzUYqP8RyFU4.jpg"
-          }
-        ],
-        "website": "http://www.lordoftherings.net",
-        "year": 2003,
-        "youTubeTrailerId": "zckJCxYxn1g",
-        "studio": "New Line Cinema",
-        "path": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "qualityProfileId": 11,
-        "movieFileId": 2103,
-        "monitored": true,
-        "minimumAvailability": "announced",
-        "isAvailable": true,
-        "folderName": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "runtime": 201,
-        "cleanTitle": "thelordringsreturnking",
-        "imdbId": "tt0167260",
-        "tmdbId": 122,
-        "titleSlug": "122",
-        "certification": "PG-13",
-        "genres": [
-          "Adventure",
-          "Fantasy",
-          "Action"
-        ],
-        "keywords": [
-          "army",
-          "based on novel or book",
-          "bravery",
-          "castle",
-          "cheerful",
-          "comforting",
-          "companionship",
-          "complex",
-          "dwarf",
-          "elves",
-          "epic battle",
-          "epic fantasy",
-          "fantasy world",
-          "giant spider",
-          "good versus evil",
-          "hero's journey",
-          "high fantasy",
-          "hobbit",
-          "honor",
-          "journey",
-          "king",
-          "kingdom",
-          "live action and animation",
-          "madness",
-          "magic",
-          "magical creature",
-          "melodramatic",
-          "obsession",
-          "power madness",
-          "quest",
-          "ring",
-          "sequel",
-          "split personality",
-          "sword and sorcery",
-          "sword making",
-          "trekking",
-          "volcano",
-          "winged creatures",
-          "wistful",
-          "wizard",
-          "wraith"
-        ],
-        "tags": [],
-        "added": "2024-05-09T18:50:28Z",
-        "ratings": {
-          "imdb": {
-            "votes": 2186287,
-            "value": 9,
-            "type": "user"
-          },
-          "tmdb": {
-            "votes": 27146,
-            "value": 8.504,
-            "type": "user"
-          },
-          "metacritic": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "rottenTomatoes": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "trakt": {
-            "votes": 43799,
-            "value": 8.96714,
-            "type": "user"
-          }
-        },
-        "collection": {
-          "title": "The Lord of the Rings Collection",
-          "tmdbId": 119
-        },
-        "popularity": 46.7138,
-        "lastSearchTime": "2026-04-06T07:43:31Z",
-        "id": 1106
-      },
-      "id": 457
-    },
-    {
-      "movieId": 1106,
-      "sourceTitle": "The.Lord.Of.The.Rings.The.Return.Of.The.King.2003.Extended.Edition.2160p.UHD.BluRay.TrueHD.7.1.HDR.x265-CtrlHD",
-      "languages": [
-        {
-          "id": 1,
-          "name": "English"
-        }
-      ],
-      "quality": {
-        "quality": {
-          "id": 19,
-          "name": "Bluray-2160p",
-          "source": "bluray",
-          "resolution": 2160,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 1,
-          "real": 0,
-          "isRepack": false
-        }
-      },
-      "customFormats": [
-        {
-          "id": 145,
-          "name": "2160p Quality Tier 2"
-        },
-        {
-          "id": 79,
-          "name": "Atmos (Missing)"
-        },
-        {
-          "id": 76,
-          "name": "HDR"
-        },
-        {
-          "id": 138,
-          "name": "Special Edition"
-        },
-        {
-          "id": 70,
-          "name": "TrueHD"
-        }
-      ],
-      "date": "2026-02-02T12:41:46Z",
-      "protocol": "usenet",
-      "indexer": "DrunkenSlug (Prowlarr)",
-      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
-      "movie": {
-        "title": "The Lord of the Rings: The Return of the King",
-        "originalTitle": "The Lord of the Rings: The Return of the King",
-        "originalLanguage": {
-          "id": 1,
-          "name": "English"
-        },
-        "alternateTitles": [],
-        "secondaryYearSourceId": 0,
-        "sortTitle": "lord of the rings the return of the king",
-        "status": "released",
-        "overview": "As armies mass for a final battle that will decide the fate of the world--and powerful, ancient forces of Light and Dark compete to determine the outcome--one member of the Fellowship of the Ring is revealed as the noble heir to the throne of the Kings of Men. Yet, the sole hope for triumph over evil lies with a brave hobbit, Frodo, who, accompanied by his loyal friend Sam and the hideous, wretched Gollum, ventures deep into the very dark heart of Mordor on his seemingly impossible quest to destroy the Ring of Power.​",
-        "inCinemas": "2003-12-17T00:00:00Z",
-        "physicalRelease": "2004-05-15T00:00:00Z",
-        "digitalRelease": "2006-11-18T00:00:00Z",
-        "releaseDate": "2003-12-17T00:00:00Z",
-        "images": [
-          {
-            "coverType": "poster",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg"
-          },
-          {
-            "coverType": "fanart",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/2u7zbn8EudG6kLlBzUYqP8RyFU4.jpg"
-          }
-        ],
-        "website": "http://www.lordoftherings.net",
-        "year": 2003,
-        "youTubeTrailerId": "zckJCxYxn1g",
-        "studio": "New Line Cinema",
-        "path": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "qualityProfileId": 11,
-        "movieFileId": 2103,
-        "monitored": true,
-        "minimumAvailability": "announced",
-        "isAvailable": true,
-        "folderName": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "runtime": 201,
-        "cleanTitle": "thelordringsreturnking",
-        "imdbId": "tt0167260",
-        "tmdbId": 122,
-        "titleSlug": "122",
-        "certification": "PG-13",
-        "genres": [
-          "Adventure",
-          "Fantasy",
-          "Action"
-        ],
-        "keywords": [
-          "army",
-          "based on novel or book",
-          "bravery",
-          "castle",
-          "cheerful",
-          "comforting",
-          "companionship",
-          "complex",
-          "dwarf",
-          "elves",
-          "epic battle",
-          "epic fantasy",
-          "fantasy world",
-          "giant spider",
-          "good versus evil",
-          "hero's journey",
-          "high fantasy",
-          "hobbit",
-          "honor",
-          "journey",
-          "king",
-          "kingdom",
-          "live action and animation",
-          "madness",
-          "magic",
-          "magical creature",
-          "melodramatic",
-          "obsession",
-          "power madness",
-          "quest",
-          "ring",
-          "sequel",
-          "split personality",
-          "sword and sorcery",
-          "sword making",
-          "trekking",
-          "volcano",
-          "winged creatures",
-          "wistful",
-          "wizard",
-          "wraith"
-        ],
-        "tags": [],
-        "added": "2024-05-09T18:50:28Z",
-        "ratings": {
-          "imdb": {
-            "votes": 2186287,
-            "value": 9,
-            "type": "user"
-          },
-          "tmdb": {
-            "votes": 27146,
-            "value": 8.504,
-            "type": "user"
-          },
-          "metacritic": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "rottenTomatoes": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "trakt": {
-            "votes": 43799,
-            "value": 8.96714,
-            "type": "user"
-          }
-        },
-        "collection": {
-          "title": "The Lord of the Rings Collection",
-          "tmdbId": 119
-        },
-        "popularity": 46.7138,
-        "lastSearchTime": "2026-04-06T07:43:31Z",
-        "id": 1106
-      },
-      "id": 456
-    },
-    {
-      "movieId": 1106,
-      "sourceTitle": "The.Lord.of.the.Rings-.The.Return.of.the.King.2003.Extended.Edition.2160p.UHD.BluRay.TrueHD.7.1.DoVi.x265-DON",
-      "languages": [
-        {
-          "id": 1,
-          "name": "English"
-        }
-      ],
-      "quality": {
-        "quality": {
-          "id": 19,
-          "name": "Bluray-2160p",
-          "source": "bluray",
-          "resolution": 2160,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 1,
-          "real": 0,
-          "isRepack": false
-        }
-      },
-      "customFormats": [
-        {
-          "id": 144,
-          "name": "2160p Quality Tier 1"
-        },
-        {
-          "id": 79,
-          "name": "Atmos (Missing)"
-        },
-        {
-          "id": 135,
-          "name": "Dolby Vision"
-        },
-        {
-          "id": 149,
-          "name": "HDR10 (Missing)"
-        },
-        {
-          "id": 138,
-          "name": "Special Edition"
-        },
-        {
-          "id": 70,
-          "name": "TrueHD"
-        }
-      ],
-      "date": "2026-02-02T12:41:00Z",
-      "protocol": "usenet",
-      "indexer": "DrunkenSlug (Prowlarr)",
-      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
-      "movie": {
-        "title": "The Lord of the Rings: The Return of the King",
-        "originalTitle": "The Lord of the Rings: The Return of the King",
-        "originalLanguage": {
-          "id": 1,
-          "name": "English"
-        },
-        "alternateTitles": [],
-        "secondaryYearSourceId": 0,
-        "sortTitle": "lord of the rings the return of the king",
-        "status": "released",
-        "overview": "As armies mass for a final battle that will decide the fate of the world--and powerful, ancient forces of Light and Dark compete to determine the outcome--one member of the Fellowship of the Ring is revealed as the noble heir to the throne of the Kings of Men. Yet, the sole hope for triumph over evil lies with a brave hobbit, Frodo, who, accompanied by his loyal friend Sam and the hideous, wretched Gollum, ventures deep into the very dark heart of Mordor on his seemingly impossible quest to destroy the Ring of Power.​",
-        "inCinemas": "2003-12-17T00:00:00Z",
-        "physicalRelease": "2004-05-15T00:00:00Z",
-        "digitalRelease": "2006-11-18T00:00:00Z",
-        "releaseDate": "2003-12-17T00:00:00Z",
-        "images": [
-          {
-            "coverType": "poster",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg"
-          },
-          {
-            "coverType": "fanart",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/2u7zbn8EudG6kLlBzUYqP8RyFU4.jpg"
-          }
-        ],
-        "website": "http://www.lordoftherings.net",
-        "year": 2003,
-        "youTubeTrailerId": "zckJCxYxn1g",
-        "studio": "New Line Cinema",
-        "path": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "qualityProfileId": 11,
-        "movieFileId": 2103,
-        "monitored": true,
-        "minimumAvailability": "announced",
-        "isAvailable": true,
-        "folderName": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "runtime": 201,
-        "cleanTitle": "thelordringsreturnking",
-        "imdbId": "tt0167260",
-        "tmdbId": 122,
-        "titleSlug": "122",
-        "certification": "PG-13",
-        "genres": [
-          "Adventure",
-          "Fantasy",
-          "Action"
-        ],
-        "keywords": [
-          "army",
-          "based on novel or book",
-          "bravery",
-          "castle",
-          "cheerful",
-          "comforting",
-          "companionship",
-          "complex",
-          "dwarf",
-          "elves",
-          "epic battle",
-          "epic fantasy",
-          "fantasy world",
-          "giant spider",
-          "good versus evil",
-          "hero's journey",
-          "high fantasy",
-          "hobbit",
-          "honor",
-          "journey",
-          "king",
-          "kingdom",
-          "live action and animation",
-          "madness",
-          "magic",
-          "magical creature",
-          "melodramatic",
-          "obsession",
-          "power madness",
-          "quest",
-          "ring",
-          "sequel",
-          "split personality",
-          "sword and sorcery",
-          "sword making",
-          "trekking",
-          "volcano",
-          "winged creatures",
-          "wistful",
-          "wizard",
-          "wraith"
-        ],
-        "tags": [],
-        "added": "2024-05-09T18:50:28Z",
-        "ratings": {
-          "imdb": {
-            "votes": 2186287,
-            "value": 9,
-            "type": "user"
-          },
-          "tmdb": {
-            "votes": 27146,
-            "value": 8.504,
-            "type": "user"
-          },
-          "metacritic": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "rottenTomatoes": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "trakt": {
-            "votes": 43799,
-            "value": 8.96714,
-            "type": "user"
-          }
-        },
-        "collection": {
-          "title": "The Lord of the Rings Collection",
-          "tmdbId": 119
-        },
-        "popularity": 46.7138,
-        "lastSearchTime": "2026-04-06T07:43:31Z",
-        "id": 1106
-      },
-      "id": 455
-    },
-    {
-      "movieId": 1106,
-      "sourceTitle": "The.Lord.of.the.Ring.The.Return.of.the.King.2003.Extended.Edition.2160p.UHD.BluRay.TrueHD.7.1.DoVi.x265-DON",
-      "languages": [
-        {
-          "id": 1,
-          "name": "English"
-        }
-      ],
-      "quality": {
-        "quality": {
-          "id": 19,
-          "name": "Bluray-2160p",
-          "source": "bluray",
-          "resolution": 2160,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 1,
-          "real": 0,
-          "isRepack": false
-        }
-      },
-      "customFormats": [
-        {
-          "id": 144,
-          "name": "2160p Quality Tier 1"
-        },
-        {
-          "id": 79,
-          "name": "Atmos (Missing)"
-        },
-        {
-          "id": 135,
-          "name": "Dolby Vision"
-        },
-        {
-          "id": 149,
-          "name": "HDR10 (Missing)"
-        },
-        {
-          "id": 138,
-          "name": "Special Edition"
-        },
-        {
-          "id": 70,
-          "name": "TrueHD"
-        }
-      ],
-      "date": "2026-02-02T11:15:01Z",
-      "protocol": "usenet",
-      "indexer": "DrunkenSlug (Prowlarr)",
-      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
-      "movie": {
-        "title": "The Lord of the Rings: The Return of the King",
-        "originalTitle": "The Lord of the Rings: The Return of the King",
-        "originalLanguage": {
-          "id": 1,
-          "name": "English"
-        },
-        "alternateTitles": [],
-        "secondaryYearSourceId": 0,
-        "sortTitle": "lord of the rings the return of the king",
-        "status": "released",
-        "overview": "As armies mass for a final battle that will decide the fate of the world--and powerful, ancient forces of Light and Dark compete to determine the outcome--one member of the Fellowship of the Ring is revealed as the noble heir to the throne of the Kings of Men. Yet, the sole hope for triumph over evil lies with a brave hobbit, Frodo, who, accompanied by his loyal friend Sam and the hideous, wretched Gollum, ventures deep into the very dark heart of Mordor on his seemingly impossible quest to destroy the Ring of Power.​",
-        "inCinemas": "2003-12-17T00:00:00Z",
-        "physicalRelease": "2004-05-15T00:00:00Z",
-        "digitalRelease": "2006-11-18T00:00:00Z",
-        "releaseDate": "2003-12-17T00:00:00Z",
-        "images": [
-          {
-            "coverType": "poster",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg"
-          },
-          {
-            "coverType": "fanart",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/2u7zbn8EudG6kLlBzUYqP8RyFU4.jpg"
-          }
-        ],
-        "website": "http://www.lordoftherings.net",
-        "year": 2003,
-        "youTubeTrailerId": "zckJCxYxn1g",
-        "studio": "New Line Cinema",
-        "path": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "qualityProfileId": 11,
-        "movieFileId": 2103,
-        "monitored": true,
-        "minimumAvailability": "announced",
-        "isAvailable": true,
-        "folderName": "/storage/movies/The Lord of the Rings The Return of the King (2003)",
-        "runtime": 201,
-        "cleanTitle": "thelordringsreturnking",
-        "imdbId": "tt0167260",
-        "tmdbId": 122,
-        "titleSlug": "122",
-        "certification": "PG-13",
-        "genres": [
-          "Adventure",
-          "Fantasy",
-          "Action"
-        ],
-        "keywords": [
-          "army",
-          "based on novel or book",
-          "bravery",
-          "castle",
-          "cheerful",
-          "comforting",
-          "companionship",
-          "complex",
-          "dwarf",
-          "elves",
-          "epic battle",
-          "epic fantasy",
-          "fantasy world",
-          "giant spider",
-          "good versus evil",
-          "hero's journey",
-          "high fantasy",
-          "hobbit",
-          "honor",
-          "journey",
-          "king",
-          "kingdom",
-          "live action and animation",
-          "madness",
-          "magic",
-          "magical creature",
-          "melodramatic",
-          "obsession",
-          "power madness",
-          "quest",
-          "ring",
-          "sequel",
-          "split personality",
-          "sword and sorcery",
-          "sword making",
-          "trekking",
-          "volcano",
-          "winged creatures",
-          "wistful",
-          "wizard",
-          "wraith"
-        ],
-        "tags": [],
-        "added": "2024-05-09T18:50:28Z",
-        "ratings": {
-          "imdb": {
-            "votes": 2186287,
-            "value": 9,
-            "type": "user"
-          },
-          "tmdb": {
-            "votes": 27146,
-            "value": 8.504,
-            "type": "user"
-          },
-          "metacritic": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "rottenTomatoes": {
-            "votes": 0,
-            "value": 94,
-            "type": "user"
-          },
-          "trakt": {
-            "votes": 43799,
-            "value": 8.96714,
-            "type": "user"
-          }
-        },
-        "collection": {
-          "title": "The Lord of the Rings Collection",
-          "tmdbId": 119
-        },
-        "popularity": 46.7138,
-        "lastSearchTime": "2026-04-06T07:43:31Z",
-        "id": 1106
-      },
-      "id": 454
-    },
-    {
-      "movieId": 1185,
-      "sourceTitle": "Apartment.7A.2024.REPACK.2160p.PMTP.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX",
-      "languages": [
-        {
-          "id": 1,
-          "name": "English"
-        }
-      ],
-      "quality": {
-        "quality": {
-          "id": 18,
-          "name": "WEBDL-2160p",
-          "source": "webdl",
-          "resolution": 2160,
-          "modifier": "none"
-        },
-        "revision": {
-          "version": 2,
-          "real": 0,
-          "isRepack": true
-        }
-      },
-      "customFormats": [
-        {
-          "id": 97,
-          "name": "2160p WEB-DL"
-        },
-        {
-          "id": 3,
-          "name": "5.1 Surround"
-        },
-        {
-          "id": 43,
-          "name": "Atmos"
-        },
-        {
-          "id": 141,
-          "name": "Dolby Atmos"
-        },
-        {
-          "id": 38,
-          "name": "Dolby Digital +"
-        },
-        {
-          "id": 135,
-          "name": "Dolby Vision"
-        },
-        {
-          "id": 76,
-          "name": "HDR"
-        },
-        {
-          "id": 58,
-          "name": "PMTP"
-        },
-        {
-          "id": 17,
-          "name": "Repack/Proper"
-        },
-        {
-          "id": 20,
-          "name": "Repack1"
-        },
-        {
-          "id": 7,
-          "name": "WEB Tier 01"
-        },
-        {
-          "id": 100,
-          "name": "WEB-DL Tier 1"
-        }
-      ],
-      "date": "2026-01-27T13:13:05Z",
-      "protocol": "usenet",
-      "indexer": "DrunkenSlug (Prowlarr)",
-      "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
-      "movie": {
-        "title": "Apartment 7A",
-        "originalTitle": "Apartment 7A",
-        "originalLanguage": {
-          "id": 1,
-          "name": "English"
-        },
-        "alternateTitles": [],
-        "secondaryYearSourceId": 0,
-        "sortTitle": "apartment 7a",
-        "status": "released",
-        "overview": "A struggling young dancer finds herself drawn in by dark forces when a peculiar, well-connected older couple promise her a shot at fame.",
-        "physicalRelease": "2024-12-04T00:00:00Z",
-        "digitalRelease": "2024-09-26T00:00:00Z",
-        "releaseDate": "2024-09-26T00:00:00Z",
-        "images": [
-          {
-            "coverType": "poster",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/uipHKJHY1nNEQyprXjfNzH0GIOF.jpg"
-          },
-          {
-            "coverType": "fanart",
-            "remoteUrl": "https://image.tmdb.org/t/p/original/bGwBlxl9Ht2zljBHfNQD0YCEtrk.jpg"
-          }
-        ],
-        "website": "",
-        "year": 2024,
-        "youTubeTrailerId": "Kj2GqMvhbNM",
-        "studio": "Sunday Night Productions",
-        "path": "/storage/movies/Apartment 7A (2024)",
-        "qualityProfileId": 8,
-        "movieFileId": 1439,
-        "monitored": false,
-        "minimumAvailability": "announced",
-        "isAvailable": true,
-        "folderName": "/storage/movies/Apartment 7A (2024)",
-        "runtime": 104,
-        "cleanTitle": "apartment7a",
-        "imdbId": "tt14371860",
-        "tmdbId": 807339,
-        "titleSlug": "807339",
-        "certification": "R",
-        "genres": [
-          "Horror",
-          "Thriller"
-        ],
-        "keywords": [
-          "1960s",
-          "apartment",
-          "manhattan, new york city",
-          "new york city",
-          "occult",
-          "prequel",
-          "pretentious",
-          "satanic cult",
-          "satanism"
-        ],
-        "tags": [],
-        "added": "2024-09-05T17:49:13Z",
-        "ratings": {
-          "imdb": {
-            "votes": 20956,
-            "value": 5.9,
-            "type": "user"
-          },
-          "tmdb": {
-            "votes": 415,
-            "value": 6.119,
-            "type": "user"
-          },
-          "metacritic": {
-            "votes": 0,
-            "value": 49,
-            "type": "user"
-          },
-          "rottenTomatoes": {
-            "votes": 0,
-            "value": 45,
-            "type": "user"
-          },
-          "trakt": {
-            "votes": 2101,
-            "value": 6.17563,
-            "type": "user"
-          }
-        },
-        "collection": {
-          "title": "Rosemary's Baby Collection",
-          "tmdbId": 264338
-        },
-        "popularity": 2.3167,
-        "lastSearchTime": "2026-05-26T08:01:53Z",
-        "id": 1185
-      },
-      "id": 453
     }
   ]
 }

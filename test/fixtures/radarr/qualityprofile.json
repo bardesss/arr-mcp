@@ -368,6 +368,61 @@
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
+      {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
         "score": 0
@@ -1848,6 +1903,61 @@
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
+      {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
         "score": 0
@@ -3299,6 +3409,61 @@
     "cutoffFormatScore": 1200,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
@@ -4836,7 +5001,7 @@
       {
         "format": 137,
         "name": "1080p WEBRip",
-        "score": 701000
+        "score": 702000
       },
       {
         "format": 69,
@@ -4996,7 +5161,7 @@
       {
         "format": 19,
         "name": "720p WEBRip",
-        "score": 541000
+        "score": 542000
       },
       {
         "format": 87,
@@ -5239,6 +5404,11 @@
         "score": -999999
       },
       {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": -999999
+      },
+      {
         "format": 129,
         "name": "HMAX",
         "score": 2000
@@ -5259,6 +5429,11 @@
         "score": 0
       },
       {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 1000
+      },
+      {
         "format": 226,
         "name": "IMF",
         "score": 0
@@ -5266,7 +5441,7 @@
       {
         "format": 77,
         "name": "MA",
-        "score": 6000
+        "score": 7000
       },
       {
         "format": 28,
@@ -5406,7 +5581,17 @@
       {
         "format": 106,
         "name": "UHD Bluray",
-        "score": 840000
+        "score": 720000
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 720000
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 720000
       },
       {
         "format": 68,
@@ -5424,28 +5609,28 @@
         "score": -999999
       },
       {
-        "format": 100,
-        "name": "WEB-DL Tier 1",
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
         "score": 100
       },
       {
-        "format": 104,
-        "name": "WEB-DL Tier 2",
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
         "score": 80
       },
       {
-        "format": 136,
-        "name": "WEB-DL Tier 3",
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
         "score": 60
       },
       {
-        "format": 113,
-        "name": "WEB-DL Tier 4",
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
         "score": 40
       },
       {
-        "format": 114,
-        "name": "WEB-DL Tier 5",
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
         "score": 20
       },
       {
@@ -5472,11 +5657,6 @@
         "format": 66,
         "name": "x264 (2160p)",
         "score": -999999
-      },
-      {
-        "format": 116,
-        "name": "x265 (Bluray)",
-        "score": -820000
       },
       {
         "format": 213,
@@ -5609,8 +5789,33 @@
         "score": 0
       },
       {
+        "format": 100,
+        "name": "WEB-DL Tier 1",
+        "score": 0
+      },
+      {
         "format": 103,
         "name": "SD Quality Tier 2",
+        "score": 0
+      },
+      {
+        "format": 104,
+        "name": "WEB-DL Tier 2",
+        "score": 0
+      },
+      {
+        "format": 113,
+        "name": "WEB-DL Tier 4",
+        "score": 0
+      },
+      {
+        "format": 114,
+        "name": "WEB-DL Tier 5",
+        "score": 0
+      },
+      {
+        "format": 116,
+        "name": "x265 (Bluray)",
         "score": 0
       },
       {
@@ -5631,6 +5836,11 @@
       {
         "format": 133,
         "name": "HLG",
+        "score": 0
+      },
+      {
+        "format": 136,
+        "name": "WEB-DL Tier 3",
         "score": 0
       },
       {
@@ -5861,6 +6071,16 @@
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
         "score": 0
       }
     ],
@@ -6231,6 +6451,61 @@
     "cutoffFormatScore": 888888,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
@@ -7704,6 +7979,61 @@
     "cutoffFormatScore": 888888,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
@@ -9241,7 +9571,7 @@
       {
         "format": 137,
         "name": "1080p WEBRip",
-        "score": 701000
+        "score": 702000
       },
       {
         "format": 69,
@@ -9426,7 +9756,7 @@
       {
         "format": 19,
         "name": "720p WEBRip",
-        "score": 541000
+        "score": 542000
       },
       {
         "format": 87,
@@ -9481,7 +9811,7 @@
       {
         "format": 71,
         "name": "BCORE",
-        "score": 7000
+        "score": 8000
       },
       {
         "format": 165,
@@ -9674,6 +10004,11 @@
         "score": -999999
       },
       {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": -999999
+      },
+      {
         "format": 129,
         "name": "HMAX",
         "score": 2000
@@ -9694,6 +10029,11 @@
         "score": 0
       },
       {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 1000
+      },
+      {
         "format": 226,
         "name": "IMF",
         "score": 0
@@ -9701,7 +10041,7 @@
       {
         "format": 77,
         "name": "MA",
-        "score": 6000
+        "score": 7000
       },
       {
         "format": 28,
@@ -9836,7 +10176,17 @@
       {
         "format": 106,
         "name": "UHD Bluray",
-        "score": 840000
+        "score": 720000
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 720000
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 720000
       },
       {
         "format": 68,
@@ -9854,28 +10204,28 @@
         "score": -999999
       },
       {
-        "format": 100,
-        "name": "WEB-DL Tier 1",
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
         "score": 100
       },
       {
-        "format": 104,
-        "name": "WEB-DL Tier 2",
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
         "score": 80
       },
       {
-        "format": 136,
-        "name": "WEB-DL Tier 3",
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
         "score": 60
       },
       {
-        "format": 113,
-        "name": "WEB-DL Tier 4",
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
         "score": 40
       },
       {
-        "format": 114,
-        "name": "WEB-DL Tier 5",
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
         "score": 20
       },
       {
@@ -9902,11 +10252,6 @@
         "format": 66,
         "name": "x264 (2160p)",
         "score": -999999
-      },
-      {
-        "format": 116,
-        "name": "x265 (Bluray)",
-        "score": -820000
       },
       {
         "format": 147,
@@ -10044,8 +10389,33 @@
         "score": 0
       },
       {
+        "format": 100,
+        "name": "WEB-DL Tier 1",
+        "score": 0
+      },
+      {
         "format": 103,
         "name": "SD Quality Tier 2",
+        "score": 0
+      },
+      {
+        "format": 104,
+        "name": "WEB-DL Tier 2",
+        "score": 0
+      },
+      {
+        "format": 113,
+        "name": "WEB-DL Tier 4",
+        "score": 0
+      },
+      {
+        "format": 114,
+        "name": "WEB-DL Tier 5",
+        "score": 0
+      },
+      {
+        "format": 116,
+        "name": "x265 (Bluray)",
         "score": 0
       },
       {
@@ -10066,6 +10436,11 @@
       {
         "format": 133,
         "name": "HLG",
+        "score": 0
+      },
+      {
+        "format": 136,
+        "name": "WEB-DL Tier 3",
         "score": 0
       },
       {
@@ -10266,6 +10641,16 @@
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
         "score": 0
       }
     ],
@@ -10622,6 +11007,61 @@
     "cutoffFormatScore": 1000000,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
@@ -12084,62 +12524,57 @@
       {
         "format": 93,
         "name": "1080p Balanced Tier 1",
-        "score": 181000
+        "score": 861000
       },
       {
         "format": 73,
         "name": "1080p Balanced Tier 2",
-        "score": 180000
-      },
-      {
-        "format": 181,
-        "name": "1080p Bluray (Efficient)",
-        "score": 700000
+        "score": 860000
       },
       {
         "format": 182,
         "name": "1080p Bluray HEVC Tier 1",
-        "score": 960000
+        "score": 940000
       },
       {
         "format": 183,
         "name": "1080p Efficient Movie Bluray Tier 1",
-        "score": 923000
+        "score": 903000
       },
       {
         "format": 184,
         "name": "1080p Efficient Movie Bluray Tier 2",
-        "score": 922000
+        "score": 902000
       },
       {
         "format": 185,
         "name": "1080p Efficient Movie Bluray Tier 3",
-        "score": 921000
+        "score": 901000
       },
       {
         "format": 186,
         "name": "1080p Efficient Movie Bluray Tier 4",
-        "score": 920000
+        "score": 900000
       },
       {
         "format": 187,
         "name": "1080p Efficient Movie WEB Tier 1",
-        "score": 903000
+        "score": 883000
       },
       {
         "format": 188,
         "name": "1080p Efficient Movie WEB Tier 2",
-        "score": 902000
+        "score": 882000
       },
       {
         "format": 189,
         "name": "1080p Efficient Movie WEB Tier 3",
-        "score": 901000
+        "score": 881000
       },
       {
         "format": 190,
         "name": "1080p Efficient Movie WEB Tier 4",
-        "score": 900000
+        "score": 880000
       },
       {
         "format": 154,
@@ -12162,64 +12597,39 @@
         "score": 40000
       },
       {
-        "format": 191,
-        "name": "1080p Quality Tier 1 (Efficient)",
-        "score": 165000
-      },
-      {
-        "format": 192,
-        "name": "1080p Quality Tier 2 (Efficient)",
-        "score": 164000
-      },
-      {
-        "format": 193,
-        "name": "1080p Quality Tier 3 (Efficient)",
-        "score": 163000
-      },
-      {
-        "format": 194,
-        "name": "1080p Quality Tier 4 (Efficient)",
-        "score": 162000
-      },
-      {
-        "format": 195,
-        "name": "1080p Quality Tier 5 (Efficient)",
-        "score": 161000
-      },
-      {
-        "format": 196,
-        "name": "1080p Quality Tier 6 (Efficient)",
-        "score": 160000
-      },
-      {
         "format": 197,
         "name": "1080p WEB-DL (Efficient)",
-        "score": 880000
+        "score": 860000
       },
       {
-        "format": 228,
-        "name": "1080p WEB-DL HEVC",
-        "score": 940000
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 920000
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 920000
       },
       {
         "format": 69,
         "name": "2160p Balanced Tier 1",
-        "score": 982000
+        "score": 962000
       },
       {
         "format": 45,
         "name": "2160p Balanced Tier 2",
-        "score": 981000
+        "score": 961000
       },
       {
         "format": 48,
         "name": "2160p Balanced Tier 3",
-        "score": 980000
+        "score": 960000
       },
       {
         "format": 199,
         "name": "2160p WEB-DL (Efficient)",
-        "score": 980000
+        "score": 960000
       },
       {
         "format": 94,
@@ -12359,7 +12769,7 @@
       {
         "format": 19,
         "name": "720p WEBRip",
-        "score": 541000
+        "score": 542000
       },
       {
         "format": 87,
@@ -12579,17 +12989,17 @@
       {
         "format": 202,
         "name": "HONE Bluray",
-        "score": 960000
+        "score": 940000
       },
       {
         "format": 153,
         "name": "HONE Blurays",
-        "score": 982000
+        "score": 962000
       },
       {
         "format": 203,
         "name": "HONE WEB",
-        "score": 940000
+        "score": 920000
       },
       {
         "format": 95,
@@ -12600,6 +13010,11 @@
         "format": 115,
         "name": "HULU",
         "score": 0
+      },
+      {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 1000
       },
       {
         "format": 226,
@@ -12614,7 +13029,7 @@
       {
         "format": 77,
         "name": "MA",
-        "score": 6000
+        "score": 7000
       },
       {
         "format": 28,
@@ -12669,12 +13084,12 @@
       {
         "format": 205,
         "name": "QxR Bluray",
-        "score": 923000
+        "score": 903000
       },
       {
         "format": 206,
         "name": "QxR WEB",
-        "score": 903000
+        "score": 883000
       },
       {
         "format": 26,
@@ -12744,12 +13159,12 @@
       {
         "format": 207,
         "name": "TAoE Bluray",
-        "score": 923000
+        "score": 903000
       },
       {
         "format": 208,
         "name": "TAoE WEB",
-        "score": 903000
+        "score": 883000
       },
       {
         "format": 68,
@@ -12769,37 +13184,37 @@
       {
         "format": 209,
         "name": "Vialle Bluray",
-        "score": 922000
+        "score": 902000
       },
       {
-        "format": 100,
-        "name": "WEB-DL Tier 1",
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
         "score": 100
       },
       {
-        "format": 104,
-        "name": "WEB-DL Tier 2",
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
         "score": 80
       },
       {
-        "format": 136,
-        "name": "WEB-DL Tier 3",
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
         "score": 60
       },
       {
-        "format": 113,
-        "name": "WEB-DL Tier 4",
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
         "score": 40
       },
       {
-        "format": 114,
-        "name": "WEB-DL Tier 5",
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
         "score": 20
       },
       {
         "format": 210,
         "name": "Weasley WEB",
-        "score": 903000
+        "score": 883000
       },
       {
         "format": 180,
@@ -13032,8 +13447,18 @@
         "score": 0
       },
       {
+        "format": 100,
+        "name": "WEB-DL Tier 1",
+        "score": 0
+      },
+      {
         "format": 103,
         "name": "SD Quality Tier 2",
+        "score": 0
+      },
+      {
+        "format": 104,
+        "name": "WEB-DL Tier 2",
         "score": 0
       },
       {
@@ -13049,6 +13474,16 @@
       {
         "format": 110,
         "name": "PCM",
+        "score": 0
+      },
+      {
+        "format": 113,
+        "name": "WEB-DL Tier 4",
+        "score": 0
+      },
+      {
+        "format": 114,
+        "name": "WEB-DL Tier 5",
         "score": 0
       },
       {
@@ -13089,6 +13524,11 @@
       {
         "format": 134,
         "name": "1080p Quality Tier 3",
+        "score": 0
+      },
+      {
+        "format": 136,
+        "name": "WEB-DL Tier 3",
         "score": 0
       },
       {
@@ -13167,6 +13607,41 @@
         "score": 0
       },
       {
+        "format": 181,
+        "name": "1080p Bluray (Efficient)",
+        "score": 0
+      },
+      {
+        "format": 191,
+        "name": "1080p Quality Tier 1 (Efficient)",
+        "score": 0
+      },
+      {
+        "format": 192,
+        "name": "1080p Quality Tier 2 (Efficient)",
+        "score": 0
+      },
+      {
+        "format": 193,
+        "name": "1080p Quality Tier 3 (Efficient)",
+        "score": 0
+      },
+      {
+        "format": 194,
+        "name": "1080p Quality Tier 4 (Efficient)",
+        "score": 0
+      },
+      {
+        "format": 195,
+        "name": "1080p Quality Tier 5 (Efficient)",
+        "score": 0
+      },
+      {
+        "format": 196,
+        "name": "1080p Quality Tier 6 (Efficient)",
+        "score": 0
+      },
+      {
         "format": 198,
         "name": "1080p WEB-DL HEVC Tier 1",
         "score": 0
@@ -13184,6 +13659,26 @@
       {
         "format": 227,
         "name": "HEVC",
+        "score": 0
+      },
+      {
+        "format": 228,
+        "name": "1080p WEB-DL HEVC",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
         "score": 0
       }
     ],
@@ -13561,6 +14056,11 @@
     "cutoffFormatScore": 10000,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 239,
+        "name": "IMAX Enhanced",
+        "score": 0
+      },
       {
         "format": 94,
         "name": "3D",
@@ -14664,6 +15164,56 @@
       {
         "format": 228,
         "name": "1080p WEB-DL HEVC",
+        "score": 0
+      },
+      {
+        "format": 229,
+        "name": "1080p WEB-DL HEVC (HDR)",
+        "score": 0
+      },
+      {
+        "format": 230,
+        "name": "1080p WEB-DL HEVC (SDR)",
+        "score": 0
+      },
+      {
+        "format": 231,
+        "name": "HEVC (UHD Bluray)",
+        "score": 0
+      },
+      {
+        "format": 232,
+        "name": "UHD Bluray (Missing)",
+        "score": 0
+      },
+      {
+        "format": 233,
+        "name": "UHD WEBRip",
+        "score": 0
+      },
+      {
+        "format": 234,
+        "name": "WEB-DL MoVie Tier 1",
+        "score": 0
+      },
+      {
+        "format": 235,
+        "name": "WEB-DL MoVie Tier 2",
+        "score": 0
+      },
+      {
+        "format": 236,
+        "name": "WEB-DL MoVie Tier 3",
+        "score": 0
+      },
+      {
+        "format": 237,
+        "name": "WEB-DL MoVie Tier 4",
+        "score": 0
+      },
+      {
+        "format": 238,
+        "name": "WEB-DL MoVie Tier 5",
         "score": 0
       }
     ],

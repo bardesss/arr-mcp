@@ -1,69 +1,19 @@
 {
   "Items": [
     {
-      "Name": "#MissingCouple",
-      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "65cbd491b1ecb02fdb3d7cbaefab5353",
-      "HasSubtitles": true,
-      "Container": "mkv",
-      "PremiereDate": "2024-10-07T22:00:00.0000000Z",
-      "OfficialRating": "NR",
-      "ChannelId": null,
-      "Genres": [
-        "Thriller",
-        "Crime",
-        "Horror"
-      ],
-      "CommunityRating": 5,
-      "RunTimeTicks": 56381319999,
-      "ProductionYear": 2024,
-      "ProviderIds": {
-        "Imdb": "tt33794261",
-        "Tmdb": "1368213"
-      },
-      "IsFolder": false,
-      "Type": "Movie",
-      "GenreItems": [
-        {
-          "Name": "Thriller",
-          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
-        },
-        {
-          "Name": "Crime",
-          "Id": "83a9dab21914792744c8fb23b9925dc6"
-        },
-        {
-          "Name": "Horror",
-          "Id": "8b9bd9a3eddad02f2b759b4938fdd0b8"
-        }
-      ],
-      "UserData": {
-        "PlaybackPositionTicks": 0,
-        "PlayCount": 1,
-        "IsFavorite": false,
-        "Played": true,
-        "Key": "1368213",
-        "ItemId": "65cbd491b1ecb02fdb3d7cbaefab5353"
-      },
-      "VideoType": "VideoFile",
-      "ImageBlurHashes": {},
-      "LocationType": "FileSystem",
-      "MediaType": "Video"
-    },
-    {
       "Name": "3 Body Problem",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
       "Id": "cf939e2aa448fbe76b4f5eb80fa0d39f",
-      "PremiereDate": "2024-03-20T23:00:00.0000000Z",
+      "PremiereDate": "2024-03-21T00:00:00.0000000Z",
       "OfficialRating": "TV-MA",
       "ChannelId": null,
       "Genres": [
-        "Science Fiction",
-        "Fantasy",
-        "Drama",
         "Adventure",
-        "Thriller",
-        "Mystery"
+        "Drama",
+        "Fantasy",
+        "Mystery",
+        "Science Fiction",
+        "Thriller"
       ],
       "RunTimeTicks": 33000000000,
       "ProductionYear": 2024,
@@ -77,36 +27,36 @@
       "Type": "Series",
       "GenreItems": [
         {
-          "Name": "Science Fiction",
-          "Id": "0430d514c35e1f158fa93f1eeb8361ea"
-        },
-        {
-          "Name": "Fantasy",
-          "Id": "a30dcc65be22eb3c21c03f7c1c7a57d1"
+          "Name": "Adventure",
+          "Id": "51cec9645b896084d12b259acd05ccb1"
         },
         {
           "Name": "Drama",
           "Id": "090eac6e9de4fe1fbc194e5b96691277"
         },
         {
-          "Name": "Adventure",
-          "Id": "51cec9645b896084d12b259acd05ccb1"
-        },
-        {
-          "Name": "Thriller",
-          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
+          "Name": "Fantasy",
+          "Id": "a30dcc65be22eb3c21c03f7c1c7a57d1"
         },
         {
           "Name": "Mystery",
           "Id": "d3a0ead52489743e5a68704142092c71"
+        },
+        {
+          "Name": "Science Fiction",
+          "Id": "0430d514c35e1f158fa93f1eeb8361ea"
+        },
+        {
+          "Name": "Thriller",
+          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
         }
       ],
       "UserData": {
-        "UnplayedItemCount": 1,
+        "UnplayedItemCount": 0,
         "PlaybackPositionTicks": 0,
-        "PlayCount": 0,
+        "PlayCount": 1,
         "IsFavorite": false,
-        "Played": false,
+        "Played": true,
         "Key": "411959",
         "ItemId": "cf939e2aa448fbe76b4f5eb80fa0d39f"
       },
@@ -120,62 +70,10 @@
       "MediaType": "Unknown"
     },
     {
-      "Name": "The 100 Year-Old Man Who Climbed Out the Window and Disappeared",
-      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "d9d758cc97ae50a0e4bc3ac252a5a298",
-      "HasSubtitles": true,
-      "Container": "mkv",
-      "PremiereDate": "2013-12-24T23:00:00.0000000Z",
-      "CriticRating": 68,
-      "OfficialRating": "NL-12",
-      "ChannelId": null,
-      "Genres": [
-        "Adventure",
-        "Comedy",
-        "Drama"
-      ],
-      "CommunityRating": 6.812,
-      "RunTimeTicks": 68580060000,
-      "ProductionYear": 2013,
-      "ProviderIds": {
-        "Imdb": "tt2113681",
-        "Tmdb": "145247",
-        "TmdbCollection": "501772"
-      },
-      "IsFolder": false,
-      "Type": "Movie",
-      "GenreItems": [
-        {
-          "Name": "Adventure",
-          "Id": "51cec9645b896084d12b259acd05ccb1"
-        },
-        {
-          "Name": "Comedy",
-          "Id": "08d31605d366d63a7a924f944b4417f1"
-        },
-        {
-          "Name": "Drama",
-          "Id": "090eac6e9de4fe1fbc194e5b96691277"
-        }
-      ],
-      "UserData": {
-        "PlaybackPositionTicks": 0,
-        "PlayCount": 1,
-        "IsFavorite": false,
-        "Played": true,
-        "Key": "145247",
-        "ItemId": "d9d758cc97ae50a0e4bc3ac252a5a298"
-      },
-      "VideoType": "VideoFile",
-      "ImageBlurHashes": {},
-      "LocationType": "FileSystem",
-      "MediaType": "Video"
-    },
-    {
       "Name": "1923",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
       "Id": "3edf56dd60d54882848c09bf2e4c7a4f",
-      "PremiereDate": "2022-12-17T23:00:00.0000000Z",
+      "PremiereDate": "2022-12-18T00:00:00.0000000Z",
       "OfficialRating": "TV-MA",
       "ChannelId": null,
       "Genres": [
@@ -204,6 +102,7 @@
         }
       ],
       "UserData": {
+        "PlayedPercentage": 0,
         "UnplayedItemCount": 1,
         "PlaybackPositionTicks": 0,
         "PlayCount": 0,
@@ -220,24 +119,25 @@
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
       "MediaType": "Unknown",
-      "EndDate": "2025-01-05T23:04:00.0000000Z"
+      "EndDate": "2025-01-06T00:00:00.0000000Z"
     },
     {
       "Name": "The Amateur",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "bd506f6de56ad3c3c600ad723982c0a5",
+      "Id": "5eda2796fe11d1d5a770ce7f365e35de",
       "HasSubtitles": true,
       "Container": "mkv",
       "PremiereDate": "2025-04-08T22:00:00.0000000Z",
-      "CriticRating": 62,
+      "CriticRating": 61,
       "OfficialRating": "NL-12",
       "ChannelId": null,
       "Genres": [
         "Thriller",
         "Action"
       ],
-      "CommunityRating": 6.949,
+      "CommunityRating": 6.915,
       "RunTimeTicks": 73612710000,
+      "AspectRatio": "",
       "ProductionYear": 2025,
       "ProviderIds": {
         "Imdb": "tt0899043",
@@ -262,7 +162,7 @@
         "IsFavorite": false,
         "Played": true,
         "Key": "1087891",
-        "ItemId": "bd506f6de56ad3c3c600ad723982c0a5"
+        "ItemId": "5eda2796fe11d1d5a770ce7f365e35de"
       },
       "VideoType": "VideoFile",
       "ImageBlurHashes": {},
@@ -272,12 +172,13 @@
     {
       "Name": "American Murder: Laci Peterson",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "e8211d1f87a7b235a84010f81a4f10b9",
-      "PremiereDate": "2024-08-13T22:00:00.0000000Z",
+      "Id": "6da11bbf1020214e7515c32674808f0c",
+      "PremiereDate": "2024-08-13T00:00:00.0000000Z",
+      "OfficialRating": "TV-14",
       "ChannelId": null,
       "Genres": [
-        "Documentary",
-        "Crime"
+        "Crime",
+        "Documentary"
       ],
       "RunTimeTicks": 31800000000,
       "ProductionYear": 2024,
@@ -291,22 +192,23 @@
       "Type": "Series",
       "GenreItems": [
         {
-          "Name": "Documentary",
-          "Id": "818912eba0fc399e496b109d438effe9"
-        },
-        {
           "Name": "Crime",
           "Id": "83a9dab21914792744c8fb23b9925dc6"
+        },
+        {
+          "Name": "Documentary",
+          "Id": "818912eba0fc399e496b109d438effe9"
         }
       ],
       "UserData": {
+        "PlayedPercentage": 0,
         "UnplayedItemCount": 1,
         "PlaybackPositionTicks": 0,
         "PlayCount": 0,
         "IsFavorite": false,
         "Played": false,
         "Key": "452965",
-        "ItemId": "e8211d1f87a7b235a84010f81a4f10b9"
+        "ItemId": "6da11bbf1020214e7515c32674808f0c"
       },
       "Status": "Ended",
       "AirTime": "03:00",
@@ -316,157 +218,7 @@
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
       "MediaType": "Unknown",
-      "EndDate": "2024-01-13T23:08:00.0000000Z"
-    },
-    {
-      "Name": "Amsterdam Empire",
-      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "80e2802357bebfc2467c947dd8eea7dc",
-      "PremiereDate": "2025-10-29T23:00:00.0000000Z",
-      "ChannelId": null,
-      "Genres": [
-        "Drama",
-        "Crime",
-        "Thriller"
-      ],
-      "RunTimeTicks": 26400000000,
-      "ProductionYear": 2025,
-      "ProviderIds": {
-        "Imdb": "tt31835154",
-        "Tmdb": "249586",
-        "Tvdb": "447836",
-        "TvdbSlug": "amsterdam-empire"
-      },
-      "IsFolder": true,
-      "Type": "Series",
-      "GenreItems": [
-        {
-          "Name": "Drama",
-          "Id": "090eac6e9de4fe1fbc194e5b96691277"
-        },
-        {
-          "Name": "Crime",
-          "Id": "83a9dab21914792744c8fb23b9925dc6"
-        },
-        {
-          "Name": "Thriller",
-          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
-        }
-      ],
-      "UserData": {
-        "UnplayedItemCount": 0,
-        "PlaybackPositionTicks": 0,
-        "PlayCount": 1,
-        "IsFavorite": false,
-        "Played": true,
-        "Key": "447836",
-        "ItemId": "80e2802357bebfc2467c947dd8eea7dc"
-      },
-      "Status": "Continuing",
-      "AirTime": "04:00",
-      "AirDays": [
-        "Thursday"
-      ],
-      "ImageBlurHashes": {},
-      "LocationType": "FileSystem",
-      "MediaType": "Unknown"
-    },
-    {
-      "Name": "Amsterdamned",
-      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "28e69e8a9eb65601fa975ac1fcd5bf8a",
-      "HasSubtitles": true,
-      "Container": "mkv",
-      "PremiereDate": "1988-02-10T23:00:00.0000000Z",
-      "OfficialRating": "NL-16",
-      "ChannelId": null,
-      "Genres": [
-        "Action",
-        "Horror",
-        "Thriller"
-      ],
-      "CommunityRating": 6.3,
-      "RunTimeTicks": 67898880000,
-      "ProductionYear": 1988,
-      "ProviderIds": {
-        "Imdb": "tt0094651",
-        "Tmdb": "2093",
-        "TmdbCollection": "1239180"
-      },
-      "IsFolder": false,
-      "Type": "Movie",
-      "GenreItems": [
-        {
-          "Name": "Action",
-          "Id": "ce06903d834d2c3417e0889dd4049f3b"
-        },
-        {
-          "Name": "Horror",
-          "Id": "8b9bd9a3eddad02f2b759b4938fdd0b8"
-        },
-        {
-          "Name": "Thriller",
-          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
-        }
-      ],
-      "UserData": {
-        "PlaybackPositionTicks": 0,
-        "PlayCount": 0,
-        "IsFavorite": false,
-        "Played": false,
-        "Key": "2093",
-        "ItemId": "28e69e8a9eb65601fa975ac1fcd5bf8a"
-      },
-      "VideoType": "VideoFile",
-      "ImageBlurHashes": {},
-      "LocationType": "FileSystem",
-      "MediaType": "Video"
-    },
-    {
-      "Name": "Amsterdamned II",
-      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "fd18f09cb13f87ce5567cf1f6be43c72",
-      "HasSubtitles": true,
-      "Container": "mkv",
-      "PremiereDate": "2025-11-29T23:00:00.0000000Z",
-      "OfficialRating": "NL-12",
-      "ChannelId": null,
-      "Genres": [
-        "Action",
-        "Thriller"
-      ],
-      "CommunityRating": 5.7,
-      "RunTimeTicks": 66100160000,
-      "ProductionYear": 2025,
-      "ProviderIds": {
-        "Imdb": "tt29943172",
-        "Tmdb": "1179684",
-        "TmdbCollection": "1239180"
-      },
-      "IsFolder": false,
-      "Type": "Movie",
-      "GenreItems": [
-        {
-          "Name": "Action",
-          "Id": "ce06903d834d2c3417e0889dd4049f3b"
-        },
-        {
-          "Name": "Thriller",
-          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
-        }
-      ],
-      "UserData": {
-        "PlaybackPositionTicks": 0,
-        "PlayCount": 1,
-        "IsFavorite": false,
-        "Played": true,
-        "Key": "1179684",
-        "ItemId": "fd18f09cb13f87ce5567cf1f6be43c72"
-      },
-      "VideoType": "VideoFile",
-      "ImageBlurHashes": {},
-      "LocationType": "FileSystem",
-      "MediaType": "Video"
+      "EndDate": "2024-01-13T00:00:00.0000000Z"
     },
     {
       "Name": "Amy",
@@ -503,9 +255,9 @@
       ],
       "UserData": {
         "PlaybackPositionTicks": 0,
-        "PlayCount": 0,
+        "PlayCount": 1,
         "IsFavorite": false,
-        "Played": false,
+        "Played": true,
         "Key": "331781",
         "ItemId": "70ae426515fa74b379ca5d8fcaa96422"
       },
@@ -515,59 +267,10 @@
       "MediaType": "Video"
     },
     {
-      "Name": "Amy Bradley Is Missing",
-      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "549e5408cd866e4d9342c6ff762ab2ad",
-      "PremiereDate": "2025-07-15T22:00:00.0000000Z",
-      "ChannelId": null,
-      "Genres": [
-        "Documentary",
-        "Crime"
-      ],
-      "RunTimeTicks": 26400000000,
-      "ProductionYear": 2025,
-      "ProviderIds": {
-        "Imdb": "tt37439438",
-        "Tmdb": "294726",
-        "Tvdb": "465157",
-        "TvdbSlug": "amy-bradley-is-missing"
-      },
-      "IsFolder": true,
-      "Type": "Series",
-      "GenreItems": [
-        {
-          "Name": "Documentary",
-          "Id": "818912eba0fc399e496b109d438effe9"
-        },
-        {
-          "Name": "Crime",
-          "Id": "83a9dab21914792744c8fb23b9925dc6"
-        }
-      ],
-      "UserData": {
-        "UnplayedItemCount": 0,
-        "PlaybackPositionTicks": 0,
-        "PlayCount": 1,
-        "IsFavorite": false,
-        "Played": true,
-        "Key": "465157",
-        "ItemId": "549e5408cd866e4d9342c6ff762ab2ad"
-      },
-      "Status": "Ended",
-      "AirTime": "03:00",
-      "AirDays": [
-        "Wednesday"
-      ],
-      "ImageBlurHashes": {},
-      "LocationType": "FileSystem",
-      "MediaType": "Unknown",
-      "EndDate": "2025-01-15T23:07:00.0000000Z"
-    },
-    {
       "Name": "Ancient Apocalypse (2022)",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
       "Id": "0546221e71d4c9c54f0e4e970e898b08",
-      "PremiereDate": "2022-11-10T23:00:00.0000000Z",
+      "PremiereDate": "2022-11-11T00:00:00.0000000Z",
       "ChannelId": null,
       "Genres": [
         "Documentary"
@@ -589,6 +292,7 @@
         }
       ],
       "UserData": {
+        "PlayedPercentage": 0,
         "UnplayedItemCount": 1,
         "PlaybackPositionTicks": 0,
         "PlayCount": 0,
@@ -605,48 +309,29 @@
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
       "MediaType": "Unknown",
-      "EndDate": "2024-01-15T23:10:00.0000000Z"
+      "EndDate": "2024-01-16T00:00:00.0000000Z"
     },
     {
-      "Name": "Apartment 7A",
+      "Name": "Andrej Karpathy - Prompts Harness Loops Graphs (2026)",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "d945d0ee6a304cb86eb361595ff9333d",
-      "HasSubtitles": true,
-      "Container": "mkv",
-      "PremiereDate": "2024-09-20T00:00:00.0000000Z",
-      "OfficialRating": "R",
+      "Id": "b09bd4ff29f6c78719fa89929f80a43b",
+      "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+      "PremiereDate": "2026-09-08T16:22:04.0000000Z",
       "ChannelId": null,
-      "Genres": [
-        "Horror",
-        "Thriller"
-      ],
-      "CommunityRating": 6.2,
-      "RunTimeTicks": 63689880000,
-      "ProductionYear": 2024,
-      "ProviderIds": {
-        "Imdb": "tt14371860",
-        "Tmdb": "807339",
-        "TmdbCollection": "264338"
-      },
+      "Genres": [],
+      "RunTimeTicks": 76090880000,
+      "ProductionYear": 2026,
+      "ProviderIds": {},
       "IsFolder": false,
       "Type": "Movie",
-      "GenreItems": [
-        {
-          "Name": "Horror",
-          "Id": "8b9bd9a3eddad02f2b759b4938fdd0b8"
-        },
-        {
-          "Name": "Thriller",
-          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
-        }
-      ],
+      "GenreItems": [],
       "UserData": {
         "PlaybackPositionTicks": 0,
         "PlayCount": 1,
         "IsFavorite": false,
         "Played": true,
-        "Key": "807339",
-        "ItemId": "d945d0ee6a304cb86eb361595ff9333d"
+        "Key": "b09bd4ff-29f6-c787-19fa-89929f80a43b",
+        "ItemId": "b09bd4ff29f6c78719fa89929f80a43b"
       },
       "VideoType": "VideoFile",
       "ImageBlurHashes": {},
@@ -697,18 +382,17 @@
     {
       "Name": "The Apprentice",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "cdf1015e99d2bce7b5cc37b231b74253",
+      "Id": "5abe2d4e28715853d7d9ef2245ecbc7f",
       "HasSubtitles": true,
       "Container": "mkv",
-      "PremiereDate": "2024-10-09T00:00:00.0000000Z",
+      "PremiereDate": "2024-10-08T22:00:00.0000000Z",
       "CriticRating": 83,
       "OfficialRating": "NL-14",
       "ChannelId": null,
       "Genres": [
-        "History",
         "Drama"
       ],
-      "CommunityRating": 6.9,
+      "CommunityRating": 6.834,
       "RunTimeTicks": 73379980000,
       "ProductionYear": 2024,
       "ProviderIds": {
@@ -718,10 +402,6 @@
       "IsFolder": false,
       "Type": "Movie",
       "GenreItems": [
-        {
-          "Name": "History",
-          "Id": "7e6f6b834496507dc07db3b9623caef4"
-        },
         {
           "Name": "Drama",
           "Id": "090eac6e9de4fe1fbc194e5b96691277"
@@ -733,28 +413,29 @@
         "IsFavorite": false,
         "Played": true,
         "Key": "1182047",
-        "ItemId": "cdf1015e99d2bce7b5cc37b231b74253"
+        "ItemId": "5abe2d4e28715853d7d9ef2245ecbc7f"
       },
       "VideoType": "VideoFile",
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
-      "MediaType": "Video"
+      "MediaType": "Video",
+      "OriginalLanguage": "en"
     },
     {
       "Name": "Attack on Titan",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
       "Id": "d9b4602426bd51fb2ee5737ad3396180",
-      "PremiereDate": "2013-04-06T22:00:00.0000000Z",
+      "PremiereDate": "2013-04-07T00:00:00.0000000Z",
       "OfficialRating": "18",
       "ChannelId": null,
       "Genres": [
-        "Horror",
-        "Fantasy",
-        "Drama",
-        "Animation",
-        "Adventure",
         "Action",
-        "Anime"
+        "Adventure",
+        "Animation",
+        "Anime",
+        "Drama",
+        "Fantasy",
+        "Horror"
       ],
       "CommunityRating": 8.3,
       "RunTimeTicks": 15000000000,
@@ -770,35 +451,36 @@
       "Type": "Series",
       "GenreItems": [
         {
-          "Name": "Horror",
-          "Id": "8b9bd9a3eddad02f2b759b4938fdd0b8"
-        },
-        {
-          "Name": "Fantasy",
-          "Id": "a30dcc65be22eb3c21c03f7c1c7a57d1"
-        },
-        {
-          "Name": "Drama",
-          "Id": "090eac6e9de4fe1fbc194e5b96691277"
-        },
-        {
-          "Name": "Animation",
-          "Id": "074229225b7254292f131f9f49f8dcd6"
+          "Name": "Action",
+          "Id": "ce06903d834d2c3417e0889dd4049f3b"
         },
         {
           "Name": "Adventure",
           "Id": "51cec9645b896084d12b259acd05ccb1"
         },
         {
-          "Name": "Action",
-          "Id": "ce06903d834d2c3417e0889dd4049f3b"
+          "Name": "Animation",
+          "Id": "074229225b7254292f131f9f49f8dcd6"
         },
         {
           "Name": "Anime",
           "Id": "f89b4d4d7733020ed2721d8fec37f26c"
+        },
+        {
+          "Name": "Drama",
+          "Id": "090eac6e9de4fe1fbc194e5b96691277"
+        },
+        {
+          "Name": "Fantasy",
+          "Id": "a30dcc65be22eb3c21c03f7c1c7a57d1"
+        },
+        {
+          "Name": "Horror",
+          "Id": "8b9bd9a3eddad02f2b759b4938fdd0b8"
         }
       ],
       "UserData": {
+        "PlayedPercentage": 0,
         "UnplayedItemCount": 1,
         "PlaybackPositionTicks": 0,
         "PlayCount": 0,
@@ -815,7 +497,7 @@
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
       "MediaType": "Unknown",
-      "EndDate": "2023-01-04T23:11:00.0000000Z"
+      "EndDate": "2023-01-05T00:00:00.0000000Z"
     },
     {
       "Name": "Avicii - I'm Tim",
@@ -830,7 +512,7 @@
         "Documentary",
         "Music"
       ],
-      "CommunityRating": 8.103,
+      "CommunityRating": 8.118,
       "RunTimeTicks": 58083200000,
       "ProductionYear": 2024,
       "ProviderIds": {
@@ -865,7 +547,7 @@
     {
       "Name": "Back to Black",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
-      "Id": "cf861b4ae4b3c3ea2b5e21106b984838",
+      "Id": "96ad5738fb600e604fce1034cfaca84b",
       "HasSubtitles": true,
       "Container": "mkv",
       "PremiereDate": "2024-04-10T22:00:00.0000000Z",
@@ -877,8 +559,9 @@
         "History",
         "Drama"
       ],
-      "CommunityRating": 6.675,
+      "CommunityRating": 6.666,
       "RunTimeTicks": 73847110000,
+      "AspectRatio": "",
       "ProductionYear": 2024,
       "ProviderIds": {
         "Imdb": "tt21261712",
@@ -906,7 +589,7 @@
         "IsFavorite": false,
         "Played": false,
         "Key": "998846",
-        "ItemId": "cf861b4ae4b3c3ea2b5e21106b984838"
+        "ItemId": "96ad5738fb600e604fce1034cfaca84b"
       },
       "VideoType": "VideoFile",
       "ImageBlurHashes": {},
@@ -917,13 +600,13 @@
       "Name": "Bad Monkey",
       "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
       "Id": "0e812b162bb7ac70065fb339fc8b8c41",
-      "PremiereDate": "2024-08-13T22:00:00.0000000Z",
+      "PremiereDate": "2024-08-14T00:00:00.0000000Z",
       "OfficialRating": "TV-MA",
       "ChannelId": null,
       "Genres": [
-        "Drama",
-        "Crime",
         "Comedy",
+        "Crime",
+        "Drama",
         "Mystery"
       ],
       "RunTimeTicks": 27600000000,
@@ -938,16 +621,16 @@
       "Type": "Series",
       "GenreItems": [
         {
-          "Name": "Drama",
-          "Id": "090eac6e9de4fe1fbc194e5b96691277"
+          "Name": "Comedy",
+          "Id": "08d31605d366d63a7a924f944b4417f1"
         },
         {
           "Name": "Crime",
           "Id": "83a9dab21914792744c8fb23b9925dc6"
         },
         {
-          "Name": "Comedy",
-          "Id": "08d31605d366d63a7a924f944b4417f1"
+          "Name": "Drama",
+          "Id": "090eac6e9de4fe1fbc194e5b96691277"
         },
         {
           "Name": "Mystery",
@@ -955,6 +638,7 @@
         }
       ],
       "UserData": {
+        "PlayedPercentage": 100,
         "UnplayedItemCount": 0,
         "PlaybackPositionTicks": 0,
         "PlayCount": 1,
@@ -971,6 +655,56 @@
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
       "MediaType": "Unknown"
+    },
+    {
+      "Name": "BASTA",
+      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
+      "Id": "e3c554adffae1c7c3ad53aafd7e50ec1",
+      "PremiereDate": "2026-09-03T00:00:00.0000000Z",
+      "ChannelId": null,
+      "Genres": [
+        "Drama",
+        "Sport"
+      ],
+      "CommunityRating": 4.2,
+      "RunTimeTicks": 30000000000,
+      "ProductionYear": 2026,
+      "ProviderIds": {
+        "AniDB": "17175",
+        "Imdb": "tt43699191",
+        "Tmdb": "324015",
+        "Tvdb": "482038",
+        "TvdbSlug": "482038-basta"
+      },
+      "IsFolder": true,
+      "Type": "Series",
+      "GenreItems": [
+        {
+          "Name": "Drama",
+          "Id": "090eac6e9de4fe1fbc194e5b96691277"
+        },
+        {
+          "Name": "Sport",
+          "Id": "38d1d324295e7b98896184f04eabec7f"
+        }
+      ],
+      "UserData": {
+        "PlayedPercentage": 0,
+        "UnplayedItemCount": 1,
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false,
+        "Key": "482038",
+        "ItemId": "e3c554adffae1c7c3ad53aafd7e50ec1"
+      },
+      "Status": "Continuing",
+      "AirTime": "00:00",
+      "AirDays": [],
+      "ImageBlurHashes": {},
+      "LocationType": "FileSystem",
+      "MediaType": "Unknown",
+      "EndDate": "2022-09-15T00:00:00.0000000Z"
     },
     {
       "Name": "The Beach Boys",
@@ -1007,9 +741,9 @@
       ],
       "UserData": {
         "PlaybackPositionTicks": 0,
-        "PlayCount": 0,
+        "PlayCount": 1,
         "IsFavorite": false,
-        "Played": false,
+        "Played": true,
         "Key": "1265066",
         "ItemId": "e2b85a832a2bfc16881b58d5d276fefc"
       },
@@ -1017,8 +751,264 @@
       "ImageBlurHashes": {},
       "LocationType": "FileSystem",
       "MediaType": "Video"
+    },
+    {
+      "Name": "The Bear",
+      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
+      "Id": "50c6973736180e7e75fabacddb991baa",
+      "PremiereDate": "2022-06-23T00:00:00.0000000Z",
+      "OfficialRating": "TV-MA",
+      "ChannelId": null,
+      "Genres": [
+        "Comedy",
+        "Drama",
+        "Food"
+      ],
+      "CommunityRating": 4.6,
+      "RunTimeTicks": 21000000000,
+      "ProductionYear": 2022,
+      "ProviderIds": {
+        "AniDB": "13794",
+        "Imdb": "tt14452776",
+        "Tmdb": "136315",
+        "Tvdb": "403294",
+        "TvdbSlug": "the-bear"
+      },
+      "IsFolder": true,
+      "Type": "Series",
+      "GenreItems": [
+        {
+          "Name": "Comedy",
+          "Id": "08d31605d366d63a7a924f944b4417f1"
+        },
+        {
+          "Name": "Drama",
+          "Id": "090eac6e9de4fe1fbc194e5b96691277"
+        },
+        {
+          "Name": "Food",
+          "Id": "53d0837f86951fc1d6b47876152ed79e"
+        }
+      ],
+      "UserData": {
+        "PlayedPercentage": 0,
+        "UnplayedItemCount": 1,
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false,
+        "Key": "403294",
+        "ItemId": "50c6973736180e7e75fabacddb991baa"
+      },
+      "Status": "Ended",
+      "AirTime": "00:00",
+      "AirDays": [
+        "Wednesday"
+      ],
+      "ImageBlurHashes": {},
+      "LocationType": "FileSystem",
+      "MediaType": "Unknown",
+      "EndDate": "2026-01-25T00:00:00.0000000Z"
+    },
+    {
+      "Name": "Beastie Boys Story",
+      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
+      "Id": "f7759c3c09b1590a06fdc5458c2e0952",
+      "HasSubtitles": true,
+      "Container": "mkv",
+      "PremiereDate": "2020-04-24T00:00:00.0000000Z",
+      "CriticRating": 94,
+      "OfficialRating": "NL-12",
+      "ChannelId": null,
+      "Genres": [
+        "Music",
+        "Documentary"
+      ],
+      "CommunityRating": 7.7,
+      "RunTimeTicks": 71651200000,
+      "ProductionYear": 2020,
+      "ProviderIds": {
+        "Imdb": "tt11615290",
+        "Tmdb": "664416"
+      },
+      "IsFolder": false,
+      "Type": "Movie",
+      "GenreItems": [
+        {
+          "Name": "Music",
+          "Id": "f67b77276f76b0e5413abcedbe777bbe"
+        },
+        {
+          "Name": "Documentary",
+          "Id": "818912eba0fc399e496b109d438effe9"
+        }
+      ],
+      "UserData": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 1,
+        "IsFavorite": false,
+        "Played": true,
+        "Key": "664416",
+        "ItemId": "f7759c3c09b1590a06fdc5458c2e0952"
+      },
+      "VideoType": "VideoFile",
+      "ImageBlurHashes": {},
+      "LocationType": "FileSystem",
+      "MediaType": "Video"
+    },
+    {
+      "Name": "Beckham",
+      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
+      "Id": "921a8530ebeb4c5ca703d7beef81e42b",
+      "PremiereDate": "2023-10-04T00:00:00.0000000Z",
+      "ChannelId": null,
+      "Genres": [
+        "Documentary",
+        "Mini-Series",
+        "Sport"
+      ],
+      "RunTimeTicks": 43200000000,
+      "ProductionYear": 2023,
+      "ProviderIds": {
+        "Imdb": "tt14524712",
+        "Tmdb": "235345",
+        "Tvdb": "439773",
+        "TvdbSlug": "beckham"
+      },
+      "IsFolder": true,
+      "Type": "Series",
+      "GenreItems": [
+        {
+          "Name": "Documentary",
+          "Id": "818912eba0fc399e496b109d438effe9"
+        },
+        {
+          "Name": "Mini-Series",
+          "Id": "dbf22211466b5038f7a47c1dce71abe7"
+        },
+        {
+          "Name": "Sport",
+          "Id": "38d1d324295e7b98896184f04eabec7f"
+        }
+      ],
+      "UserData": {
+        "PlayedPercentage": 0,
+        "UnplayedItemCount": 1,
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false,
+        "Key": "439773",
+        "ItemId": "921a8530ebeb4c5ca703d7beef81e42b"
+      },
+      "Status": "Ended",
+      "AirTime": "09:00",
+      "AirDays": [
+        "Wednesday"
+      ],
+      "ImageBlurHashes": {},
+      "LocationType": "FileSystem",
+      "MediaType": "Unknown",
+      "EndDate": "2023-01-04T00:00:00.0000000Z"
+    },
+    {
+      "Name": "Big Daddy",
+      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
+      "Id": "41a44d30815b4f22da165436da2fb979",
+      "HasSubtitles": true,
+      "Container": "mkv",
+      "PremiereDate": "1999-06-24T22:00:00.0000000Z",
+      "CriticRating": 39,
+      "OfficialRating": "NL-6",
+      "ChannelId": null,
+      "Genres": [
+        "Comedy",
+        "Drama"
+      ],
+      "CommunityRating": 6.495,
+      "RunTimeTicks": 55846080000,
+      "ProductionYear": 1999,
+      "ProviderIds": {
+        "Imdb": "tt0142342",
+        "Tmdb": "9032"
+      },
+      "IsFolder": false,
+      "Type": "Movie",
+      "GenreItems": [
+        {
+          "Name": "Comedy",
+          "Id": "08d31605d366d63a7a924f944b4417f1"
+        },
+        {
+          "Name": "Drama",
+          "Id": "090eac6e9de4fe1fbc194e5b96691277"
+        }
+      ],
+      "UserData": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 1,
+        "IsFavorite": false,
+        "Played": true,
+        "Key": "9032",
+        "ItemId": "41a44d30815b4f22da165436da2fb979"
+      },
+      "VideoType": "VideoFile",
+      "ImageBlurHashes": {},
+      "LocationType": "FileSystem",
+      "MediaType": "Video"
+    },
+    {
+      "Name": "Black Bag",
+      "ServerId": "03b5e7fd4c8a4de8b4164d4d21b72608",
+      "Id": "caf96039b04cd428e4116cbe4f2b0a3d",
+      "HasSubtitles": true,
+      "Container": "mkv",
+      "PremiereDate": "2025-03-11T23:00:00.0000000Z",
+      "CriticRating": 96,
+      "OfficialRating": "NL-16",
+      "ChannelId": null,
+      "Genres": [
+        "Drama",
+        "Mystery",
+        "Thriller"
+      ],
+      "CommunityRating": 6.334,
+      "RunTimeTicks": 56341240000,
+      "ProductionYear": 2025,
+      "ProviderIds": {
+        "Imdb": "tt30988739",
+        "Tmdb": "1233575"
+      },
+      "IsFolder": false,
+      "Type": "Movie",
+      "GenreItems": [
+        {
+          "Name": "Drama",
+          "Id": "090eac6e9de4fe1fbc194e5b96691277"
+        },
+        {
+          "Name": "Mystery",
+          "Id": "d3a0ead52489743e5a68704142092c71"
+        },
+        {
+          "Name": "Thriller",
+          "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
+        }
+      ],
+      "UserData": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false,
+        "Key": "1233575",
+        "ItemId": "caf96039b04cd428e4116cbe4f2b0a3d"
+      },
+      "VideoType": "VideoFile",
+      "ImageBlurHashes": {},
+      "LocationType": "FileSystem",
+      "MediaType": "Video"
     }
   ],
-  "TotalRecordCount": 292,
+  "TotalRecordCount": 207,
   "StartIndex": 0
 }

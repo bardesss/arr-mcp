@@ -14,12 +14,12 @@
   "images": [
     {
       "coverType": "poster",
-      "url": "/MediaCover/340/poster.jpg?lastWrite=639090695202144206",
+      "url": "/MediaCover/340/poster.jpg?h=3a7ebaf1d8c43ea0bae4",
       "remoteUrl": "https://image.tmdb.org/t/p/original/qctzZ0LmG88k2DGqNMFTUW2wXo2.jpg"
     },
     {
       "coverType": "fanart",
-      "url": "/MediaCover/340/fanart.jpg?lastWrite=639090695202584207",
+      "url": "/MediaCover/340/fanart.jpg?h=8d6d92f173c26945c9c4",
       "remoteUrl": "https://image.tmdb.org/t/p/original/hFtJz4TvoiJJcw2ZOMdhK22aU9P.jpg"
     }
   ],
@@ -58,11 +58,12 @@
     }
   },
   "popularity": 2.505,
-  "lastSearchTime": "2026-04-06T07:26:21Z",
+  "lastSearchTime": "2026-08-23T12:08:17Z",
   "statistics": {
     "movieFileCount": 0,
     "sizeOnDisk": 0,
-    "releaseGroups": []
+    "releaseGroups": [],
+    "movieFileQualities": []
   },
   "id": 340
 }

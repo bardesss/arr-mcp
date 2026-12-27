@@ -51,98 +51,98 @@
       "time": "2023-11-14T22:07:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 7",
+      "message": "Fixture message 1",
       "id": 14
     },
     {
       "time": "2023-11-14T22:06:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 8",
+      "message": "Fixture message 2",
       "id": 13
     },
     {
       "time": "2023-11-14T22:05:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 2",
+      "message": "Fixture message 4",
       "id": 12
     },
     {
       "time": "2023-11-14T22:04:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 1",
+      "message": "Fixture message 3",
       "id": 11
     },
     {
       "time": "2023-11-14T22:03:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 3",
+      "message": "Fixture message 6",
       "id": 10
     },
     {
       "time": "2023-11-14T22:02:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 4",
+      "message": "Fixture message 5",
       "id": 9
     },
     {
       "time": "2023-11-14T22:01:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 9",
+      "message": "Fixture message 7",
       "id": 8
     },
     {
       "time": "2023-11-14T22:00:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 10",
+      "message": "Fixture message 8",
       "id": 7
     },
     {
       "time": "2023-11-14T21:59:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 11",
+      "message": "Fixture message 9",
       "id": 6
     },
     {
       "time": "2023-11-14T21:58:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 12",
+      "message": "Fixture message 10",
       "id": 5
     },
     {
       "time": "2023-11-14T21:57:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 13",
+      "message": "Fixture message 2",
       "id": 4
     },
     {
       "time": "2023-11-14T21:56:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 14",
+      "message": "Fixture message 1",
       "id": 3
     },
     {
       "time": "2023-11-14T21:55:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 15",
+      "message": "Fixture message 6",
       "id": 2
     },
     {
       "time": "2023-11-14T21:54:20Z",
       "level": "info",
       "logger": "ReleaseSearchService",
-      "message": "Fixture message 16",
+      "message": "Fixture message 5",
       "id": 1
     }
   ]

@@ -1261,7 +1261,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
             }
         ]
     },
-    // No vendored spec: Dispatcharr serves its OpenAPI at runtime only. These fixtures are its live 0.33.0 answers.
+    // No vendored spec: Dispatcharr serves its OpenAPI at runtime only. These fixtures are its live 0.35.1 answers.
     dispatcharr: {
         dependencies: [
             { path: '/api/core/version/', fixture: 'test/fixtures/dispatcharr/version.json', fields: ['version'] },

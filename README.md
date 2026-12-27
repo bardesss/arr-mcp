@@ -106,7 +106,9 @@ services:
     image: ghcr.io/bardesss/arr-mcp:latest
     container_name: arr-mcp
     ports:
-      - 6060:6060
+      # This machine only, until you have claimed it (step 2). Then change it
+      # to 6060:6060 to reach it from the rest of your network.
+      - 127.0.0.1:6060:6060
     volumes:
       - ./config:/config
     environment:
@@ -116,8 +118,13 @@ services:
     restart: unless-stopped
 ```
 
-**1. Open `http://<host>:6060`**: the bare host, no path. Nothing to read out
-of the container log.
+`latest` is fine for most homelabs; [Which image tag](#which-image-tag) covers
+`:2` and the others.
+
+**1. Open `http://localhost:6060`** on the machine running Docker: the bare
+host, no path. Nothing to read out of the container log. If that machine has no
+browser, run `ssh -L 6060:127.0.0.1:6060 <user>@<host>` on your own computer and
+open the same address there. On Unraid and Proxmox, open `http://<host>:6060`.
 
 **2. Claim it.** The first page is a setup form rather than a sign-in: choose a
 username and a password of at least 12 characters.
@@ -162,9 +169,21 @@ back rather than a refusal for not also naming `text/event-stream`. A client
 that accepts a stream still gets one. Even a refusal is JSON, so a plain `curl`
 works as-is.
 
-Image tags are `X.Y.Z`, `X.Y`, `X` and `latest`, plus `main` for bleeding edge.
-Pin a major (`:2`) and no tool or parameter you rely on goes away; pin a minor
-(`:2.0`) if you would rather approve each new tool surface yourself. Images are published for **amd64 and arm64**, so a Raspberry Pi or an
+### Which image tag
+
+| Tag | What a pull gets you | Pick it when |
+|---|---|---|
+| `latest` | The newest release, including the next major | You want new features without editing the compose file. The examples use this |
+| `:2` | The newest 2.x release, never 3.0 | You update automatically and want no tool or parameter you rely on to go away |
+| `:2.11` | Fixes to 2.11 only | You would rather approve each new tool surface yourself |
+| `:2.11.4` | That release only | You need to stay on, or go back to, one version |
+| `main` | The latest commit, released or not | You are testing a change |
+
+Restarting the container does not update it. A new version arrives when you pull
+one, or when a tool such as Watchtower does it for you. On `latest`, read the
+[changelog](CHANGELOG.md) before moving to a new major.
+
+Images are published for **amd64 and arm64**, so a Raspberry Pi or an
 ARM NAS runs the same build as everything else.
 
 ## What you can ask it
@@ -285,12 +304,12 @@ and **I cannot test a service I do not run**, so the second bar is that you test
 it against your own live instance and the PR says what you tested and against
 which version.
 
-**One adapter remains unverified: qBittorrent.** The maintainer runs neither
-Plex, qBittorrent nor NZBGet, so testing means running a build against your own
-server and reporting what worked. Plex and NZBGet have been verified live by
-volunteers and contributors; [qBittorrent](../../issues/147) still waits on
-that kind of report. [The design behind Plex, and what else is on the
-list](CONTRIBUTING.md#what-would-be-accepted-today).
+**Ten of the twenty-four services depend on contributors for testing**, because I
+do not run them: [who tests which service, and on which
+version](CONTRIBUTING.md#who-tests-which-service). qBittorrent needs it most:
+only its login and health have been confirmed on a real server
+([#147](../../issues/147)). If you run one of the ten, a report of what worked
+is a contribution too.
 
 **AI-assisted contributions are welcome**, held to the same bar and no other;
 arr-mcp is itself built with a coding agent. Point yours at

@@ -142,6 +142,19 @@ export const SECRET_KEY =
     /^(api_?key|apikey|token|access_?token|auth_?token|password|passwd|secret|nzb_?key|session[-_]?id)$/i;
 
 /**
+ * A credential in a URL's query string, plain or percent-encoded inside another
+ * URL, once or more. Covers every name `SECRET_KEY` does. An indexer's key is in no config here, so the exact-value pass cannot
+ * know it, and the field holding the URL is just called `url`. `r` is the
+ * Newznab RSS key, matched only when long, since a one-letter name means other
+ * things elsewhere.
+ */
+const SECRET_PARAM =
+    /((?:[?&;]|%(?:25)*(?:3F|26))(?:[a-z_-]*(?:api[-_]?key|token|password|passwd|secret)|passkey|torrent_pass|rss_?key|auth_?key|nzb_?key|session[-_]?id|r(?=(?:=|%(?:25)*3D)[a-z0-9]{16}))(?:=|%(?:25)*3D))((?:(?!%(?:25)*26)[^&"'\s<>#])+)/gi;
+
+/** Every credential value `SECRET_PARAM` finds that is not already redacted. */
+export const secretParams = (text: string): string[] => [...text.matchAll(SECRET_PARAM)].map(m => m[2]!).filter(v => v !== REDACTED);
+
+/**
  * Private and loopback IPv4 literals, for addresses a service reports about
  * *itself* rather than ones we configured. Restricted to RFC1918, loopback and
  * link-local on purpose: a blanket IPv4 pattern would rewrite version strings,
@@ -181,14 +194,17 @@ export const PRIVATE_IPV4 =
 export const PRIVATE_IPV6 =
     /(?<![0-9a-fA-F:])(?:::1|(?:fe[89ab][0-9a-fA-F]|f[cd][0-9a-fA-F]{2})(?::[0-9a-fA-F]{0,4}){1,7})(?![0-9a-fA-F:])/gi;
 
-/** Secrets by exact value, configured hosts by authority position, then
- *  private IPv4 literals by shape, recursively, so a nested credential
+/** Secrets by exact value, configured hosts by authority position, credentials
+ *  in a query string by name, then private IPv4 literals by shape, recursively, so a nested credential
  *  cannot survive. */
 export function redact(node: unknown, secrets: string[], hosts: string[]): unknown {
     if (typeof node === 'string') {
         const withoutSecrets = secrets.reduce((acc, secret) => acc.split(secret).join(REDACTED), node);
         const withoutHosts = redactAuthorities(withoutSecrets, hosts, ANONYMOUS_HOST);
-        return withoutHosts.replace(PRIVATE_IPV4, '192.0.2.10').replace(PRIVATE_IPV6, '2001:db8::a');
+        return withoutHosts
+            .replace(SECRET_PARAM, `$1${REDACTED}`)
+            .replace(PRIVATE_IPV4, '192.0.2.10')
+            .replace(PRIVATE_IPV6, '2001:db8::a');
     }
     if (Array.isArray(node)) return node.map(v => redact(v, secrets, hosts));
     if (node !== null && typeof node === 'object') {

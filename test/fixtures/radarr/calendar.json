@@ -1,7 +1,7 @@
 [
   {
-    "title": "Ice Cream Man",
-    "originalTitle": "Ice Cream Man",
+    "title": "Matchbox the Movie",
+    "originalTitle": "Matchbox the Movie",
     "originalLanguage": {
       "id": 1,
       "name": "English"
@@ -9,100 +9,2484 @@
     "alternateTitles": [
       {
         "sourceType": "tmdb",
-        "movieMetadataId": 1445,
-        "title": "Eli Roth's Ice Cream Man",
-        "id": 9320
+        "movieMetadataId": 1700,
+        "title": "매치박스: 더 무비",
+        "id": 10396
       },
       {
         "sourceType": "tmdb",
-        "movieMetadataId": 1445,
-        "title": "O Sorveteiro",
-        "id": 9573
+        "movieMetadataId": 1700,
+        "title": "Matchbox",
+        "id": 10400
       },
       {
         "sourceType": "tmdb",
-        "movieMetadataId": 1445,
-        "title": "El Heladero, Dulce Sabor A Muerte",
-        "id": 9585
+        "movieMetadataId": 1700,
+        "title": "Мэтчбокс",
+        "id": 10445
       },
       {
         "sourceType": "tmdb",
-        "movieMetadataId": 1445,
-        "title": "Zmrzlinář",
-        "id": 9675
-      },
-      {
-        "sourceType": "tmdb",
-        "movieMetadataId": 1445,
-        "title": "หวานเย็น เข็นมาเชือด",
-        "id": 9871
+        "movieMetadataId": 1700,
+        "title": "火柴盒大电影",
+        "id": 10687
       }
     ],
     "secondaryYearSourceId": 0,
-    "sortTitle": "ice cream man",
-    "sizeOnDisk": 0,
-    "status": "inCinemas",
-    "overview": "Een idyllisch zomerdorp ontspoort wanneer een sinistere ijscoman kinderen traktaties geeft met bloederige gevolgen.",
-    "inCinemas": "2026-08-05T00:00:00Z",
-    "releaseDate": "2026-08-05T00:00:00Z",
+    "sortTitle": "matchbox the movie",
+    "sizeOnDisk": 23973777751,
+    "status": "released",
+    "overview": "When a group of former childhood friends reconnect, their reunion takes a wild turn as they stumble upon a dangerous international plot—and must save the world.",
+    "digitalRelease": "2026-10-08T00:00:00Z",
+    "releaseDate": "2026-10-08T00:00:00Z",
     "images": [
       {
         "coverType": "poster",
-        "remoteUrl": "https://image.tmdb.org/t/p/original/c987gxFjXqYOxZEZKcTkS1ONTWH.jpg"
+        "remoteUrl": "https://image.tmdb.org/t/p/original/aHhHRz6nOpwkqJs5ASeRGAdK2dt.jpg"
       },
       {
         "coverType": "fanart",
-        "remoteUrl": "https://image.tmdb.org/t/p/original/75pK9Dj1CheZFItgld9TVvb2P4x.jpg"
+        "remoteUrl": "https://image.tmdb.org/t/p/original/jdJsnhHfkIi3J7jwfiCFT4gXNx5.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/m68Dkn7fNnhgsvV9VhzxfLFbQMe.png"
       }
     ],
-    "website": "https://www.iconicreleasing.com/events/ice-cream-man/",
+    "website": "https://tv.apple.com/movie/umc.cmc.31qa8j1tn2cnpyk3fx43w928d",
     "year": 2026,
-    "youTubeTrailerId": "BjtVXWa3tWI",
-    "studio": "The Horror Section",
-    "path": "/storage/movies/Ice Cream Man (2026) [tmdbid-1477712]",
+    "youTubeTrailerId": "7xfqITrMDcI",
+    "studio": "Mattel Studios",
+    "path": "/storage/movies/Matchbox the Movie (2026) {tmdb-1148365}",
     "qualityProfileId": 8,
-    "hasFile": false,
-    "movieFileId": 0,
+    "hasFile": true,
+    "movieFileId": 2410,
     "monitored": true,
     "minimumAvailability": "announced",
     "isAvailable": true,
-    "folderName": "/storage/movies/Ice Cream Man (2026) [tmdbid-1477712]",
-    "runtime": 86,
-    "cleanTitle": "icecreamman",
-    "imdbId": "tt36893729",
-    "tmdbId": 1477712,
-    "titleSlug": "1477712",
-    "certification": "NR",
+    "folderName": "/storage/movies/Matchbox the Movie (2026) {tmdb-1148365}",
+    "runtime": 127,
+    "cleanTitle": "matchboxmovie",
+    "imdbId": "tt28498219",
+    "tmdbId": 1148365,
+    "titleSlug": "1148365",
+    "certification": "PG-13",
     "genres": [
-      "Horror",
-      "Thriller",
-      "Comedy"
+      "Action",
+      "Comedy",
+      "Adventure"
     ],
     "keywords": [
-      "gore",
-      "ice cream",
-      "ice cream man  ",
-      "murder",
-      "serial killer",
-      "summer",
-      "town"
+      "absurd",
+      "based on toy",
+      "cars",
+      "childhood friends",
+      "cia agent",
+      "friends reunion",
+      "friendship",
+      "reunion",
+      "save the world",
+      "undercover agent"
     ],
     "tags": [],
-    "added": "2026-01-18T18:57:21Z",
+    "added": "2026-10-09T21:38:43Z",
     "ratings": {
+      "imdb": {
+        "votes": 16918,
+        "value": 5.6,
+        "type": "user"
+      },
       "tmdb": {
-        "votes": 5,
-        "value": 3.2,
+        "votes": 738,
+        "value": 7.373,
         "type": "user"
       }
     },
-    "popularity": 23.0792,
-    "lastSearchTime": "2026-07-04T05:34:44Z",
-    "statistics": {
-      "movieFileCount": 0,
-      "sizeOnDisk": 0,
-      "releaseGroups": []
+    "movieFile": {
+      "movieId": 1729,
+      "relativePath": "Matchbox the Movie (2026) {tmdb-1148365} [ATVP][WEBDL-2160p][DV HDR10Plus][EAC3 Atmos 5.1][h265]-Kitsune.mkv",
+      "path": "/storage/movies/Matchbox the Movie (2026) {tmdb-1148365}/Matchbox the Movie (2026) {tmdb-1148365} [ATVP][WEBDL-2160p][DV HDR10Plus][EAC3 Atmos 5.1][h265]-Kitsune.mkv",
+      "size": 23973777751,
+      "dateAdded": "2026-10-09T21:49:00Z",
+      "sceneName": "Matchbox.The.Movie.2026.2160p.ATVP.WEB-DL.DDP5.1.Atmos.DV.HDR10Plus.H.265-Kitsune",
+      "releaseGroup": "Kitsune",
+      "edition": "",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 22,
+          "name": "ATVP"
+        },
+        {
+          "id": 141,
+          "name": "Dolby Atmos"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 126,
+          "name": "HDR10+"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 236,
+          "name": "WEB-DL MoVie Tier 3"
+        },
+        {
+          "id": 104,
+          "name": "WEB-DL Tier 2"
+        }
+      ],
+      "customFormatScore": 928060,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitrate": 768000,
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3 Atmos",
+        "audioLanguages": "eng",
+        "audioStreamCount": 1,
+        "videoBitDepth": 10,
+        "videoBitrate": 24569100,
+        "videoCodec": "h265",
+        "videoFps": 23.976,
+        "videoDynamicRange": "HDR",
+        "videoDynamicRangeType": "DV HDR10Plus",
+        "resolution": "3840x1608",
+        "runTime": "2:06:07",
+        "scanType": "Progressive",
+        "subtitles": "eng/eng/ara/bul/chi/chi/cze/dan/ger/gre/spa/spa/est/fin/fre/fre/heb/hin/hun/ind/ita/jpn/kor/lit/lav/may/dut/nor/pol/por/por/rum/rus/slo/slv/swe/tam/tel/tha/tur/ukr/vie/chi",
+        "audioStreams": [
+          {
+            "codec": "EAC3 Atmos",
+            "profile": "Dolby Digital Plus + Dolby Atmos",
+            "bitrate": 768000,
+            "channels": 5.1,
+            "channelPositions": "5.1(side)",
+            "language": "eng"
+          }
+        ],
+        "subtitleStreams": [
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "title": "SDH",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ara"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "bul"
+          },
+          {
+            "format": "subrip",
+            "title": "Simplified",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          },
+          {
+            "format": "subrip",
+            "title": "Traditional",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cze"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dan"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ger"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "gre"
+          },
+          {
+            "format": "subrip",
+            "title": "Latin American",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "title": "Castilian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "est"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fin"
+          },
+          {
+            "format": "subrip",
+            "title": "Canadian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fre"
+          },
+          {
+            "format": "subrip",
+            "title": "Parisian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fre"
+          },
+          {
+            "format": "subrip",
+            "title": "Apartheid State",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "heb"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hin"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hun"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ind"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ita"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "jpn"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "kor"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "lit"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "lav"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "may"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dut"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "nor"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "pol"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "title": "Brazilian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rum"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rus"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "slo"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "slv"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "swe"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tam"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tel"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tha"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tur"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ukr"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "vie"
+          },
+          {
+            "format": "subrip",
+            "title": "Traditional",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          }
+        ]
+      },
+      "originalFilePath": "Matchbox.The.Movie.2026.2160p.ATVP.WEB-DL.DDP5.1.Atmos.DV.HDR10Plus.H.265-Kitsune/Matchbox.The.Movie.2026.2160p.ATVP.WEB-DL.DDP5.1.Atmos.DV.HDR10Plus.H.265-Kitsune.mkv",
+      "qualityCutoffNotMet": false,
+      "id": 2410
     },
-    "id": 1547
+    "popularity": 11.4604,
+    "lastSearchTime": "2026-10-09T21:38:45Z",
+    "statistics": {
+      "movieFileCount": 1,
+      "sizeOnDisk": 23973777751,
+      "releaseGroups": [
+        "Kitsune"
+      ],
+      "movieFileQualities": [
+        {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        }
+      ]
+    },
+    "id": 1729
+  },
+  {
+    "title": "A Story of Derry",
+    "originalTitle": "A Story of Derry",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "IT: Welcome to Derry - A Story of Derry",
+        "id": 10496
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "Una Historia de Derry",
+        "id": 10497
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "小丑回魂：歡迎來到德里鎮：德里鎮的故事",
+        "id": 10501
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "牠：歡迎來到德利鎮：德利鎮故事",
+        "id": 10502
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "История Дерри",
+        "id": 10506
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "Добро пожаловать в Дерри: История Дерри",
+        "id": 10507
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "La Légende de Derry",
+        "id": 10508
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "Uma História de Derry",
+        "id": 10513
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "IT: Uma História de Derry",
+        "id": 10514
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1718,
+        "title": "Оно: Добро пожаловать в Дерри. История Дерри",
+        "id": 10525
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "story of derry",
+    "sizeOnDisk": 4422645509,
+    "status": "released",
+    "overview": "Hundreds of years before Pennywise, three youngsters venture into the Western Wood...where they encounter a terrifying ancient spirit.",
+    "digitalRelease": "2026-10-31T00:00:00Z",
+    "releaseDate": "2026-10-31T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/4PtzGcegF5Po1NmDAW9IklyvAUh.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/z26LxXDMmAIzKr06FPDudCJyvsM.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/cujdalUVXeFNfgGpzk3kdNF4DMQ.png"
+      }
+    ],
+    "website": "https://www.hbo.com/content/movies/a-story-of-derry",
+    "year": 2026,
+    "youTubeTrailerId": "TJd_joWmO8A",
+    "studio": "Rideback",
+    "path": "/storage/movies/A Story of Derry (2026) {tmdb-1813355}",
+    "qualityProfileId": 8,
+    "hasFile": true,
+    "movieFileId": 2434,
+    "monitored": true,
+    "minimumAvailability": "announced",
+    "isAvailable": true,
+    "folderName": "/storage/movies/A Story of Derry (2026) {tmdb-1813355}",
+    "runtime": 28,
+    "cleanTitle": "astoryderry",
+    "imdbId": "tt50389959",
+    "tmdbId": 1813355,
+    "titleSlug": "1813355",
+    "certification": "R",
+    "genres": [
+      "Horror",
+      "Drama",
+      "Mystery"
+    ],
+    "keywords": [
+      "based on novel or book",
+      "cannibal",
+      "excited",
+      "forest",
+      "hunting",
+      "monster",
+      "prequel",
+      "tribe"
+    ],
+    "tags": [],
+    "added": "2026-11-01T08:29:19Z",
+    "ratings": {
+      "imdb": {
+        "votes": 3060,
+        "value": 6.5,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 178,
+        "value": 6.646,
+        "type": "user"
+      }
+    },
+    "movieFile": {
+      "movieId": 1743,
+      "relativePath": "A Story of Derry (2026) {tmdb-1813355} [HMAX][WEBDL-2160p][DV HDR10][EAC3 Atmos 5.1][h265]-SADiE.mkv",
+      "path": "/storage/movies/A Story of Derry (2026) {tmdb-1813355}/A Story of Derry (2026) {tmdb-1813355} [HMAX][WEBDL-2160p][DV HDR10][EAC3 Atmos 5.1][h265]-SADiE.mkv",
+      "size": 4422645509,
+      "dateAdded": "2026-11-01T08:32:00Z",
+      "sceneName": "IT.Welcome.to.Derry.A.Story.of.Derry.2026.2160p.HMAX.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-SADiE",
+      "releaseGroup": "SADiE",
+      "edition": "",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 141,
+          "name": "Dolby Atmos"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 76,
+          "name": "HDR"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 129,
+          "name": "HMAX"
+        }
+      ],
+      "customFormatScore": 927000,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitrate": 640000,
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3 Atmos",
+        "audioLanguages": "eng",
+        "audioStreamCount": 1,
+        "videoBitDepth": 10,
+        "videoBitrate": 19642314,
+        "videoCodec": "h265",
+        "videoFps": 23.976,
+        "videoDynamicRange": "HDR",
+        "videoDynamicRangeType": "DV HDR10",
+        "resolution": "3840x2160",
+        "runTime": "29:03",
+        "scanType": "Progressive",
+        "subtitles": "eng/bul/cat/cze/dan/ger/gre/spa/spa/est/fin/fre/heb/hrv/hun/ind/ice/ita/jpn/lit/lav/mac/may/nor/dut/pol/por/por/rum/slo/slv/srp/swe/tha/tur/chi/chi/chi",
+        "audioStreams": [
+          {
+            "codec": "EAC3 Atmos",
+            "profile": "Dolby Digital Plus + Dolby Atmos",
+            "bitrate": 640000,
+            "channels": 5.1,
+            "channelPositions": "5.1(side)",
+            "language": "eng"
+          }
+        ],
+        "subtitleStreams": [
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "bul"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cat"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cze"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dan"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ger"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "gre"
+          },
+          {
+            "format": "subrip",
+            "title": "Latin American",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "est"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fin"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fre"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "heb"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hrv"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hun"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ind"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ice"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ita"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "jpn"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "lit"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "lav"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "mac"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "may"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "nor"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dut"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "pol"
+          },
+          {
+            "format": "subrip",
+            "title": "Brazilian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rum"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "slo"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "slv"
+          },
+          {
+            "format": "subrip",
+            "title": "Latin",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "srp"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "swe"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tha"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tur"
+          },
+          {
+            "format": "subrip",
+            "title": "Simplified, Singapore",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          },
+          {
+            "format": "subrip",
+            "title": "Traditional, Hong Kong",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          },
+          {
+            "format": "subrip",
+            "title": "Traditional, Taiwan",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          }
+        ]
+      },
+      "originalFilePath": "IT.Welcome.to.Derry.A.Story.of.Derry.2026.2160p.HMAX.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-SADiE/IT.Welcome.to.Derry.A.Story.of.Derry.2026.2160p.HMAX.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-SADiE.mkv",
+      "qualityCutoffNotMet": false,
+      "id": 2434
+    },
+    "popularity": 13.3967,
+    "lastSearchTime": "2026-11-01T08:29:47Z",
+    "statistics": {
+      "movieFileCount": 1,
+      "sizeOnDisk": 4422645509,
+      "releaseGroups": [
+        "SADiE"
+      ],
+      "movieFileQualities": [
+        {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        }
+      ]
+    },
+    "id": 1743
+  },
+  {
+    "title": "KPop Demon Hunters",
+    "originalTitle": "KPop Demon Hunters",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "K-POP：猎魔女团",
+        "id": 8469
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "KPop Demon Hunters A Sing-Along Event",
+        "id": 8470
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "KPop Demon Hunters Sing Along",
+        "id": 8471
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "Kpop: Şeytan Ovçuları",
+        "id": 8472
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "Guerreiras do K-Pop: Para Cantar Junto",
+        "id": 8473
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "Canta con Las guerreras k-pop",
+        "id": 8474
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "As guerreiras K-Pop",
+        "id": 10192
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1385,
+        "title": "ⴽⵉⴱⵓⴱ ⵜⵉⵏⴳⵎⴰⵔⵉⵏ ⵏ ⵉⴷⴰⵢⵎⵓⵏⵏ",
+        "id": 10193
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "kpop demon hunters",
+    "sizeOnDisk": 7685841603,
+    "status": "released",
+    "overview": "When K-pop superstars Rumi, Mira and Zoey aren't selling out stadiums, they're using their secret powers to protect their fans from supernatural threats.",
+    "inCinemas": "2025-08-23T00:00:00Z",
+    "physicalRelease": "2026-11-03T00:00:00Z",
+    "digitalRelease": "2025-06-19T00:00:00Z",
+    "releaseDate": "2025-06-19T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/zT7Lhw3BhJbMkRqm9Zlx2YGMsY0.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/w3Bi0wygeFQctn6AqFTwhGNXRwL.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/mzHotrzOHHvGN4B8fyVQ55h7Z25.png"
+      }
+    ],
+    "website": "https://www.netflix.com/title/81498621",
+    "year": 2025,
+    "youTubeTrailerId": "AzCAwdp1uIQ",
+    "studio": "Sony Pictures Animation",
+    "path": "/storage/movies/KPop Demon Hunters (2025) [tmdbid-803796]",
+    "qualityProfileId": 8,
+    "hasFile": true,
+    "movieFileId": 2335,
+    "monitored": true,
+    "minimumAvailability": "announced",
+    "isAvailable": true,
+    "folderName": "/storage/movies/KPop Demon Hunters (2025) [tmdbid-803796]",
+    "runtime": 96,
+    "cleanTitle": "kpopdemonhunters",
+    "imdbId": "tt14205554",
+    "tmdbId": 803796,
+    "titleSlug": "803796",
+    "certification": "PG",
+    "genres": [
+      "Fantasy",
+      "Music",
+      "Comedy",
+      "Animation"
+    ],
+    "keywords": [
+      "3d animation",
+      "action comedy",
+      "animesque",
+      "boy band",
+      "chibi",
+      "demon",
+      "demon hunter",
+      "double life",
+      "duringcreditsstinger",
+      "fandom",
+      "female friendship",
+      "female protagonist",
+      "found family",
+      "girl group",
+      "girl power",
+      "half demon",
+      "hidden secret",
+      "k-pop",
+      "k-pop group",
+      "korean",
+      "loyalty",
+      "musical",
+      "ramen noodles",
+      "save the world",
+      "self-doubt",
+      "self-redemption",
+      "sing-along",
+      "south korea",
+      "supernatural",
+      "trio"
+    ],
+    "tags": [
+      3
+    ],
+    "added": "2025-12-04T12:43:15Z",
+    "ratings": {
+      "imdb": {
+        "votes": 147897,
+        "value": 7.4,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 3468,
+        "value": 7.9,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 77,
+        "type": "user"
+      },
+      "rottenTomatoes": {
+        "votes": 0,
+        "value": 92,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 19822,
+        "value": 8.24231,
+        "type": "user"
+      }
+    },
+    "movieFile": {
+      "movieId": 1497,
+      "relativePath": "KPop Demon Hunters (2025) [imdbid-tt14205554] - [WEBDL-2160p][EAC3 Atmos 5.1][DV HDR10][h265]-Kitsune.mkv",
+      "path": "/storage/movies/KPop Demon Hunters (2025) [tmdbid-803796]/KPop Demon Hunters (2025) [imdbid-tt14205554] - [WEBDL-2160p][EAC3 Atmos 5.1][DV HDR10][h265]-Kitsune.mkv",
+      "size": 7685841603,
+      "dateAdded": "2026-08-02T13:33:00Z",
+      "sceneName": "KPop.Demon.Hunters.2025.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-Kitsune",
+      "releaseGroup": "Kitsune",
+      "edition": "",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 141,
+          "name": "Dolby Atmos"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 76,
+          "name": "HDR"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 56,
+          "name": "NF"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 236,
+          "name": "WEB-DL MoVie Tier 3"
+        },
+        {
+          "id": 104,
+          "name": "WEB-DL Tier 2"
+        }
+      ],
+      "customFormatScore": 926060,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitrate": 768000,
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3 Atmos",
+        "audioLanguages": "eng",
+        "audioStreamCount": 1,
+        "videoBitDepth": 10,
+        "videoBitrate": 9490932,
+        "videoCodec": "h265",
+        "videoFps": 23.976,
+        "videoDynamicRange": "HDR",
+        "videoDynamicRangeType": "DV HDR10",
+        "resolution": "3840x2160",
+        "runTime": "1:39:49",
+        "scanType": "Progressive",
+        "subtitles": "eng/eng/eng/ara/cat/cze/dan/ger/gre/spa/spa/baq/fin/fil/fre/glg/hrv/hun/ind/ita/jpn/kor/may/nob/dut/pol/por/por/rum/rus/swe/tha/tur/ukr/vie/chi/chi",
+        "audioStreams": [
+          {
+            "codec": "EAC3 Atmos",
+            "profile": "Dolby Digital Plus + Dolby Atmos",
+            "bitrate": 768000,
+            "channels": 5.1,
+            "channelPositions": "5.1(side)",
+            "language": "eng"
+          }
+        ],
+        "subtitleStreams": [
+          {
+            "format": "subrip",
+            "title": "Forced",
+            "forced": true,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "title": "SDH",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ara"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cat"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cze"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dan"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ger"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "gre"
+          },
+          {
+            "format": "subrip",
+            "title": "Latin American",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "title": "Castilian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "baq"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fin"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fil"
+          },
+          {
+            "format": "subrip",
+            "title": "Parisian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fre"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "glg"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hrv"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hun"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ind"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ita"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "jpn"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "kor"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "may"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "nob"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dut"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "pol"
+          },
+          {
+            "format": "subrip",
+            "title": "Brazilian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "title": "Iberian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rum"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rus"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "swe"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tha"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tur"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ukr"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "vie"
+          },
+          {
+            "format": "subrip",
+            "title": "Simplified",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          },
+          {
+            "format": "subrip",
+            "title": "Traditional",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          }
+        ]
+      },
+      "originalFilePath": "KPop.Demon.Hunters.2025.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-Kitsune/KPop.Demon.Hunters.2025.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-Kitsune.mkv",
+      "qualityCutoffNotMet": false,
+      "id": 2335
+    },
+    "collection": {
+      "title": "KPop Demon Hunters Collection",
+      "tmdbId": 1738564
+    },
+    "popularity": 21.2665,
+    "lastSearchTime": "2026-04-06T07:39:43Z",
+    "statistics": {
+      "movieFileCount": 1,
+      "sizeOnDisk": 7685841603,
+      "releaseGroups": [
+        "Kitsune"
+      ],
+      "movieFileQualities": [
+        {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        }
+      ]
+    },
+    "id": 1497
+  },
+  {
+    "title": "Masters of the Universe",
+    "originalTitle": "Masters of the Universe",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "MOTU",
+        "id": 9640
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "นักรบเจ้าจักรวาล",
+        "id": 9641
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "AMOS DEL UNIVERSO",
+        "id": 9642
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "마스터즈 오브 더 유니버스",
+        "id": 9643
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "He-Man and the masters of the universe",
+        "id": 9672
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "He-Man y los amos del universo",
+        "id": 9676
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "أسياد الكون",
+        "id": 9700
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "Mestres do Universo",
+        "id": 9717
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "He-Man y Los Maestros del Universo",
+        "id": 9872
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "Penguasa Alam Semesta",
+        "id": 9909
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1593,
+        "title": "Kainatın Ustaları",
+        "id": 10604
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "masters of the universe",
+    "sizeOnDisk": 20967353125,
+    "status": "released",
+    "overview": "After being separated for 15 years, the Sword of Power leads Prince Adam back to Eternia, where he discovers his home shattered under the fiendish rule of Skeletor. To save his family and his world, Adam must join forces with his closest allies, Teela and Duncan/Man-At-Arms, and embrace his true destiny as He-Man — the most powerful man in the universe.",
+    "inCinemas": "2026-06-03T00:00:00Z",
+    "physicalRelease": "2026-10-20T00:00:00Z",
+    "digitalRelease": "2026-07-21T00:00:00Z",
+    "releaseDate": "2026-07-21T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/oRuyGUHdoaQxWP3SDfafGkStxTC.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/piV2OnzTZCyGBP9JCjlHIgKGlfo.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/aBS0RzFsuKbg7npGADgFEl8bKt2.png"
+      }
+    ],
+    "website": "https://www.amazon.com/salp/motu?hhf=",
+    "year": 2026,
+    "youTubeTrailerId": "rJSmz-zhDxE",
+    "studio": "Escape Artists",
+    "path": "/storage/movies/Masters of the Universe (2026) [tmdbid-454639]",
+    "qualityProfileId": 8,
+    "hasFile": true,
+    "movieFileId": 2318,
+    "monitored": true,
+    "minimumAvailability": "released",
+    "isAvailable": true,
+    "folderName": "/storage/movies/Masters of the Universe (2026) [tmdbid-454639]",
+    "runtime": 141,
+    "cleanTitle": "mastersuniverse",
+    "imdbId": "tt0427340",
+    "tmdbId": 454639,
+    "titleSlug": "454639",
+    "certification": "PG-13",
+    "genres": [
+      "Action",
+      "Fantasy",
+      "Science Fiction"
+    ],
+    "keywords": [
+      "aftercreditsstinger",
+      "alien planet",
+      "based on toy",
+      "based on tv series",
+      "duringcreditsstinger",
+      "father daughter relationship",
+      "father son conflict",
+      "nostalgia",
+      "reboot",
+      "science fantasy",
+      "skeleton",
+      "super power",
+      "superhero",
+      "sword and planet",
+      "sword and sorcery",
+      "warrior"
+    ],
+    "tags": [],
+    "added": "2026-05-26T08:04:23Z",
+    "ratings": {
+      "imdb": {
+        "votes": 139318,
+        "value": 6.4,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 2460,
+        "value": 7,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 52,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 3780,
+        "value": 7.25847,
+        "type": "user"
+      }
+    },
+    "movieFile": {
+      "movieId": 1643,
+      "relativePath": "Masters of the Universe (2026) [imdbid-tt0427340] - [WEBDL-2160p][EAC3 Atmos 5.1][DV HDR10Plus][h265]-FLUX.mkv",
+      "path": "/storage/movies/Masters of the Universe (2026) [tmdbid-454639]/Masters of the Universe (2026) [imdbid-tt0427340] - [WEBDL-2160p][EAC3 Atmos 5.1][DV HDR10Plus][h265]-FLUX.mkv",
+      "size": 20967353125,
+      "dateAdded": "2026-07-22T07:41:00Z",
+      "sceneName": "Masters.of.the.Universe.2026.2160p.AMZN.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX",
+      "releaseGroup": "FLUX",
+      "edition": "",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 127,
+          "name": "AMZN"
+        },
+        {
+          "id": 43,
+          "name": "Atmos"
+        },
+        {
+          "id": 141,
+          "name": "Dolby Atmos"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 135,
+          "name": "Dolby Vision"
+        },
+        {
+          "id": 90,
+          "name": "HDR10"
+        },
+        {
+          "id": 126,
+          "name": "HDR10+"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 234,
+          "name": "WEB-DL MoVie Tier 1"
+        },
+        {
+          "id": 100,
+          "name": "WEB-DL Tier 1"
+        }
+      ],
+      "customFormatScore": 927100,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitrate": 576000,
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3 Atmos",
+        "audioLanguages": "eng",
+        "audioStreamCount": 1,
+        "videoBitDepth": 10,
+        "videoBitrate": 18841757,
+        "videoCodec": "h265",
+        "videoFps": 24,
+        "videoDynamicRange": "HDR",
+        "videoDynamicRangeType": "DV HDR10Plus",
+        "resolution": "3840x1600",
+        "runTime": "2:23:54",
+        "scanType": "Progressive",
+        "subtitles": "eng/eng/ara/aze/bul/cat/cze/dan/ger/gre/spa/spa/est/baq/fin/fre/fre/glg/heb/hin/hrv/hun/arm/ind/ice/ita/jpn/geo/kaz/khm/kan/kor/kir/lit/lav/mac/mal/mon/may/bur/nob/dut/dut/pol/por/por/rum/rus/slo/slv/alb/srp/swe/tam/tel/tha/tur/ukr/vie/chi/chi",
+        "audioStreams": [
+          {
+            "codec": "EAC3 Atmos",
+            "profile": "Dolby Digital Plus + Dolby Atmos",
+            "bitrate": 576000,
+            "channels": 5.1,
+            "channelPositions": "5.1(side)",
+            "language": "eng"
+          }
+        ],
+        "subtitleStreams": [
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "title": "SDH",
+            "forced": false,
+            "hearingImpaired": true,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ara"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "aze"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "bul"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cat"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "cze"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dan"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ger"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "gre"
+          },
+          {
+            "format": "subrip",
+            "title": "Latin American",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "spa"
+          },
+          {
+            "format": "subrip",
+            "title": "Estonia",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "est"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "baq"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fin"
+          },
+          {
+            "format": "subrip",
+            "title": "Canadian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fre"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "fre"
+          },
+          {
+            "format": "subrip",
+            "title": "European",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "glg"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "heb"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hin"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hrv"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "hun"
+          },
+          {
+            "format": "subrip",
+            "title": "Armenia",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "arm"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ind"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ice"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ita"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "jpn"
+          },
+          {
+            "format": "subrip",
+            "title": "Georgia",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "geo"
+          },
+          {
+            "format": "subrip",
+            "title": "Kazakhstan",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "kaz"
+          },
+          {
+            "format": "subrip",
+            "title": "Cambodia",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "khm"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "kan"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "kor"
+          },
+          {
+            "format": "subrip",
+            "title": "Kyrgyzstan",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "kir"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "lit"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "lav"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "mac"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "mal"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "mon"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "may"
+          },
+          {
+            "format": "subrip",
+            "title": "Myanmar (Burma)",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "bur"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "nob"
+          },
+          {
+            "format": "subrip",
+            "title": "Flemish",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dut"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "dut"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "pol"
+          },
+          {
+            "format": "subrip",
+            "title": "Brazilian",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "por"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rum"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "rus"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "slo"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "slv"
+          },
+          {
+            "format": "subrip",
+            "title": "Albania",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "alb"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "srp"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "swe"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tam"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tel"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tha"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "tur"
+          },
+          {
+            "format": "subrip",
+            "title": "Ukraine",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "ukr"
+          },
+          {
+            "format": "subrip",
+            "title": "Vietnam",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "vie"
+          },
+          {
+            "format": "subrip",
+            "title": "Simplified",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          },
+          {
+            "format": "subrip",
+            "title": "Traditional",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "chi"
+          }
+        ]
+      },
+      "originalFilePath": "Masters.of.the.Universe.2026.2160p.AMZN.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX/Masters.of.the.Universe.2026.2160p.AMZN.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX.mkv",
+      "qualityCutoffNotMet": false,
+      "id": 2318
+    },
+    "popularity": 19.0787,
+    "lastSearchTime": "2026-07-04T05:32:18Z",
+    "statistics": {
+      "movieFileCount": 1,
+      "sizeOnDisk": 20967353125,
+      "releaseGroups": [
+        "FLUX"
+      ],
+      "movieFileQualities": [
+        {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        }
+      ]
+    },
+    "id": 1643
+  },
+  {
+    "title": "Never After Dark",
+    "originalTitle": "Never After Dark／ネバーアフターダーク",
+    "originalLanguage": {
+      "id": 8,
+      "name": "Japanese"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1720,
+        "title": "มืดค่ำ อย่า! ย่างกราย",
+        "id": 10509
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1720,
+        "title": "Nebâ Afutâ Dâku",
+        "id": 10510
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1720,
+        "title": "Nunca después de la oscuridad",
+        "id": 10734
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "never after dark",
+    "sizeOnDisk": 12640442451,
+    "status": "released",
+    "overview": "A traveling psychic who helps lost souls cross over encounters a powerful entity at a remote house. While investigating its origins, she uncovers dark secrets and faces a deadly threat from an unexpected source.",
+    "inCinemas": "2026-06-05T00:00:00Z",
+    "digitalRelease": "2026-10-27T00:00:00Z",
+    "releaseDate": "2026-06-05T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/jguB76QbAx6yExiOLIPvOaxW95b.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/o73vpmtXq89bfSUMcAulLVN4TKP.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://image.tmdb.org/t/p/w500/oLJgYhcLOeBa1YcJ0RRH1FMvRcN.png"
+      }
+    ],
+    "website": "",
+    "year": 2026,
+    "youTubeTrailerId": "fu33xTw654A",
+    "studio": "SIGNAL181",
+    "path": "/storage/movies/Never After Dark (2026) {tmdb-1629051}",
+    "qualityProfileId": 8,
+    "hasFile": true,
+    "movieFileId": 2461,
+    "monitored": true,
+    "minimumAvailability": "announced",
+    "isAvailable": true,
+    "folderName": "/storage/movies/Never After Dark (2026) {tmdb-1629051}",
+    "runtime": 105,
+    "cleanTitle": "neverafterdark",
+    "imdbId": "tt38589433",
+    "tmdbId": 1629051,
+    "titleSlug": "1629051",
+    "genres": [
+      "Horror"
+    ],
+    "keywords": [
+      "exorcism",
+      "ghost",
+      "haunted house",
+      "horror",
+      "intense",
+      "medium",
+      "psychological horror",
+      "remote mansion",
+      "sister",
+      "spirit",
+      "supernatural"
+    ],
+    "tags": [],
+    "added": "2026-11-03T12:28:57Z",
+    "ratings": {
+      "imdb": {
+        "votes": 4834,
+        "value": 6.5,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 74,
+        "value": 6.899,
+        "type": "user"
+      },
+      "rottenTomatoes": {
+        "votes": 0,
+        "value": 98,
+        "type": "user"
+      }
+    },
+    "movieFile": {
+      "movieId": 1745,
+      "relativePath": "Never After Dark (2026) {tmdb-1629051} [AMZN][WEBDL-2160p][EAC3 5.1][h265]-Kitsune.mkv",
+      "path": "/storage/movies/Never After Dark (2026) {tmdb-1629051}/Never After Dark (2026) {tmdb-1629051} [AMZN][WEBDL-2160p][EAC3 5.1][h265]-Kitsune.mkv",
+      "size": 12640442451,
+      "dateAdded": "2026-11-10T20:58:00Z",
+      "sceneName": "Never.After.Dark.2026.2160p.AMZN.WEB-DL.DUAL.DDP5.1.H.265-Kitsune",
+      "releaseGroup": "Kitsune",
+      "edition": "",
+      "languages": [
+        {
+          "id": 8,
+          "name": "Japanese"
+        },
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 97,
+          "name": "2160p WEB-DL"
+        },
+        {
+          "id": 199,
+          "name": "2160p WEB-DL (Efficient)"
+        },
+        {
+          "id": 3,
+          "name": "5.1 Surround"
+        },
+        {
+          "id": 127,
+          "name": "AMZN"
+        },
+        {
+          "id": 38,
+          "name": "Dolby Digital +"
+        },
+        {
+          "id": 176,
+          "name": "SDR"
+        },
+        {
+          "id": 7,
+          "name": "WEB Tier 01"
+        },
+        {
+          "id": 236,
+          "name": "WEB-DL MoVie Tier 3"
+        },
+        {
+          "id": 104,
+          "name": "WEB-DL Tier 2"
+        }
+      ],
+      "customFormatScore": 921660,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitrate": 640000,
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3",
+        "audioLanguages": "jpn/eng",
+        "audioStreamCount": 2,
+        "videoBitDepth": 8,
+        "videoBitrate": 14787305,
+        "videoCodec": "h265",
+        "videoFps": 24,
+        "videoDynamicRange": "",
+        "videoDynamicRangeType": "",
+        "resolution": "3840x1600",
+        "runTime": "1:44:52",
+        "scanType": "Progressive",
+        "subtitles": "eng/eng/eng",
+        "audioStreams": [
+          {
+            "codec": "EAC3",
+            "bitrate": 640000,
+            "channels": 5.1,
+            "channelPositions": "5.1(side)",
+            "language": "jpn"
+          },
+          {
+            "codec": "EAC3",
+            "bitrate": 640000,
+            "channels": 5.1,
+            "channelPositions": "5.1(side)",
+            "language": "eng"
+          }
+        ],
+        "subtitleStreams": [
+          {
+            "format": "subrip",
+            "title": "Forced",
+            "forced": true,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          },
+          {
+            "format": "subrip",
+            "title": "SDH",
+            "forced": false,
+            "hearingImpaired": false,
+            "language": "eng"
+          }
+        ]
+      },
+      "originalFilePath": "Never.After.Dark.2026.2160p.AMZN.WEB-DL.DUAL.DDP5.1.H.265-Kitsune/Never.After.Dark.2026.2160p.AMZN.WEB-DL.DUAL.DDP5.1.H.265-Kitsune.mkv",
+      "qualityCutoffNotMet": false,
+      "id": 2461
+    },
+    "popularity": 6.4498,
+    "lastSearchTime": "2026-11-03T12:49:15Z",
+    "statistics": {
+      "movieFileCount": 1,
+      "sizeOnDisk": 12640442451,
+      "releaseGroups": [
+        "Kitsune"
+      ],
+      "movieFileQualities": [
+        {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        }
+      ]
+    },
+    "id": 1745
   }
 ]

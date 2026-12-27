@@ -19,6 +19,8 @@ import {
     hostsOf,
     neutralisePlexWatchState,
     redact,
+    secretParams,
+    SECRET_KEY,
     redactHosts,
     redactPlexLibraryListing,
     redactPlexSessions,
@@ -403,6 +405,35 @@ describe('redact', () => {
 
     it('replaces a value by key name even when the value was never in the config', () => {
         expect(redact({ api_key: 'somethingelse' }, secrets, hosts)).toEqual({ api_key: '__REDACTED__' });
+    });
+
+    it.each([
+        ['https://i.example/api?t=search&apikey=0123456789abcdef0123456789abcdef&q=x', 'https://i.example/api?t=search&apikey=__REDACTED__&q=x'],
+        ['https://i.example/dl/1?passkey=abc123', 'https://i.example/dl/1?passkey=__REDACTED__'],
+        ['https://i.example/rss?i=1&r=0123456789abcdef0123456789abcdef', 'https://i.example/rss?i=1&r=__REDACTED__'],
+        ['http://p.example/dl?jackett_apikey=abc123&path=x', 'http://p.example/dl?jackett_apikey=__REDACTED__&path=x'],
+        ['http://p.example/?u=https%3A%2F%2Fi.example%2F%3Fapikey%3Dabc123%26q%3Dx', 'http://p.example/?u=https%3A%2F%2Fi.example%2F%3Fapikey%3D__REDACTED__%26q%3Dx']
+    ])('replaces a credential in a query string that no config names: %s', (url, expected) => {
+        expect(redact({ url }, [], [])).toEqual({ url: expected });
+        expect(secretParams(url)).toHaveLength(1);
+        expect(secretParams(expected)).toEqual([]);
+    });
+
+    it.each([
+        'api_key', 'apikey', 'apiKey', 'token', 'access_token', 'accessToken', 'auth_token', 'authToken', 'password',
+        'passwd', 'secret', 'nzb_key', 'nzbkey', 'session-id', 'session_id', 'sessionId', 'X-Plex-Token'
+    ])('covers %s in a query string, plain, encoded and double-encoded', name => {
+        if (name !== 'X-Plex-Token') expect(name).toMatch(SECRET_KEY);
+        for (const [open, eq, end] of [['?', '=', '&'], ['%3F', '%3D', '%26'], ['%253F', '%253D', '%2526']] as const) {
+            const url = (value: string) => `http://h.example/${open}${name}${eq}${value}${end}q${eq}x`;
+            expect(redact({ url: url('abc123') }, [], [])).toEqual({ url: url('__REDACTED__') });
+            expect(secretParams(url('abc123'))).toEqual(['abc123']);
+        }
+    });
+
+    it('leaves an ordinary query string alone', () => {
+        const url = 'https://i.example/api?t=search&r=2&tokens=5&q=password';
+        expect(redact({ url }, [], [])).toEqual({ url });
     });
 
     it('redacts a session id, which rotates and looks exactly like a credential', () => {
