@@ -259,6 +259,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/logout/backchannel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        logout_token?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v3/autotagging": {
         parameters: {
             query?: never;
@@ -9168,6 +9218,7 @@ export interface components {
             /** Format: int32 */
             year?: number;
             youTubeTrailerId?: string | null;
+            wikidataId?: string | null;
             studio?: string | null;
             /** Format: int32 */
             runtime?: number;
@@ -9597,6 +9648,7 @@ export interface components {
             /** Format: int32 */
             secondaryYear?: number | null;
             youTubeTrailerId?: string | null;
+            wikidataId?: string | null;
             studio?: string | null;
             originalTitle?: string | null;
             cleanOriginalTitle?: string | null;
@@ -9637,6 +9689,7 @@ export interface components {
             /** Format: int32 */
             year?: number;
             youTubeTrailerId?: string | null;
+            wikidataId?: string | null;
             studio?: string | null;
             path?: string | null;
             /** Format: int32 */
