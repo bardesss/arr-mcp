@@ -1593,7 +1593,7 @@ export function buildChain(query: string, ev: Evidence, byWords: boolean): Diagn
                 ...withSteps(lookupStep(query, byWords)),
                 certain: certaintyDegraded(ev).length === 0
             },
-            ...(releases.length === 0 ? {} : { history: releases.map(r => r.row) }),
+            ...(releases.length === 0 ? {} : { history: releases.map(({ row: { customFormatScore: _score, ...row } }) => row) }),
             degraded: allDegraded(ev)
         };
     }

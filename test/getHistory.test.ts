@@ -273,6 +273,14 @@ describe('get_history', () => {
         expect(result.items[0]).not.toHaveProperty('rawEvent');
     });
 
+    it('shows the custom format score only at detail: full', async () => {
+        const scored = { records: [{ ...RADARR_HISTORY.records[0], data: { customFormatScore: '10' } }] };
+        for (const detail of ['minimal', 'standard'] as const) {
+            expect((await buildGetHistory([radarr(scored)], { detail, limit: 50 })).items[0]).not.toHaveProperty('customFormatScore');
+        }
+        expect((await buildGetHistory([radarr(scored)], opts)).items[0]).toHaveProperty('customFormatScore', 10);
+    });
+
     it('keeps rawEvent, guid and indexerId at detail: full', async () => {
         const withGuid = {
             records: [

@@ -2036,6 +2036,14 @@ Radarr's and Sonarr's events are normalised to one vocabulary: `grabbed`,
 Upstream's own spelling survives as `rawEvent`, and an event this server does
 not yet recognise becomes `unknown` rather than being dropped.
 
+At `detail: "full"` a row carries `customFormatScore`, the score the release had
+when it was grabbed or imported, from the service's own record of the event. The
+service also reports a score it works out again on every read from the current
+quality profile. That one is left out, because it changes when the profile is
+edited. Failed and deleted rows have no recorded score, and neither do Lidarr's
+imports. Compare it with the profile limits `get_instance_options` shows at
+`detail: "full"`.
+
 `event_type` filters on one normalised type: any of the above, or the ones
 the services below add (`subtitle`, `strike`, `protected` and the rest), and
 `since` drops anything older.

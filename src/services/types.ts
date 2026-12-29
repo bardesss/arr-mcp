@@ -897,6 +897,8 @@ export type HistoryEntry = {
     episodeId?: string;
     indexer?: string; // fenced
     quality?: string;
+    /** Radarr, Sonarr, Whisparr and Lidarr: the release's custom format score when the event happened. `get_history` shows it at `detail: full` only. */
+    customFormatScore?: number;
     reason?: string; // fenced
     /** `grabbed` only. Not fenced: an opaque id, not prose, and future
      *  release-grab tooling needs it verbatim. */

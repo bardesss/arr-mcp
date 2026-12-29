@@ -33,6 +33,7 @@ import { EMBY } from '../src/services/emby.ts';
 import { JELLYFIN } from '../src/services/jellyfin.ts';
 import { parseServiceFilter } from './lib/captureArgs.ts';
 import { anonymiseSessions } from './lib/jellyfinCapture.ts';
+import { anonymiseArrHistory, pickHistory } from './lib/arrHistoryCapture.ts';
 import { IndexerScrubber } from './lib/prowlarrCapture.ts';
 import { DELUGE_ENDPOINTS } from './lib/delugeCapture.ts';
 import { anonymiseActivityLog, anonymiseLogUser, EmbyScrubber } from './lib/embyCapture.ts';
@@ -288,6 +289,21 @@ const neutraliseResumeState = (body: unknown): unknown => {
 
 /** Shared by Prowlarr, Radarr and Sonarr, so an indexer keeps its stand-in in every fixture of one run. */
 const indexerScrubber = new IndexerScrubber();
+
+/** A few rows of each type in `codes`, the grabs first. Each service numbers its event types its own way. */
+const arrHistory = (codes: readonly number[]): Endpoint => ({
+    name: 'history',
+    fetch: async http => {
+        const path = '/api/v3/history';
+        const pages: Row[][] = [];
+        for (const code of codes) {
+            const page = await http.get<{ records?: Row[] }>(`${path}?page=1&pageSize=100&sortKey=date&sortDirection=descending&eventType=${code}`);
+            pages.push(page.records ?? []);
+        }
+        return { path, body: { records: pickHistory(pages) } };
+    },
+    anonymise: body => anonymiseArrHistory(body, name => indexerScrubber.name(name))
+});
 
 /**
  * An episode file names where the user keeps their media and who they take it
@@ -590,6 +606,8 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: anonymiseArrLog
         },
         { name: 'queue', path: '/api/v3/queue', anonymise: body => indexerScrubber.arrRecords(body) },
+        // Grabbed, imported, failed, deleted.
+        arrHistory([1, 3, 4, 6]),
         {
             name: 'blocklist',
             path: '/api/v3/blocklist?page=1&pageSize=10',
@@ -638,6 +656,8 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: anonymiseArrLog
         },
         { name: 'queue', path: '/api/v3/queue', anonymise: body => indexerScrubber.arrRecords(body) },
+        // Grabbed, imported, failed, deleted.
+        arrHistory([1, 3, 4, 5]),
         {
             name: 'blocklist',
             path: '/api/v3/blocklist?page=1&pageSize=10',
