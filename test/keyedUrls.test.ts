@@ -214,6 +214,9 @@ describe('a key after an escaped separator, a space or a quote (#839)', () => {
         ['a quoted key', `${API}?apikey="${KEY}" failed`, `${API} failed`],
         ['a URL as the value of a lone parameter', `sent a=1&u=${API}?apikey=${KEY} failed`, `sent a=1&u=${API} failed`],
         ['a URL as a value after a space', `${API}?q=some title&u=${BARE}?r=${KEY} failed`, `${API} title${BARE} failed`],
+        ['a space in the path before the query', `https://a.example.test/getnzb/Some Title.nzb?i=1&r=${KEY} failed`, 'https://a.example.test/getnzb/Some Title.nzb failed'],
+        ['a space in the path and no question mark', `https://a.example.test/getnzb/Some Title.nzb&i=1&apikey=${KEY} failed`, 'https://a.example.test/getnzb/Some Title.nzb failed'],
+        ['a passkey name after a space in the path', `https://a.example.test/dl/Some Title?torrent_pass=${KEY} failed`, 'https://a.example.test/dl/Some Title failed'],
         ['a quoted key after a space', `${API}?q=some title&apikey="${KEY}" failed`, `${API} title failed`]
     ])('is cut with %s', (_what, value, shown) => {
         expect(scrubUrls(value)).toBe(shown);
@@ -232,6 +235,8 @@ describe('a key after an escaped separator, a space or a quote (#839)', () => {
         [`${API} was refused, set a=1&b=2`, `${API} was refused, set a=1&b=2`],
         [`${API}?i=1 was refused\nset a=1&b=2`, `${API} was refused\nset a=1&b=2`],
         [`"${API}?i=1" and "https://b.example.test/x" with a=1&b=2`, `"${API}" and "https://b.example.test/x" with a=1&b=2`],
+        [`${API} was refused, try ?page=2&sort=asc`, `${API} was refused, try ?page=2&sort=asc`],
+        ['No URL here, only ?i=1&r=2', 'No URL here, only ?i=1&r=2'],
         ['smb://nas/Films/Tom%26Jerry/a.mkv', 'smb://nas/Films/Tom%26Jerry/a.mkv']
     ])('keeps the text around the URL in %s', (value, shown) => {
         expect(scrubUrls(value)).toBe(shown);

@@ -106,8 +106,15 @@ function safeHost(url: string): string {
 /** A URL up to a space or quote, but through a quoted value (`apikey="<key>"`). */
 const URL_CHARS = String.raw`(?:[^\s"<>]|(?<==)"[^\s"<>]*"?)`;
 
-/** `&name=`, with the separators and `=` also as HTML, a percent-encoded URL or JSON escape them. */
-const PARAM = String.raw`(?:&(?:amp;)?|%26(?:amp;)?|%3F|[\\/]u0026)[\w.-]+(?:=|%3D)`;
+/** `?` or `&`, also as HTML, a percent-encoded URL or JSON escape them. */
+const SEPARATOR = String.raw`(?:\?|&(?:amp;)?|%26(?:amp;)?|%3F|[\\/]u0026)`;
+const PARAM = String.raw`${SEPARATOR}[\w.-]+(?:=|%3D)`;
+
+/** A parameter that holds a key by its name. `r` is the key in a Newznab download link. */
+const KEY_PARAM = new RegExp(
+    `${SEPARATOR}(?:r|(?:\\w*[_-])?(?:api[_-]?key|auth[_-]?key|rss[_-]?key|passkey|key|token|pass|password|passwd|secret|auth))(?:=|%3D)`,
+    'i'
+);
 
 /** Some indexers join parameters to the path with no `?`: `/getnzb/abc.nzb&i=1&r=<key>`. */
 const PATH_PARAMS = new RegExp(`${PARAM}.*$`, 'i');
@@ -134,12 +141,16 @@ const TRACKER_URL = /^((?:https?|udp):\/\/[^/]+)\/(?:.*\/)?((?:announce|scrape)(
  *
  * A raw space in a query ends the URL early (`?q=some title&apikey=<key>`), so
  * parameters later on that line go too (#839). The words between them stay:
- * nothing tells the rest of a search from the sentence that follows.
+ * nothing tells the rest of a search from the sentence that follows. After a
+ * URL with no parameters of its own, a space may sit in its path
+ * (`/Some Title.nzb?r=<key>`), so parameters go only when one is named as a key.
  */
 export function scrubUrls(text: string): string {
+    let afterUrl = false;
     let inQuery = false;
     return text.replace(URL_OR_PARAM, (match: string, url?: string, param?: string) => {
-        if (param !== undefined) return inQuery ? '' : match;
+        if (param !== undefined) return inQuery || (afterUrl && KEY_PARAM.test(param)) ? '' : match;
+        afterUrl = url !== undefined;
         inQuery = url !== undefined && HAS_PARAMS.test(url);
         return url === undefined ? match : withoutQuery(url).replace(TRACKER_URL, '$1/$2');
     });
