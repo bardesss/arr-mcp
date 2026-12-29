@@ -28,7 +28,7 @@
   "EncoderLocation": "System",
   "SystemArchitecture": "X64",
   "LocalAddress": "http://192.0.2.10:8096",
-  "ServerName": "homelab",
+  "ServerName": "Server 1",
   "Version": "12.4.0",
   "ProductName": "Jellyfin Server",
   "OperatingSystem": "",
