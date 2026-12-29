@@ -12,7 +12,7 @@ import { logger } from '../core/logger.ts';
 import { enrichWithImdb } from '../metadata/enrich.ts';
 import { SeerrAdapter } from '../services/seerr.ts';
 import type { ImdbDataset } from '../metadata/imdbDataset.ts';
-import { hasMediaDetails, type CleanupStatus, type EpisodeSummary, type MediaDetails, type SearchHit, type ServiceAdapter } from '../services/types.ts';
+import { hasMediaDetails, type CleanupStatus, type EpisodeSummary, type FileFormats, type MediaDetails, type SearchHit, type ServiceAdapter } from '../services/types.ts';
 import { removalSentence, upcomingSentence, withCleanup } from './cleanupStatus.ts';
 import type { LibraryLoader } from './library.ts';
 import { buildSearchMedia, searchLine } from './searchMedia.ts';
@@ -40,7 +40,8 @@ export async function buildGetMediaDetails(
 
     const details = await adapter.getMediaDetails(opts.id, {
         includeEpisodes: opts.detail === 'full',
-        episodeLimit: opts.limit
+        episodeLimit: opts.limit,
+        includeFormats: opts.detail === 'full'
     });
 
     // A single-item array through the same function the library uses, so one
@@ -118,7 +119,7 @@ type MatchCandidate = Pick<FilmOrSeries, 'kind' | 'title' | 'year' | 'ids'> & {
     acquisition?: { service: string; id?: string };
 };
 
-export type ResolvedMediaDetails = FilmOrSeries & {
+export type ResolvedMediaDetails = FilmOrSeries & FileFormats & {
     episodes?: EpisodeSummary[];
     episodeCount?: number;
     episodesTruncated?: boolean;
@@ -213,7 +214,7 @@ const toCandidate = (item: FilmOrSeries): MatchCandidate => ({
 export async function buildResolvedMediaDetails(
     loader: LibraryLoader,
     query: string,
-    /** Optional and last: only a series at `detail: "full"` reads it, and the
+    /** Optional and last: only `detail: "full"` reads it, and the
      *  callers that want the merged record alone stay unchanged. */
     opts?: { adapters: readonly ServiceAdapter[]; detail: DetailLevel; limit: number }
 ): Promise<ResolvedMediaDetails> {
@@ -262,13 +263,14 @@ export async function buildResolvedMediaDetails(
             : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) }
     );
 
-    if (opts === undefined || opts.detail !== 'full' || best.kind !== 'series') return best;
+    if (opts === undefined || opts.detail !== 'full') return best;
 
     // The merged record has no episodes of its own; no service contributes
     // them to the join, because ten thousand episode rows in a library
     // snapshot would cost every caller who never asked. So they are fetched
     // here, from the Sonarr that manages this series, using the id
-    // `acquisition.id` now carries.
+    // `acquisition.id` now carries. A film's custom formats come the same way:
+    // Radarr leaves them out of the list the library is built from.
     const service = best.acquisition?.service;
     const id = best.acquisition?.id;
     if (service === undefined || id === undefined) return best;
@@ -277,18 +279,20 @@ export async function buildResolvedMediaDetails(
     if (adapter === undefined || !hasMediaDetails(adapter)) return best;
 
     try {
-        const raw = await adapter.getMediaDetails(id, { includeEpisodes: true, episodeLimit: opts.limit });
+        const raw = await adapter.getMediaDetails(id, { includeEpisodes: true, episodeLimit: opts.limit, includeFormats: true });
         return {
             ...best,
+            ...(raw.customFormats === undefined ? {} : { customFormats: raw.customFormats }),
+            ...(raw.customFormatScore === undefined ? {} : { customFormatScore: raw.customFormatScore }),
             ...(raw.episodes === undefined ? {} : { episodes: raw.episodes }),
             ...(raw.episodeCount === undefined ? {} : { episodeCount: raw.episodeCount }),
             ...(raw.episodesTruncated === undefined ? {} : { episodesTruncated: raw.episodesTruncated })
         };
     } catch (err) {
-        // The merged record *is* the answer here; episodes are the extra. A
-        // Sonarr that will not list them must not turn a good answer into an
-        // error the caller reads as "no such series".
-        logger.warn({ service, err }, 'episode read failed; answering without episodes');
+        // The merged record *is* the answer here; episodes and formats are the
+        // extra. A service that will not give them must not turn a good answer
+        // into an error the caller reads as "no such title".
+        logger.warn({ service, err }, 'detail read failed; answering without episodes or custom formats');
         return best;
     }
 }

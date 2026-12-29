@@ -180,6 +180,30 @@ describe('update_media on Lidarr', () => {
         expect(on('lidarr')).toContain('On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist');
     });
 
+    it('refuses a tag typo, and creates the tag at the confirm with create_tags', async () => {
+        const args = { service: 'lidarr', id: '101', tags: ['tag-1', 'Vinyl'] };
+        const off = lidarr();
+        await expect(updateMedia([off.adapter])(args)).rejects.toThrow(/no tag on lidarr matches "Vinyl"/);
+
+        const { adapter, sent } = lidarr();
+        // Not recorded: no tag has been created on a live instance. The spec answers a `TagResource`.
+        const create = vi.spyOn(adapter, 'createTag').mockResolvedValue({ id: 50, label: 'vinyl', display: 'vinyl' });
+        const call = updateMedia([adapter]);
+        const preview = await call({ ...args, create_tags: true });
+        expect(preview.structuredContent.effects.join(' ')).toContain('Creates the tag vinyl on lidarr.');
+        expect(create).not.toHaveBeenCalled();
+
+        await call({ ...args, create_tags: true, confirm: preview.structuredContent.confirm_token });
+        expect(create).toHaveBeenCalledExactlyOnceWith('vinyl');
+        expect(sent.find(s => s.method === 'PUT')?.body).toEqual({ artistIds: [101], tags: [1, 50], applyTags: 'replace', moveFiles: false });
+    });
+
+    it('posts a new tag to the v1 API', async () => {
+        const { adapter, sent } = lidarr({ '/api/v1/tag': { id: 50, label: 'vinyl' } });
+        expect(await adapter.createTag('vinyl')).toMatchObject({ id: 50, label: 'vinyl' });
+        expect(sent).toEqual([{ method: 'POST', path: '/api/v1/tag', body: { label: 'vinyl' } }]);
+    });
+
     // The editor publishes no ArtistEditedEvent, so no refresh follows.
     it('switches the metadata profile, saying it applies at the next refresh', async () => {
         const { adapter, sent } = lidarr();

@@ -72,7 +72,7 @@ export function chooseOne<T>(
 
 /** A request made entirely of digits is an id and nothing else. Without this,
  *  "8" matches the *name* "HD-1080p". */
-const isNumeric = (value: string) => /^\d+$/.test(value);
+export const isNumeric = (value: string) => /^\d+$/.test(value);
 
 const GIB = 1024 ** 3;
 export const freeSpace = (folder: RootFolder): string =>

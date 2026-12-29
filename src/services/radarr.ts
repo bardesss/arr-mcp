@@ -16,6 +16,7 @@ import {
     readQualityProfiles,
     readRootFolders,
     readTagNames,
+    createTag,
     readTags,
     tagLabels
 } from './arrAdd.ts';
@@ -31,7 +32,7 @@ import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from 
 import { readSeedCriteria } from './arrSeedCriteria.ts';
 import { findArrReleases, grabArrRelease } from './arrRelease.ts';
 import { readArrWanted } from './arrWanted.ts';
-import { readAudioLanguages, type RawMediaInfo } from './arrMediaInfo.ts';
+import { readAudioLanguages, readFileFormats, type RawFileFormats, type RawMediaInfo } from './arrMediaInfo.ts';
 import { flattenRatings, toMergedRatings, type RawRating } from './arrRatings.ts';
 import { arrRecentLogs, arrStartLibraryScan } from './arrSystem.ts';
 import {
@@ -53,6 +54,7 @@ import {
     type LibraryCapable,
     type MediaDetailCapable,
     type MediaDetails,
+    type MediaDetailsOptions,
     type QueueCapable,
     type QueueItem,
     type ScanStateCapable,
@@ -116,7 +118,7 @@ type RawMovie = {
     images?: RawImage[] | null;
     added?: string | null;
     tags?: number[] | null;
-    movieFile?: { path?: string; size?: number; quality?: { quality?: { name?: string } }; mediaInfo?: RawMediaInfo };
+    movieFile?: { path?: string; size?: number; quality?: { quality?: { name?: string } }; mediaInfo?: RawMediaInfo } & RawFileFormats;
 };
 
 /**
@@ -255,6 +257,10 @@ export class RadarrAdapter
         return readTags(this.http, this.id);
     }
 
+    async createTag(label: string): Promise<Tag> {
+        return createTag(this.http, this.id, label);
+    }
+
     async readProfileDiagnostics(): Promise<ProfileDiagnosticsData> {
         return readArrProfileDiagnostics(this.http);
     }
@@ -326,7 +332,7 @@ export class RadarrAdapter
         return m.movieFile?.path ? [m.movieFile.path] : [];
     }
 
-    async getMediaDetails(id: string): Promise<MediaDetails> {
+    async getMediaDetails(id: string, opts?: MediaDetailsOptions): Promise<MediaDetails> {
         const [m, tagNames] = await Promise.all([
             this.http.get<RawMovie>(`/api/v3/movie/${this.numericId('movie', id)}`),
             readTagNames(this.http, this.id, this.libraryCache)
@@ -348,6 +354,7 @@ export class RadarrAdapter
             ...(m.status === undefined ? {} : { status: m.status }),
             ...(m.hasFile === undefined ? {} : { hasFile: m.hasFile }),
             ...(audioLanguages === undefined ? {} : { audioLanguages }),
+            ...(opts?.includeFormats === true ? readFileFormats(this.id, m.movieFile) : {}),
             ...(m.movieFile?.size === undefined ? {} : { sizeBytes: m.movieFile.size }),
             ...(m.movieFile?.quality?.quality?.name === undefined
                 ? {}

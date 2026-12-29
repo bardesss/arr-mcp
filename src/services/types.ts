@@ -1354,7 +1354,14 @@ export interface IssueCapable {
     getIssues(opts: { limit: number }): Promise<MediaIssue[]>;
 }
 
-export type EpisodeSummary = {
+/** Read only with `includeFormats`, which `get_media_details` sends at `detail: "full"`. */
+export type FileFormats = {
+    /** The names of the custom formats the file matches, comma-joined and fenced. */
+    customFormats?: string;
+    customFormatScore?: number;
+};
+
+export type EpisodeSummary = FileFormats & {
     id: number;
     season: number;
     episode: number;
@@ -1380,7 +1387,8 @@ export type EpisodeSummary = {
  */
 type SeasonMonitoring = { season: number; monitored: boolean };
 
-export type MediaDetails = {
+/** The formats on the record itself are a film's; a series has them per episode. */
+export type MediaDetails = FileFormats & {
     service: string;
     kind: 'movie' | 'series' | 'item' | 'artist' | 'book';
     id: string;
@@ -1446,8 +1454,15 @@ export type AlbumSummary = {
     mbid?: string;
 };
 
+export type MediaDetailsOptions = {
+    includeEpisodes: boolean;
+    episodeLimit: number;
+    /** Adds `FileFormats`. Off unless asked, so the tools that read episodes for their own use do not grow. */
+    includeFormats?: boolean;
+};
+
 export interface MediaDetailCapable {
-    getMediaDetails(id: string, opts: { includeEpisodes: boolean; episodeLimit: number }): Promise<MediaDetails>;
+    getMediaDetails(id: string, opts: MediaDetailsOptions): Promise<MediaDetails>;
 }
 
 export const hasMediaDetails = (a: ServiceAdapter): a is ServiceAdapter & MediaDetailCapable =>
@@ -2246,7 +2261,20 @@ export const hasMagnetAdd = (a: ServiceAdapter): a is ServiceAdapter & MagnetAdd
  * every name request fell through to substring matching, which is ambiguous
  * exactly where precision matters most.
  */
-export type QualityProfile = { id: number; name: string; display: string };
+export type QualityProfile = { id: number; name: string; display: string; limits?: QualityProfileLimits };
+
+/** When a profile takes a release and when it stops upgrading. */
+export type QualityProfileLimits = {
+    upgradeAllowed?: boolean;
+    /** The name, fenced, of the quality or quality group upgrades stop at. */
+    cutoff?: string;
+    /** A release scoring lower is not grabbed. */
+    minFormatScore?: number;
+    /** Upgrades on score stop here. */
+    cutoffFormatScore?: number;
+    /** The least a score upgrade has to add. Absent on Lidarr. */
+    minUpgradeFormatScore?: number;
+};
 
 /**
  * Two forms of the same string, deliberately.
@@ -2322,8 +2350,8 @@ export type AddMediaOptions = {
 export interface MediaAddCapable {
     listQualityProfiles(): Promise<QualityProfile[]>;
     listRootFolders(): Promise<RootFolder[]>;
-    /** The tags the instance already has. Nothing here ever creates one: an
-     *  unknown label is a refusal listing these. */
+    /** The tags the instance already has. An unknown label is a refusal
+     *  listing these, unless `update_media` was asked to create it. */
     listTags(): Promise<Tag[]>;
     /** Resolves the external id: TMDB for Radarr, TVDB for Sonarr, the
      *  MusicBrainz artist id for Lidarr. */
@@ -2407,6 +2435,8 @@ export type MediaUpdateState = {
 export interface MediaUpdateCapable {
     readForUpdate(id: string): Promise<MediaUpdateState>;
     updateMedia(id: string, opts: MediaUpdateOptions): Promise<MediaUpdateState>;
+    /** Adds a tag to the instance, for an item about to be given it. */
+    createTag(label: string): Promise<Tag>;
 }
 
 export const hasMediaUpdate = (a: ServiceAdapter): a is ServiceAdapter & MediaUpdateCapable =>

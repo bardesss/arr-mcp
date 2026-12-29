@@ -18,6 +18,7 @@ import {
     readQualityProfiles,
     readRootFolders,
     readTagNames,
+    createTag,
     readTags,
     SONARR_ADD,
     tagLabels
@@ -38,7 +39,7 @@ import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from 
 import { readSeedCriteria } from './arrSeedCriteria.ts';
 import { findArrReleases, grabArrRelease } from './arrRelease.ts';
 import { readArrWanted } from './arrWanted.ts';
-import { audioLanguagesByFileId } from './arrMediaInfo.ts';
+import { fileFactsById } from './arrMediaInfo.ts';
 import { flattenSeriesRating, type RawRating } from './arrRatings.ts';
 import { arrRecentLogs, arrStartLibraryScan } from './arrSystem.ts';
 import { namingMarkerChecks } from './arrRename.ts';
@@ -61,6 +62,7 @@ import {
     type LibraryCapable,
     type MediaDetailCapable,
     type MediaDetails,
+    type MediaDetailsOptions,
     type QueueCapable,
     type QueueItem,
     type ScanStateCapable,
@@ -301,6 +303,10 @@ export class SonarrAdapter
         return readTags(this.http, this.id);
     }
 
+    async createTag(label: string): Promise<Tag> {
+        return createTag(this.http, this.id, label);
+    }
+
     async readProfileDiagnostics(): Promise<ProfileDiagnosticsData> {
         return readArrProfileDiagnostics(this.http);
     }
@@ -459,7 +465,7 @@ export class SonarrAdapter
         return postArrCommand(this.http, this.id, payload);
     }
 
-    async getMediaDetails(id: string, opts: { includeEpisodes: boolean; episodeLimit: number }): Promise<MediaDetails> {
+    async getMediaDetails(id: string, opts: MediaDetailsOptions): Promise<MediaDetails> {
         const [s, tagNames] = await Promise.all([
             this.http.get<RawSeries>(`/api/v3/series/${this.numericId('series', id)}`),
             readTagNames(this.http, this.id, this.libraryCache)
@@ -502,9 +508,9 @@ export class SonarrAdapter
 
         // A long-running series is hundreds of episodes; the same truncation
         // contract applies here as to any other list.
-        const [episodes, audio] = await Promise.all([
+        const [episodes, files] = await Promise.all([
             this.http.get<RawEpisode[]>(`/api/v3/episode?seriesId=${encodeURIComponent(id)}`),
-            audioLanguagesByFileId(this.http, this.id, id)
+            fileFactsById(this.http, this.id, id, opts.includeFormats === true)
         ]);
         const shaped = applyLimit(
             episodes.filter((e): e is RawEpisode & { id: number } => typeof e.id === 'number'),
@@ -514,7 +520,7 @@ export class SonarrAdapter
         return {
             ...base,
             episodes: shaped.items.map(e => {
-                const languages = e.episodeFileId === undefined ? undefined : audio.get(e.episodeFileId);
+                const file = e.episodeFileId === undefined ? undefined : files.get(e.episodeFileId);
                 return {
                     id: e.id,
                     season: e.seasonNumber ?? 0,
@@ -524,7 +530,7 @@ export class SonarrAdapter
                     hasFile: e.hasFile ?? false,
                     monitored: e.monitored ?? false,
                     ...(e.episodeFileId === undefined ? {} : { episodeFileId: e.episodeFileId }),
-                    ...(languages === undefined ? {} : { audioLanguages: languages })
+                    ...file
                 };
             }),
             episodeCount: shaped.total,

@@ -2,7 +2,7 @@ import { LIBRARY_TTL_MS, type TtlCache } from '../core/cache.ts';
 import { ServiceError } from '../core/errors.ts';
 import { fenceText } from '../core/fence.ts';
 import type { ServiceHttp } from '../core/http.ts';
-import type { AddCandidate, AddMediaOptions, QualityProfile, RootFolder, Tag } from './types.ts';
+import type { AddCandidate, AddMediaOptions, QualityProfile, QualityProfileLimits, RootFolder, Tag } from './types.ts';
 
 /**
  * Adding to Radarr, Sonarr and Whisparr, shared for the same reason the queue
@@ -94,7 +94,11 @@ export const WHISPARR_ADD: ArrAddShape = {
     searchOption: 'searchForMissingEpisodes'
 };
 
-type RawProfile = { id?: number; name?: string };
+type RawProfile = {
+    id?: number;
+    name?: string;
+    items?: { id?: number; name?: string | null; quality?: { id?: number; name?: string } | null }[] | null;
+} & Omit<QualityProfileLimits, 'cutoff'> & { cutoff?: number };
 type RawRootFolder = {
     path?: string;
     freeSpace?: number;
@@ -120,8 +124,25 @@ async function readProfiles(http: ServiceHttp, service: string, resource: string
         .map(p => {
             const name = p.name ?? `profile ${p.id}`;
             // Raw for matching, fenced for prose: see QualityProfile.
-            return { id: p.id, name, display: fenceText(name, { service, field: 'name' }) };
+            const limits = limitsOf(p, service);
+            return { id: p.id, name, display: fenceText(name, { service, field: 'name' }), ...(limits === undefined ? {} : { limits }) };
         });
+}
+
+/** A metadata profile, which has no upgrade rules, answers `undefined`. */
+function limitsOf(p: RawProfile, service: string): QualityProfileLimits | undefined {
+    if (p.upgradeAllowed === undefined) return undefined;
+    // `cutoff` is the id of a quality group or of a single quality. Groups are
+    // numbered from 1000, so the two never share an id.
+    const item = (p.items ?? []).find(i => (i.id ?? i.quality?.id) === p.cutoff);
+    const cutoff = item?.name ?? item?.quality?.name;
+    return {
+        upgradeAllowed: p.upgradeAllowed,
+        ...(cutoff === undefined ? {} : { cutoff: fenceText(cutoff, { service, field: 'cutoff' }) }),
+        ...(p.minFormatScore === undefined ? {} : { minFormatScore: p.minFormatScore }),
+        ...(p.cutoffFormatScore === undefined ? {} : { cutoffFormatScore: p.cutoffFormatScore }),
+        ...(p.minUpgradeFormatScore === undefined ? {} : { minUpgradeFormatScore: p.minUpgradeFormatScore })
+    };
 }
 
 /**
@@ -198,6 +219,22 @@ export async function readTags(http: ServiceHttp, service: string): Promise<Tag[
     return rows
         .filter((t): t is { id: number; label: string } => typeof t.id === 'number' && typeof t.label === 'string')
         .map(t => ({ id: t.id, label: t.label, display: fenceText(t.label, { service, field: 'label' }) }));
+}
+
+/**
+ * The *arr stores the label in lower case and answers the existing tag when it
+ * already has one by that name (`TagService.Add`), so a tag made since the
+ * preview is reused rather than doubled.
+ */
+export async function createTag(http: ServiceHttp, service: string, label: string): Promise<Tag> {
+    const made = await http.post<{ id?: number; label?: string } | null>(`${http.apiRoot}/tag`, { label });
+    if (typeof made?.id !== 'number') {
+        throw new ServiceError('UpstreamError', service, `answered the new tag "${label}" without an id`, {
+            remedy: 'It may exist now: get_instance_options lists the tags.'
+        });
+    }
+    const stored = made.label ?? label;
+    return { id: made.id, label: stored, display: fenceText(stored, { service, field: 'label' }) };
 }
 
 /**
