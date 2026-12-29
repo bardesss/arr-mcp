@@ -1,0 +1,561 @@
+{
+  "page": 1,
+  "pageSize": 7,
+  "sortKey": "date",
+  "sortDirection": "descending",
+  "totalRecords": 7,
+  "records": [
+    {
+      "id": 1,
+      "eventType": "grabbed",
+      "date": "2026-01-02T00:00:00Z",
+      "movieId": 1,
+      "sourceTitle": "Release.Title.1",
+      "downloadId": "DOWNLOAD-1",
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 1,
+          "name": "Format 1"
+        },
+        {
+          "id": 2,
+          "name": "Format 2"
+        },
+        {
+          "id": 3,
+          "name": "Format 3"
+        },
+        {
+          "id": 4,
+          "name": "Format 4"
+        },
+        {
+          "id": 5,
+          "name": "Format 5"
+        },
+        {
+          "id": 6,
+          "name": "Format 6"
+        },
+        {
+          "id": 7,
+          "name": "Format 7"
+        },
+        {
+          "id": 8,
+          "name": "Format 8"
+        },
+        {
+          "id": 9,
+          "name": "Format 9"
+        },
+        {
+          "id": 10,
+          "name": "Format 10"
+        },
+        {
+          "id": 11,
+          "name": "Format 11"
+        },
+        {
+          "id": 12,
+          "name": "Format 12"
+        }
+      ],
+      "customFormatScore": 932060,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "indexer": "Indexer 1 (Prowlarr)",
+        "nzbInfoUrl": "https://indexer.example.test/",
+        "releaseGroup": "GROUP",
+        "age": "1",
+        "ageHours": "24",
+        "ageMinutes": "1440",
+        "publishedDate": "2026-01-01T00:00:00Z",
+        "downloadClient": "SABnzbd",
+        "downloadClientName": "Download client",
+        "size": "1000000000",
+        "downloadUrl": "https://indexer.example.test/",
+        "guid": "https://indexer.example.test/",
+        "tmdbId": "1",
+        "imdbId": "tt0000001",
+        "protocol": "1",
+        "customFormatScore": "931060",
+        "movieMatchType": "Id",
+        "releaseSource": "Rss",
+        "indexerFlags": "0",
+        "indexerId": "1"
+      }
+    },
+    {
+      "id": 2,
+      "eventType": "downloadFolderImported",
+      "date": "2026-01-01T23:00:00Z",
+      "movieId": 2,
+      "sourceTitle": "Release.Title.2",
+      "downloadId": "DOWNLOAD-2",
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 1,
+          "name": "Format 1"
+        },
+        {
+          "id": 2,
+          "name": "Format 2"
+        },
+        {
+          "id": 3,
+          "name": "Format 3"
+        },
+        {
+          "id": 4,
+          "name": "Format 4"
+        },
+        {
+          "id": 5,
+          "name": "Format 5"
+        },
+        {
+          "id": 6,
+          "name": "Format 6"
+        },
+        {
+          "id": 7,
+          "name": "Format 7"
+        },
+        {
+          "id": 8,
+          "name": "Format 8"
+        },
+        {
+          "id": 9,
+          "name": "Format 9"
+        },
+        {
+          "id": 10,
+          "name": "Format 10"
+        },
+        {
+          "id": 13,
+          "name": "Format 13"
+        },
+        {
+          "id": 11,
+          "name": "Format 11"
+        },
+        {
+          "id": 14,
+          "name": "Format 14"
+        }
+      ],
+      "customFormatScore": 932060,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "fileId": "1",
+        "droppedPath": "/downloads/release",
+        "importedPath": "/media/title/file.mkv",
+        "downloadClient": "SABnzbd",
+        "downloadClientName": "Download client",
+        "releaseGroup": "GROUP",
+        "customFormatScore": "932060",
+        "size": "1000000000",
+        "indexerFlags": "0"
+      }
+    },
+    {
+      "id": 3,
+      "eventType": "downloadFolderImported",
+      "date": "2026-01-01T22:00:00Z",
+      "movieId": 2,
+      "sourceTitle": "Release.Title.3",
+      "downloadId": "DOWNLOAD-3",
+      "quality": {
+        "quality": {
+          "id": 3,
+          "name": "WEBDL-1080p",
+          "source": "webdl",
+          "resolution": 1080,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 15,
+          "name": "Format 15"
+        },
+        {
+          "id": 16,
+          "name": "Format 16"
+        },
+        {
+          "id": 3,
+          "name": "Format 3"
+        },
+        {
+          "id": 4,
+          "name": "Format 4"
+        },
+        {
+          "id": 5,
+          "name": "Format 5"
+        },
+        {
+          "id": 6,
+          "name": "Format 6"
+        },
+        {
+          "id": 10,
+          "name": "Format 10"
+        },
+        {
+          "id": 17,
+          "name": "Format 17"
+        },
+        {
+          "id": 13,
+          "name": "Format 13"
+        },
+        {
+          "id": 11,
+          "name": "Format 11"
+        },
+        {
+          "id": 14,
+          "name": "Format 14"
+        }
+      ],
+      "customFormatScore": 865060,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "fileId": "1",
+        "droppedPath": "/downloads/release",
+        "importedPath": "/media/title/file.mkv",
+        "downloadClient": "SABnzbd",
+        "downloadClientName": "Download client",
+        "releaseGroup": "GROUP",
+        "customFormatScore": "865060",
+        "size": "1000000000",
+        "indexerFlags": "0"
+      }
+    },
+    {
+      "id": 4,
+      "eventType": "downloadFailed",
+      "date": "2026-01-01T21:00:00Z",
+      "movieId": 3,
+      "sourceTitle": "Release.Title.4",
+      "downloadId": "DOWNLOAD-4",
+      "quality": {
+        "quality": {
+          "id": 3,
+          "name": "WEBDL-1080p",
+          "source": "webdl",
+          "resolution": 1080,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 15,
+          "name": "Format 15"
+        },
+        {
+          "id": 16,
+          "name": "Format 16"
+        }
+      ],
+      "customFormatScore": 860000,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "downloadClient": "SABnzbd",
+        "downloadClientName": "Download client",
+        "message": "Failure message",
+        "releaseGroup": "GROUP",
+        "size": "1000000000",
+        "indexer": "Indexer 2 (Prowlarr)"
+      }
+    },
+    {
+      "id": 5,
+      "eventType": "downloadFailed",
+      "date": "2026-01-01T20:00:00Z",
+      "movieId": 3,
+      "sourceTitle": "Release.Title.5",
+      "downloadId": "DOWNLOAD-5",
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 1,
+          "name": "Format 1"
+        },
+        {
+          "id": 2,
+          "name": "Format 2"
+        },
+        {
+          "id": 3,
+          "name": "Format 3"
+        },
+        {
+          "id": 4,
+          "name": "Format 4"
+        },
+        {
+          "id": 5,
+          "name": "Format 5"
+        },
+        {
+          "id": 6,
+          "name": "Format 6"
+        },
+        {
+          "id": 7,
+          "name": "Format 7"
+        },
+        {
+          "id": 8,
+          "name": "Format 8"
+        },
+        {
+          "id": 9,
+          "name": "Format 9"
+        },
+        {
+          "id": 18,
+          "name": "Format 18"
+        },
+        {
+          "id": 13,
+          "name": "Format 13"
+        },
+        {
+          "id": 19,
+          "name": "Format 19"
+        },
+        {
+          "id": 20,
+          "name": "Format 20"
+        }
+      ],
+      "customFormatScore": 926100,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "downloadClient": "SABnzbd",
+        "downloadClientName": "Download client",
+        "message": "Failure message",
+        "releaseGroup": "GROUP",
+        "size": "1000000000",
+        "indexer": "Indexer 2 (Prowlarr)"
+      }
+    },
+    {
+      "id": 6,
+      "eventType": "movieFileDeleted",
+      "date": "2026-01-01T19:00:00Z",
+      "movieId": 2,
+      "sourceTitle": "Release.Title.6",
+      "quality": {
+        "quality": {
+          "id": 3,
+          "name": "WEBDL-1080p",
+          "source": "webdl",
+          "resolution": 1080,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 15,
+          "name": "Format 15"
+        },
+        {
+          "id": 16,
+          "name": "Format 16"
+        },
+        {
+          "id": 3,
+          "name": "Format 3"
+        },
+        {
+          "id": 4,
+          "name": "Format 4"
+        },
+        {
+          "id": 5,
+          "name": "Format 5"
+        },
+        {
+          "id": 6,
+          "name": "Format 6"
+        },
+        {
+          "id": 10,
+          "name": "Format 10"
+        },
+        {
+          "id": 17,
+          "name": "Format 17"
+        },
+        {
+          "id": 13,
+          "name": "Format 13"
+        },
+        {
+          "id": 11,
+          "name": "Format 11"
+        },
+        {
+          "id": 14,
+          "name": "Format 14"
+        }
+      ],
+      "customFormatScore": 865060,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "reason": "Upgrade",
+        "releaseGroup": "GROUP",
+        "size": "1000000000",
+        "indexerFlags": "0"
+      }
+    },
+    {
+      "id": 7,
+      "eventType": "movieFileDeleted",
+      "date": "2026-01-01T18:00:00Z",
+      "movieId": 4,
+      "sourceTitle": "Release.Title.7",
+      "quality": {
+        "quality": {
+          "id": 18,
+          "name": "WEBDL-2160p",
+          "source": "webdl",
+          "resolution": 2160,
+          "modifier": "none"
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "customFormats": [
+        {
+          "id": 1,
+          "name": "Format 1"
+        },
+        {
+          "id": 2,
+          "name": "Format 2"
+        },
+        {
+          "id": 3,
+          "name": "Format 3"
+        },
+        {
+          "id": 4,
+          "name": "Format 4"
+        },
+        {
+          "id": 5,
+          "name": "Format 5"
+        },
+        {
+          "id": 6,
+          "name": "Format 6"
+        },
+        {
+          "id": 7,
+          "name": "Format 7"
+        },
+        {
+          "id": 8,
+          "name": "Format 8"
+        },
+        {
+          "id": 9,
+          "name": "Format 9"
+        },
+        {
+          "id": 10,
+          "name": "Format 10"
+        },
+        {
+          "id": 13,
+          "name": "Format 13"
+        },
+        {
+          "id": 11,
+          "name": "Format 11"
+        },
+        {
+          "id": 14,
+          "name": "Format 14"
+        }
+      ],
+      "customFormatScore": 932060,
+      "qualityCutoffNotMet": false,
+      "data": {
+        "reason": "Upgrade",
+        "releaseGroup": "GROUP",
+        "size": "1000000000",
+        "indexerFlags": "0"
+      }
+    }
+  ]
+}

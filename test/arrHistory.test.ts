@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { BaseServiceConfig } from '../src/config/schema.ts';
 import { apiKeyHeader } from '../src/core/auth.ts';
@@ -60,6 +62,35 @@ describe('readArrHistory', () => {
         );
         expect(withId?.downloadId).toBe('abcdef');
         expect(without).not.toHaveProperty('downloadId');
+    });
+
+    it('reports the score recorded with the event, not the one recalculated from the current profile', async () => {
+        const scoreOf = async (extra: object) => {
+            const record = { id: 1, eventType: 'grabbed', date: '2026-08-01T10:00:00Z', sourceTitle: 'a', customFormatScore: 20, ...extra };
+            return (await history(http(async () => json({ records: [record], totalRecords: 1 })), 'radarr', 'movie', {}))[0];
+        };
+        expect(await scoreOf({ data: { customFormatScore: '10' } })).toHaveProperty('customFormatScore', 10);
+        expect(await scoreOf({ data: { customFormatScore: '-90475' } })).toHaveProperty('customFormatScore', -90475);
+        expect(await scoreOf({ data: { customFormatScore: '0' } })).toHaveProperty('customFormatScore', 0);
+        for (const none of [{}, { data: {} }, { data: { customFormatScore: '' } }, { data: { customFormatScore: 'x' } }, { data: { customFormatScore: null } }]) {
+            expect(await scoreOf(none)).not.toHaveProperty('customFormatScore');
+        }
+    });
+
+    it.each([
+        ['radarr', 'movie'],
+        ['sonarr', 'series'],
+        ['lidarr', 'artist']
+    ] as const)('reads the recorded score off a captured %s history', async (service, kind) => {
+        const body = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', service, 'history.json'), 'utf8')) as {
+            records: { id: number; data?: { customFormatScore?: string } }[];
+        };
+        const rows = await history(http(async () => json({ ...body, totalRecords: body.records.length })), service, kind, {});
+        const recorded = body.records.filter(r => r.data?.customFormatScore !== undefined);
+        expect(recorded.length).toBeGreaterThan(0);
+        expect(rows.filter(r => r.customFormatScore !== undefined).map(r => [r.id, String(r.customFormatScore)]).sort()).toEqual(
+            recorded.map(r => [String(r.id), r.data!.customFormatScore]).sort()
+        );
     });
 
     it('keeps the upstream spelling so a model is not lied to', async () => {

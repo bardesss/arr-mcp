@@ -52,7 +52,8 @@ export const SinceSchema = z
  * `guid` and `indexerId` ride along for a future release-grab tool and are
  * not otherwise useful reading; `rawEvent` is upstream's own spelling, kept
  * for the same "inspect the raw thing" reason `service`+`id` is on
- * get_media_details. Both trimmed below `full`.
+ * get_media_details. `customFormatScore` answers "why this release", which
+ * most reads do not ask. All trimmed below `full`.
  */
 const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
     if (detail === 'minimal') {
@@ -66,7 +67,7 @@ const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
         };
     }
     if (detail === 'full') return h;
-    const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, ...rest } = h;
+    const { rawEvent: _rawEvent, guid: _guid, indexerId: _indexerId, customFormatScore: _score, ...rest } = h;
     return rest;
 };
 

@@ -113,9 +113,12 @@ export class IndexerScrubber {
         return isRow(body) ? { ...body, records: mapList(body.records, row => this.#named(row)) } : body;
     }
 
+    /** The stand-in for one indexer name. */
+    name(name: string, id?: unknown): string {
+        return `Indexer ${this.#number([name], id)}${SYNCED.exec(name)?.[0] ?? ''}`;
+    }
+
     #named(row: Row, id?: unknown): Row {
-        if (typeof row.indexer !== 'string') return row;
-        const suffix = SYNCED.exec(row.indexer)?.[0] ?? '';
-        return { ...row, indexer: `Indexer ${this.#number([row.indexer], id)}${suffix}` };
+        return typeof row.indexer === 'string' ? { ...row, indexer: this.name(row.indexer, id) } : row;
     }
 }

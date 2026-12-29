@@ -70,6 +70,12 @@ type RawHistory = {
         // The failure text on `downloadFailed`. It is in whatever locale the
         // download client runs in and may contain a URL: fence it, never parse it.
         message?: string;
+        // The score as it was then, on a grab and on Radarr's and Sonarr's
+        // imports. The row has a `customFormatScore` of its own, which the
+        // service works out again on every read from the current profile, so a
+        // profile edit would rewrite why something was grabbed. Captures of
+        // Radarr and Lidarr hold grabs where the two differ.
+        customFormatScore?: string | null;
     };
 };
 
@@ -224,6 +230,11 @@ async function readHistoryPages(
     return { entries, read, windowed: want !== undefined, filteredHere: filterHere };
 }
 
+const recordedScore = (r: RawHistory): number | undefined => {
+    const score = r.data?.customFormatScore;
+    return score && Number.isFinite(Number(score)) ? Number(score) : undefined;
+};
+
 function toEntries(records: readonly RawHistory[], service: string, kind: ArrKind, since: number | undefined): HistoryEntry[] {
     const fence = fencer(service);
     return records
@@ -232,6 +243,7 @@ function toEntries(records: readonly RawHistory[], service: string, kind: ArrKin
             const raw = r.eventType ?? '';
             const mediaId = mediaIdOf(r, kind);
             const reason = r.data?.reason ?? r.data?.message;
+            const score = recordedScore(r);
             return {
                 service,
                 id: String(r.id),
@@ -244,6 +256,7 @@ function toEntries(records: readonly RawHistory[], service: string, kind: ArrKin
                 ...(r.episodeId === undefined ? {} : { episodeId: String(r.episodeId) }),
                 ...(r.data?.indexer === undefined ? {} : { indexer: fence(r.data.indexer, 'indexer') }),
                 ...(r.quality?.quality?.name === undefined ? {} : { quality: r.quality.quality.name }),
+                ...(score === undefined ? {} : { customFormatScore: score }),
                 ...(reason === undefined ? {} : { reason: fence(reason, 'reason') }),
                 // Not fenced: an opaque id pair a later release-grab tool needs
                 // verbatim, not prose reaching model context. Still an

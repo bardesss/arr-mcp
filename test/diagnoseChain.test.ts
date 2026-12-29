@@ -2405,6 +2405,10 @@ describe('buildChain: download history for an unresolved query', () => {
         expect(d.history?.map(h => h.id)).toEqual(['d', 'c', 'b', 'a']);
     });
 
+    it('leaves the custom format score to get_history', () => {
+        expect(unresolved([row({ customFormatScore: 10 })]).history?.[0]).not.toHaveProperty('customFormatScore');
+    });
+
     it('is uncertain when a history source could not be read', () => {
         expect(buildChain('some film', healthy({ item: undefined, history: [row()], degraded: ['sabnzbd'] })).verdict.certain).toBe(false);
     });
