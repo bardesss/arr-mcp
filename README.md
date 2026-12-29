@@ -69,7 +69,7 @@ care of the parts that go wrong:
 | ✋ **Writes are opt-in, previewed, recorded** | Off until you turn them on, per service. Every write shows you exactly what it would do and waits for confirmation, and lands in an audit trail either way. |
 | 🖥️ **A config page that diagnoses** | Add services from a browser, see what is broken *and what to do about it*, read the logs and the write audit. No YAML required. |
 | 📚 **Forty-four tools, one vocabulary** | Every list pages the same way and answers readably whether or not your client reads `structuredContent`, every error names the config key that would fix it, every write takes ids rather than titles. |
-| 🪶 **It is careful with your context** | Twenty-five services behind one server, and a four-service stack still lists 36 tools for about 20,800 tokens. Tools your stack cannot use, kinds it does not hold and sentences about services you do not run are never sent. |
+| 🪶 **It is careful with your context** | Twenty-five services behind one server, and a four-service stack still lists 36 tools for about 21,000 tokens. Tools your stack cannot use, kinds it does not hold and sentences about services you do not run are never sent. |
 
 ## Quick start: about two minutes
 
@@ -251,7 +251,7 @@ is measured and capped rather than left to grow:
 - **Your stack decides what is sent.** A write tool for a service you do not
   run is never listed, nor a kind nothing in your library holds, nor a sentence
   about Lidarr on a stack with no Lidarr. Radarr, Sonarr, SABnzbd and Jellyfin
-  come to 36 tools and roughly 20,800 tokens, against 28,500 with everything
+  come to 36 tools and roughly 21,000 tokens, against 28,900 with everything
   listed.
 - **The answers are shaped the same way.** The default `detail` is the cheap
   one, every list is paged and says when it was cut, and the poster cards ride
