@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.0](https://github.com/bardesss/arr-mcp/compare/v2.11.4...v2.12.0) (2026-12-29)
+
+
+### Features
+
+* add a read-only Tdarr adapter ([#809](https://github.com/bardesss/arr-mcp/issues/809)) ([382b76e](https://github.com/bardesss/arr-mcp/commit/382b76ee7a5d62e2c5a55751ee94cad2a74544eb))
+
 ## [2.11.4](https://github.com/bardesss/arr-mcp/compare/v2.11.3...v2.11.4) (2026-12-26)
 
 
