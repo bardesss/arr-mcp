@@ -28,8 +28,8 @@ const seedFields = (ratio: number | null) => [
 const INDEXERS = [
     {
         id: 21,
-        name: 'Nyaa.si',
-        definitionName: 'nyaasi',
+        name: 'Site.one',
+        definitionName: 'siteone',
         enable: true,
         protocol: 'torrent',
         priority: 25,
@@ -39,7 +39,7 @@ const INDEXERS = [
     },
     {
         id: 8,
-        name: 'altHUB',
+        name: 'Site Two',
         definitionName: 'Newznab',
         enable: false,
         protocol: 'usenet',
@@ -63,22 +63,22 @@ const template = (definitionName: string, name: string, protocol: string, fields
 });
 
 const SCHEMA = [
-    template('nyaasi', 'Nyaa.si', 'torrent', seedFields(null)),
-    template('eztv', 'EZTV', 'torrent', seedFields(null)),
+    template('siteone', 'Site.one', 'torrent', seedFields(null)),
+    template('tvsite', 'TVSITE', 'torrent', seedFields(null)),
     {
-        ...template('yts', 'YTS', 'torrent', seedFields(null)),
+        ...template('filmsite', 'Film Site', 'torrent', seedFields(null)),
         capabilities: { categories: [{ id: 2000, subCategories: [{ id: 2040 }, { id: 2045 }] }] }
     },
     {
-        ...template('animetosho', 'Anime Tosho', 'torrent', seedFields(null)),
+        ...template('animesite', 'Anime Site', 'torrent', seedFields(null)),
         capabilities: { categories: [{ id: 5070, subCategories: [] }] }
     },
-    template('nzbindex', 'NZBIndex', 'usenet', []),
+    template('usenetsite', 'Usenet Site', 'usenet', []),
     template('cookietracker', 'Cookie Tracker', 'torrent', [
         { name: 'cookie', type: 'password', privacy: 'normal', value: '' }
     ]),
     {
-        ...template('privatehd', 'Private HD', 'torrent', [
+        ...template('privatesite', 'Private Site', 'torrent', [
             { name: 'username', type: 'textbox', privacy: 'userName', value: '' }
         ]),
         privacy: 'private'
@@ -369,7 +369,7 @@ describe('manage_indexer edit', () => {
         });
 
         expect(structuredContent.summary).toBe(
-            'Edit Nyaa.si in prowlarr: priority 25 → 10; app profile Everything → Interactive only.'
+            'Edit Site.one in prowlarr: priority 25 → 10; app profile Everything → Interactive only.'
         );
         const effects = structuredContent.effects.join(' | ');
         expect(effects).toContain("Radarr: keeps its copy's old settings");
@@ -409,7 +409,7 @@ describe('manage_indexer edit', () => {
 
     it('works out which apps lose it, and that only Full Sync removes the copy', async () => {
         const h = harness();
-        // altHUB carries tag 3, so Sonarr 4K has it. Swapping 3 for anime
+        // Site Two carries tag 3, so Sonarr 4K has it. Swapping 3 for anime
         // keeps the untagged apps but drops Sonarr 4K.
         const { structuredContent } = await h.call({ id: 8, action: 'edit', tags: ['anime'] });
 
@@ -453,18 +453,18 @@ describe('manage_indexer edit', () => {
 describe('manage_indexer add', () => {
     it('refuses to add when Prowlarr has no app profile', async () => {
         const h = harness({ profiles: [] });
-        await expect(h.call({ action: 'add', definition: 'EZTV' })).rejects.toThrow(/Prowlarr has no app profile/);
+        await expect(h.call({ action: 'add', definition: 'TVSITE' })).rejects.toThrow(/Prowlarr has no app profile/);
         expect(h.writes).toEqual([]);
     });
 
     it('previews a public indexer with the first profile and what each app will do', async () => {
         const h = harness();
-        const { structuredContent } = await h.call({ action: 'add', definition: 'EZTV' });
+        const { structuredContent } = await h.call({ action: 'add', definition: 'TVSITE' });
 
-        expect(structuredContent.target).toBe('prowlarr:new:eztv');
+        expect(structuredContent.target).toBe('prowlarr:new:tvsite');
         expect(structuredContent.tier).toBe('safe');
         expect(structuredContent.summary).toBe(
-            'Add EZTV (public torrent) to prowlarr, enabled, app profile Everything.'
+            'Add TVSITE (public torrent) to prowlarr, enabled, app profile Everything.'
         );
         const effects = structuredContent.effects.join(' | ');
         expect(effects).toContain('Radarr: Prowlarr adds it straight away');
@@ -474,18 +474,18 @@ describe('manage_indexer add', () => {
 
     it('says which apps skip it for its categories, counting Sonarr anime categories', async () => {
         const h = harness();
-        const movies = (await h.call({ action: 'add', definition: 'yts' })).structuredContent.effects.join(' | ');
+        const movies = (await h.call({ action: 'add', definition: 'filmsite' })).structuredContent.effects.join(' | ');
         expect(movies).toContain('Radarr: Prowlarr adds it straight away');
-        expect(movies).toContain('Sonarr: unaffected, YTS has none of the categories Sonarr syncs.');
+        expect(movies).toContain('Sonarr: unaffected, Film Site has none of the categories Sonarr syncs.');
 
-        const anime = (await h.call({ action: 'add', definition: 'animetosho' })).structuredContent.effects.join(' | ');
-        expect(anime).toContain('Radarr: unaffected, Anime Tosho has none of the categories Radarr syncs.');
+        const anime = (await h.call({ action: 'add', definition: 'animesite' })).structuredContent.effects.join(' | ');
+        expect(anime).toContain('Radarr: unaffected, Anime Site has none of the categories Radarr syncs.');
         expect(anime).toContain('Sonarr: Prowlarr adds it straight away');
     });
 
     it("posts Prowlarr's own template with only the requested settings changed", async () => {
         const h = harness();
-        const applied = await h.confirmed({ action: 'add', definition: 'eztv', priority: 30, seed_ratio: 1.5 });
+        const applied = await h.confirmed({ action: 'add', definition: 'tvsite', priority: 30, seed_ratio: 1.5 });
 
         expect(applied.structuredContent.result).toMatchObject({ added: 'prowlarr:99' });
         const post = h.writes[0];
@@ -497,7 +497,7 @@ describe('manage_indexer add', () => {
             appProfileId: number;
             fields: { name: string; value: unknown }[];
         };
-        expect(body).toMatchObject({ definitionName: 'eztv', enable: true, priority: 30, appProfileId: 1 });
+        expect(body).toMatchObject({ definitionName: 'tvsite', enable: true, priority: 30, appProfileId: 1 });
         expect(body.fields.find(f => f.name === 'torrentBaseSettings.seedRatio')?.value).toBe(1.5);
         expect(body.fields.find(f => f.name === 'baseUrl')?.value).toBe('https://example.invalid/');
         expect(h.writes[1]?.path).toBe('/api/v1/command');
@@ -505,39 +505,39 @@ describe('manage_indexer add', () => {
 
     it('refuses anything that needs credentials, including a public one with a cookie field', async () => {
         const h = harness();
-        await expect(h.call({ action: 'add', definition: 'Private HD' })).rejects.toThrow(/needs credentials/);
+        await expect(h.call({ action: 'add', definition: 'Private Site' })).rejects.toThrow(/needs credentials/);
         await expect(h.call({ action: 'add', definition: 'cookietracker' })).rejects.toThrow(/needs credentials/);
         expect(h.writes).toEqual([]);
     });
 
     it('is a no-op for a definition already configured', async () => {
         const h = harness();
-        const { structuredContent } = await h.call({ action: 'add', definition: 'nyaasi' });
+        const { structuredContent } = await h.call({ action: 'add', definition: 'siteone' });
         expect(structuredContent.noop).toBe(true);
-        expect(structuredContent.summary).toBe('Nyaa.si is already configured as prowlarr:21.');
+        expect(structuredContent.summary).toBe('Site.one is already configured as prowlarr:21.');
     });
 
     it('suggests close credential-free matches for an unknown name', async () => {
         const h = harness();
-        await expect(h.call({ action: 'add', definition: 'ez' })).rejects.toThrow(/EZTV \(eztv\)/);
+        await expect(h.call({ action: 'add', definition: 'tvs' })).rejects.toThrow(/TVSITE \(tvsite\)/);
     });
 
     it('says plainly when Prowlarr refuses the add after testing the site', async () => {
         const h = harness({ addFails: true });
-        await expect(h.confirmed({ action: 'add', definition: 'eztv' })).rejects.toThrow(
-            /Prowlarr refused to add eztv/
+        await expect(h.confirmed({ action: 'add', definition: 'tvsite' })).rejects.toThrow(
+            /Prowlarr refused to add tvsite/
         );
     });
 
     it('carries the reason Prowlarr gave when the refusal is not the site test', async () => {
         const h = harness({ addFails: 'Should not be empty' });
-        await expect(h.confirmed({ action: 'add', definition: 'eztv' })).rejects.toThrow(
-            /Prowlarr refused to add eztv: .*Should not be empty.*Nothing was added\. A failed site test/
+        await expect(h.confirmed({ action: 'add', definition: 'tvsite' })).rejects.toThrow(
+            /Prowlarr refused to add tvsite: .*Should not be empty.*Nothing was added\. A failed site test/
         );
     });
 
     it('takes definition, not id', async () => {
         const h = harness();
-        await expect(h.call({ action: 'add', id: 21, definition: 'eztv' })).rejects.toThrow(/not `id`/);
+        await expect(h.call({ action: 'add', id: 21, definition: 'tvsite' })).rejects.toThrow(/not `id`/);
     });
 });

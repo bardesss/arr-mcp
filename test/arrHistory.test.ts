@@ -211,7 +211,7 @@ describe('readArrHistory', () => {
         const [row] = await history(
             http(async () =>
                 json({
-                    records: [{ id: 1, eventType: 'grabbed', date: 'x', sourceTitle: 'y', data: { indexer: 'NZBgeek' } }],
+                    records: [{ id: 1, eventType: 'grabbed', date: 'x', sourceTitle: 'y', data: { indexer: 'Indexer 1' } }],
                     totalRecords: 1
                 })
             ),
@@ -219,7 +219,7 @@ describe('readArrHistory', () => {
             'movie',
             {}
         );
-        expect(unfenced(row?.indexer ?? '')).toBe('NZBgeek');
+        expect(unfenced(row?.indexer ?? '')).toBe('Indexer 1');
     });
 
     it('reads reason from a deletion event, fenced', async () => {

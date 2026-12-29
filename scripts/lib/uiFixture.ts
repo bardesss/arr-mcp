@@ -80,7 +80,7 @@ export const FAILURES: HealthCheck[] = [
         service: 'sonarr',
         source: 'IndexerStatusCheck',
         type: 'warning',
-        message: 'Indexers unavailable due to failures for more than 6 hours: Prowlarr (NZBgeek)'
+        message: 'Indexers unavailable due to failures for more than 6 hours: Prowlarr (Indexer 1)'
     },
     {
         service: 'radarr',

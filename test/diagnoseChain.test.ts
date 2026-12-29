@@ -2062,7 +2062,7 @@ describe('buildChain: degraded is read the same way for every stage (N8)', () =>
 describe('buildChain: the indexer stage with several Prowlarrs', () => {
     const rejection = (service: string, query: string) => ({
         service,
-        indexer: 'NZBgeek',
+        indexer: 'Indexer 1',
         at: '2026-09-01T10:00:00Z',
         reason: 'Query rate limit exceeded',
         query

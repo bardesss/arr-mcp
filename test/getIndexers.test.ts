@@ -15,7 +15,7 @@ const config: KeyedServiceConfig = {
 };
 
 const INDEXERS = [
-    { id: 1, name: 'NZBgeek', enable: true, protocol: 'usenet', priority: 25 },
+    { id: 1, name: 'Indexer 1', enable: true, protocol: 'usenet', priority: 25 },
     { id: 2, name: 'Torrentio', enable: false, protocol: 'torrent', priority: 50 }
 ];
 
@@ -59,7 +59,7 @@ const adapter = (r: Record<string, unknown> = routes) => new ProwlarrAdapter(con
 describe('get_indexers', () => {
     it('joins indexers with their status and statistics', async () => {
         const result = await buildGetIndexers([adapter()], { detail: 'full', limit: 50 });
-        expect(result.items.find(i => i.name === 'NZBgeek')).toMatchObject({
+        expect(result.items.find(i => i.name === 'Indexer 1')).toMatchObject({
             service: 'prowlarr',
             id: 1,
             enabled: true,
@@ -73,7 +73,7 @@ describe('get_indexers', () => {
 
     it('fences the failure message, which is text the indexer chose', async () => {
         const result = await buildGetIndexers([adapter()], { detail: 'full', limit: 50 });
-        expect(result.items.find(i => i.name === 'NZBgeek')?.lastFailure).toBe(
+        expect(result.items.find(i => i.name === 'Indexer 1')?.lastFailure).toBe(
             '<<untrusted:prowlarr.mostRecentFailure>>Request limit reached<</>>'
         );
     });
@@ -87,7 +87,7 @@ describe('get_indexers', () => {
 
     it('drops statistics at detail: standard but keeps health', async () => {
         const result = await buildGetIndexers([adapter()], { detail: 'standard', limit: 50 });
-        const geek = result.items.find(i => i.name === 'NZBgeek');
+        const geek = result.items.find(i => i.name === 'Indexer 1');
         expect(geek?.queries).toBeUndefined();
         expect(geek?.disabledUntil).toBe('2026-08-05T12:00:00Z');
     });
@@ -139,7 +139,7 @@ describe('get_indexers', () => {
         expect(result.recentRejections).toEqual([
             {
                 service: 'prowlarr',
-                indexer: 'NZBgeek',
+                indexer: 'Indexer 1',
                 at: '2026-08-04T22:10:00Z',
                 reason: '<<untrusted:prowlarr.reason>>Query rate limit exceeded<</>>',
                 query: '<<untrusted:prowlarr.query>>some film 2026<</>>'
