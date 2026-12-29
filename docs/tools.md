@@ -3281,13 +3281,14 @@ The preview says:
 `remove_blocklist_item` takes the release off the blocklist again. A download
 already marked as failed is a no-op, unless it was grabbed again since.
 
-**Unverified live** (Radarr): sending `mark_failed`, and reading the Redownload
-Failed settings. Finding the grab is proven.
+**Unverified live** (Radarr): sending `mark_failed`. The reads behind its
+preview are proven.
 
-**Unverified live** (Sonarr): sending `mark_failed`, and reading the Redownload
-Failed settings. Finding the grab is proven, season packs included.
+**Unverified live** (Sonarr): sending `mark_failed`. The reads behind its
+preview are proven, season packs included.
 
-**Unverified live** (Lidarr): `mark_failed`, written from its API spec and source.
+**Unverified live** (Lidarr): sending `mark_failed`. The reads behind its
+preview are proven.
 
 ### `action: "recheck"` and `"reannounce"`
 
@@ -3301,7 +3302,7 @@ downloaded, or no tracker asked, until it is resumed.
 The clients only answer that they took the request. `get_queue` shows how far a
 check is; whether a tracker answered is not reported.
 
-**Unverified live** (Transmission): `recheck` and `reannounce`, written from the RPC spec.
+**Unverified live** (Transmission): `reannounce` reaching a tracker. The request was accepted live, but the test torrent's tracker could not be reached.
 
 **Unverified live** (qBittorrent): `recheck` and `reannounce`, written from the WebUI API description.
 
