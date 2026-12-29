@@ -189,7 +189,8 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v3/qualityprofile',
                 method: 'get',
                 fixture: 'test/fixtures/radarr/qualityprofile.json',
-                fields: ['id', 'name', 'minFormatScore', 'formatItems', 'formatItems.name', 'formatItems.score']
+                fields: ['id', 'name', 'minFormatScore', 'formatItems', 'formatItems.name', 'formatItems.score',
+                    'upgradeAllowed', 'cutoff', 'cutoffFormatScore', 'minUpgradeFormatScore', 'items.quality.id', 'items.quality.name']
             },
             {
                 path: '/api/v3/blocklist',
@@ -296,7 +297,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v3/episodefile',
                 method: 'get',
                 fixture: 'test/fixtures/sonarr/episodefile.json',
-                fields: ['id', 'seasonNumber', 'size']
+                fields: ['id', 'seasonNumber', 'size', 'customFormats.name', 'customFormatScore']
             },
             { fixture: 'test/fixtures/sonarr/series-lookup.json', fields: ['title', 'tvdbId'] },
             {
@@ -362,7 +363,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v3/episodefile',
                 method: 'get',
                 fixture: 'test/fixtures/whisparr/episodefile.json',
-                fields: ['id', 'seasonNumber', 'size']
+                fields: ['id', 'seasonNumber', 'size', 'customFormats', 'customFormatScore']
             },
             {
                 // Flat fields only. Unlike Sonarr's, a Whisparr queue record
@@ -429,7 +430,7 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 path: '/api/v1/qualityprofile',
                 method: 'get',
                 fixture: 'test/fixtures/lidarr/qualityprofile.json',
-                fields: ['id', 'name']
+                fields: ['id', 'name', 'upgradeAllowed', 'cutoff', 'minFormatScore', 'cutoffFormatScore', 'items.quality.id', 'items.quality.name']
             },
             {
                 // `readArrQueue` with `kind: 'artist'`. `artistId` is what
