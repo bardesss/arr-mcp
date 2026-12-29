@@ -422,10 +422,7 @@ exercise. Where the tool has its own section, the same path carries an
 | `get_history` | `whisparr` | History rows, read through Sonarr's helper | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
 | `diagnose_media` | `whisparr` | The item's history behind the Cleanuparr and Reclaimerr checks | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
 | `retry_download` | `whisparr` | `mark_failed`, and the check for a replacement grab, which traces the download through Sonarr's helper | No Whisparr on the maintainer's stack; the first is written from its spec and source, the second inherited from Sonarr's spec, not captured |
-| `retry_download` | `radarr` | Sending `mark_failed` | Never posted to a live Radarr; written from its spec and source. The reads behind the preview are proven |
-| `retry_download` | `sonarr` | Sending `mark_failed` | Never posted to a live Sonarr; written from its spec and source. The reads behind the preview are proven, season packs included |
-| `retry_download` | `lidarr` | `mark_failed`, and the check for a replacement grab | Never posted to a live Lidarr; written from its spec and source. The reads behind its preview are proven. The replacement check needs a failed download |
-| `retry_download` | `transmission` | `reannounce` reaching a tracker | A live Transmission took the request, but could not connect to the tracker of the test torrent, so no announce was seen |
+| `retry_download` | `lidarr` | The check for a replacement grab | Needs a failed download on a client that can retry it |
 | `retry_download` | `qbittorrent` | `recheck` and `reannounce` | No qBittorrent on the maintainer's stack; written from the WebUI API description |
 | `retry_download` | `deluge` | `recheck` and `reannounce` | Not sent to a live Deluge; written from its source |
 | `delete_media` | `grimmory` | Deleting a book | The test response is a hand-made mock; no live book has been deleted |
