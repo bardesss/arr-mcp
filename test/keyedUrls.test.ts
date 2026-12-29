@@ -128,3 +128,62 @@ describe('what the fence scrubs and what it leaves', () => {
         expect(performance.now() - started).toBeLessThan(1000);
     });
 });
+
+describe('a passkey in the path of a tracker URL (#832)', () => {
+    const PASSKEY = 'madeuppasskey0123456789';
+    const ERROR = `Could not reach https://tracker.example.test/${PASSKEY}/announce (timed out)`;
+
+    /** Host and announce word stay, so the message still says which tracker failed. */
+    const expectNoPasskey = (shown: string | undefined): void => {
+        expect(shown).toContain('https://tracker.example.test/announce (timed out)');
+        expect(shown).not.toContain(PASSKEY);
+    };
+
+    it('is gone from a Transmission queue row and RPC error', async () => {
+        const torrents = [{ id: 1, hashString: 'a'.repeat(40), name: 'x', status: 0, error: 3, errorString: ERROR }];
+        const rows = await new TransmissionAdapter(login, rpc({ result: 'success', arguments: { torrents } })).getQueue();
+        expectNoPasskey(rows[0]?.errorMessage);
+        expectNoPasskey(await messageOf(new TransmissionAdapter(login, rpc({ result: ERROR })).getQueue()));
+    });
+
+    it('is gone from a Deluge RPC error', async () => {
+        const deluge = new DelugeAdapter({ ...base, password: 'p' }, rpc({ result: null, error: { message: ERROR, code: 4 }, id: 1 }));
+        expectNoPasskey(await messageOf(deluge.getQueue()));
+    });
+
+    it.each([
+        [`https://t.example.test/${PASSKEY}/announce`, 'https://t.example.test/announce'],
+        [`http://t.example.test:2710/${PASSKEY}/scrape`, 'http://t.example.test:2710/scrape'],
+        [`udp://t.example.test:6969/${PASSKEY}/announce`, 'udp://t.example.test:6969/announce'],
+        [`https://t.example.test/tracker/${PASSKEY}/announce.php`, 'https://t.example.test/announce.php'],
+        [`https://t.example.test/announce/${PASSKEY}`, 'https://t.example.test/announce'],
+        [`https://t.example.test/announce.php/${PASSKEY}`, 'https://t.example.test/announce.php'],
+        [`https://t.example.test/a/${PASSKEY}/ANNOUNCE?x=1`, 'https://t.example.test/ANNOUNCE'],
+        [`'https://t.example.test/${PASSKEY}/announce': refused`, "'https://t.example.test/announce refused"],
+        [`udp://t.example.test:99999/${PASSKEY}/announce`, 'udp://t.example.test:99999/announce']
+    ])('cuts %s', (value, shown) => {
+        expect(scrubUrls(value)).toBe(shown);
+    });
+
+    it.each([
+        'https://t.example.test/announce',
+        'udp://t.example.test:6969/announce',
+        'https://site.example.test/announcements/2026/a1b2c3d4e5f6',
+        'https://site.example.test/details/a1b2c3d4e5f6a7b8',
+        'smb://nas/Films/announce/Film.mkv',
+        '/downloads/announce/Film.mkv'
+    ])('leaves %s as it is', value => {
+        expect(scrubUrls(value)).toBe(value);
+    });
+
+    it('leaves a guid with an announce path whole', () => {
+        const guid = `https://t.example.test/${PASSKEY}/announce`;
+        expect(guidForText(guid, 'radarr')).toBe(guid);
+    });
+
+    it('is gone from an HTTP 400 whose text is cut off inside the URL', async () => {
+        const long = `${'x'.repeat(1950)} https://t.example.test/${PASSKEY}/announce`;
+        const http = new ServiceHttp('radarr', base, apiKeyHeader('X-Api-Key', 'k'), (async () => jsonResponse([{ errorMessage: long }], 400)) as unknown as typeof fetch);
+        expect(await messageOf(http.post('/api/v3/release', {}))).not.toContain(PASSKEY);
+    });
+});

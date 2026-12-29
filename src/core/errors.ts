@@ -109,27 +109,33 @@ const URL_IN_TEXT = /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s"<>]+/gi;
 /** Some indexers join parameters to the path with no `?`: `/getnzb/abc.nzb&i=1&r=<key>`. */
 const PATH_PARAMS = /&[\w.-]+=.*$/;
 
+/** A tracker's announce or scrape URL. Private trackers put the passkey in its path, before or after that word. */
+const TRACKER_URL = /^((?:https?|udp):\/\/[^/]+)\/(?:.*\/)?((?:announce|scrape)(?:\.[a-z]{2,4})?)(?![\w-]).*$/i;
+
 /**
  * Reduces every URL in a message to scheme, host and path. Node quotes the full
  * URL when it refuses one with userinfo, and a query string can carry an api key.
+ * A tracker URL keeps only its host and the announce or scrape word (#832).
  * A URL with nothing to cut is left as written, since parsing re-encodes a path.
  */
 export function scrubUrls(text: string): string {
-    return text.replace(URL_IN_TEXT, match => {
-        try {
-            const u = new URL(match);
-            const path = u.pathname.replace(PATH_PARAMS, '');
-            // `(removed)` is what a log line holds once its login is out (logLines.ts).
-            const login = u.username === '(removed)' ? u.password : `${u.username}${u.password}`;
-            if (path === u.pathname && `${u.search}${u.hash}${login}` === '') return match;
-            return `${u.protocol}//${u.host}${path}`;
-        } catch {
-            return match
-                .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1')
-                .replace(/[?#].*$/, '')
-                .replace(PATH_PARAMS, '');
-        }
-    });
+    return text.replace(URL_IN_TEXT, match => withoutQuery(match).replace(TRACKER_URL, '$1/$2'));
+}
+
+function withoutQuery(url: string): string {
+    try {
+        const u = new URL(url);
+        const path = u.pathname.replace(PATH_PARAMS, '');
+        // `(removed)` is what a log line holds once its login is out (logLines.ts).
+        const login = u.username === '(removed)' ? u.password : `${u.username}${u.password}`;
+        if (path === u.pathname && `${u.search}${u.hash}${login}` === '') return url;
+        return `${u.protocol}//${u.host}${path}`;
+    } catch {
+        return url
+            .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1')
+            .replace(/[?#].*$/, '')
+            .replace(PATH_PARAMS, '');
+    }
 }
 
 /** A plain endpoint-vocabulary word, or a REST version segment such as `v3`. */

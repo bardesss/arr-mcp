@@ -51,7 +51,7 @@ async function withValidationMessages(error: ServiceError, response: Response): 
         return new ServiceError(
             error.kind,
             error.service,
-            `${error.detail}: ${fenceText(messages.join('; ').slice(0, 2000), { service: error.service, field: 'errorMessage' })}`,
+            `${error.detail}: ${fenceText(messages.join('; '), { service: error.service, field: 'errorMessage' })}`,
             { ...(error.remedy === undefined ? {} : { remedy: error.remedy }), ...(error.status === undefined ? {} : { status: error.status }) }
         );
     } catch {
