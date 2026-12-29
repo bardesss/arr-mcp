@@ -94,8 +94,10 @@ export async function markArrFailed(http: ServiceHttp, historyId: number): Promi
 /**
  * No endpoint reads one event by id. Ids rise with time and the pages come
  * newest first, so a search over the pages reaches an old one in a few reads.
- * Where a page is not in that order, or spans the id without holding it, every
- * page is read until the id turns up.
+ * Rows of the same moment can come in either order (a live Sonarr lists those
+ * with rising ids), so one can be a page away from where its id belongs. Where
+ * a page is not in that order, or the id is on neither side of a page that
+ * spans it, every page is read until the id turns up.
  */
 async function findEvent(http: ServiceHttp, id: string): Promise<RawEvent | undefined> {
     if (!/^[1-9]\d*$/.test(id)) return undefined;
@@ -108,23 +110,31 @@ async function findEvent(http: ServiceHttp, id: string): Promise<RawEvent | unde
         return records.find(isWanted);
     };
 
-    let [low, high] = [1, 1];
+    const read = (page: number) => readArrPage<RawEvent>(http, path, page, ARR_PAGE_SIZE, SORT);
+
+    let [low, high, last] = [1, 1, 1];
     for (let page = 1; low <= high; page = Math.floor((low + high) / 2)) {
-        const { records, totalRecords } = await readArrPage<RawEvent>(http, path, page, ARR_PAGE_SIZE, SORT);
+        const { records, totalRecords } = await read(page);
         const hit = records.find(isWanted);
         if (hit !== undefined) return hit;
-        const [newestId, oldestId] = [records[0]?.id, records.at(-1)?.id];
-        if (totalRecords === undefined || newestId === undefined || oldestId === undefined || !idsFollowDates(records)) return walk();
-        if (page === 1) high = Math.ceil(totalRecords / ARR_PAGE_SIZE);
-        if (wanted > newestId) high = page - 1;
-        else if (wanted < oldestId) low = page + 1;
-        else return walk();
+        if (totalRecords === undefined || records.length === 0 || !idsFollowDates(records)) return walk();
+        if (page === 1) high = last = Math.ceil(totalRecords / ARR_PAGE_SIZE);
+        const ids = records.map(r => r.id ?? 0);
+        if (wanted > Math.max(...ids)) high = page - 1;
+        else if (wanted < Math.min(...ids)) low = page + 1;
+        else {
+            for (const beside of [page - 1, page + 1].filter(p => p >= 1 && p <= last)) {
+                const near = (await read(beside)).records.find(isWanted);
+                if (near !== undefined) return near;
+            }
+            return walk();
+        }
     }
     return undefined;
 }
 
 const idsFollowDates = (page: readonly RawEvent[]): boolean =>
-    pageIsNewestFirst(page) && page.every((r, i) => i === 0 || (r.id ?? 0) < (page[i - 1]?.id ?? 0));
+    pageIsNewestFirst(page) && page.every((r, i) => i === 0 || (r.id ?? 0) < (page[i - 1]?.id ?? 0) || instantOf(r.date) === instantOf(page[i - 1]?.date));
 
 /** Every event of one download. A row of another one means the filter was ignored, and its grabs would be taken for this download's. */
 async function downloadEvents(http: ServiceHttp, service: string, kind: FailKind, downloadId: string): Promise<RawEvent[]> {

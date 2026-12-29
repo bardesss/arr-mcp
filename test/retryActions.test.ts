@@ -232,6 +232,21 @@ describe('retry_download, action mark_failed', () => {
         expect(unfiltered(h.sent).length).toBeLessThanOrEqual(most);
     });
 
+    it('finds a row in a few reads when rows of the same moment have rising ids', async () => {
+        // As a live Sonarr lists them. Seven to a moment, so some moments fall across two pages.
+        const tied = long.map((r, i) => {
+            const first = i - (i % 7);
+            const last = Math.min(first + 6, long.length - 1);
+            return { ...r, date: long[first]?.date, id: long[last - (i - first)]?.id ?? 0 };
+        });
+        const acrossPages = [199, 200, 6_199, 6_200, 6_201, 11_799, 11_800].map(i => tied[i]?.id ?? 0);
+        for (const id of [...acrossPages, 19_990, 11_111, 8_001]) {
+            const h = arr('radarr', tied, { config: ON });
+            expect((await h.call({ action: 'mark_failed', id: String(id) })).structuredContent.target).toBe(`radarr:mark_failed/${id}`);
+            expect(unfiltered(h.sent).length).toBeLessThanOrEqual(9);
+        }
+    });
+
     it('does not read a long history to the end for an id it never had', async () => {
         const h = arr('radarr', long, { config: ON });
         await expect(h.call({ action: 'mark_failed', id: '5' })).rejects.toThrow(/no history event/);
