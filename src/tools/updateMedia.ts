@@ -12,10 +12,11 @@ import {
     type MediaAddCapable,
     type MediaUpdateCapable,
     type QualityProfile,
-    type ServiceAdapter
+    type ServiceAdapter,
+    type Tag
 } from '../services/types.ts';
 import { applyArtistPolicy, planArtistPolicy } from './artistPolicy.ts';
-import { chooseOne, freeSpace, FOLDER_MATCH, PROFILE_MATCH, TAG_MATCH } from './chooseOne.ts';
+import { chooseOne, freeSpace, isNumeric, FOLDER_MATCH, PROFILE_MATCH, TAG_MATCH } from './chooseOne.ts';
 import { NO_ALBUMS_PROFILE, SEARCH_AFTER_REFRESH } from './lidarrProfiles.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
 import { titled } from '../core/labels.ts';
@@ -126,6 +127,65 @@ function artistMonitoredEffect(service: string, label: string, monitored: boolea
     return `${service} stops grabbing automatically for ${label}: RSS sync and its own searches skip it. The albums keep their own flags, trigger_search can still grab the monitored ones, and files already on disk are untouched.`;
 }
 
+/**
+ * The requested tags, split into ones the instance has and labels to create.
+ *
+ * With `create` on, only an exact label or id is an existing tag: the loose
+ * match would turn a request for a new `kid` into the existing `kids`. A number
+ * is always an id, so an unknown one is refused either way.
+ *
+ * Radarr and Sonarr refuse a new label outside `a-z`, `0-9` and `-`
+ * (`TagController`). It is held to on Lidarr too, which has no such rule, so
+ * the same label works on all three.
+ */
+function resolveTags(known: readonly Tag[], requested: readonly string[], create: boolean, service: ServiceAdapter['type']) {
+    // Both are sets: `["kids", "kids"]` is one tag, and must not pass for an item's two.
+    const existing = new Map<number, Tag>();
+    const missing = new Set<string>();
+    for (const tag of requested) {
+        const label = tag.trim().toLowerCase();
+        if (create && label !== '' && !isNumeric(label) && !known.some(t => TAG_MATCH.exact(t, label))) {
+            if (!/^[a-z0-9-]+$/.test(label)) {
+                throw new ServiceError('NotFound', service, `no tag on ${service} matches "${tag}", and it cannot be created`, {
+                    remedy: 'A new tag takes only a-z, 0-9 and -.'
+                });
+            }
+            missing.add(label);
+            continue;
+        }
+        const found = chooseOne(known, create ? label : tag, TAG_MATCH, t => `${t.display} (id ${t.id})`, 'tag', service);
+        existing.set(found.id, found);
+    }
+    return { existing: [...existing.values()], missing: [...missing] };
+}
+
+/** The current tags beside the new ones, so a dropped tag is seen before the confirm. */
+function tagsEffect(currentIds: readonly number[], known: readonly Tag[], next: readonly string[]): string {
+    const current = [...new Set(currentIds)].map(id => known.find(t => t.id === id)?.display ?? `tag id ${id}`).join(', ');
+    if (next.length === 0) return `Removes every tag: ${current}.`;
+    const head = `Sets the tags to ${next.join(', ')}`;
+    return current === '' ? `${head}. It has none now.` : `${head}, replacing the current ones: ${current}.`;
+}
+
+const tagList = (labels: readonly string[]): string => `the tag${labels.length === 1 ? '' : 's'} ${labels.join(', ')}`;
+
+/**
+ * A failure after a tag was created. The tag is not taken back: another item
+ * may have been given it meanwhile, and a retry reuses it. Whether the item
+ * changed is left open, since a timed-out write can still have landed.
+ */
+function failedAfterCreating(err: unknown, service: string, created: readonly string[]): ServiceError {
+    const cause =
+        err instanceof ServiceError ? err : new ServiceError('UpstreamError', service, err instanceof Error ? err.message : String(err));
+    const plural = created.length > 1;
+    const left = `Before this failed it created ${tagList(created)}, and ${plural ? 'they are' : 'it is'} still there. The item itself may not have been changed. Calling again uses ${plural ? 'them' : 'it'}.`;
+    return new ServiceError(cause.kind, cause.service, cause.detail, {
+        remedy: cause.remedy === undefined ? left : `${cause.remedy} ${left}`,
+        cause: err,
+        ...(cause.status === undefined ? {} : { status: cause.status })
+    });
+}
+
 type Updatable = ServiceAdapter & MediaUpdateCapable & MediaAddCapable;
 
 const TARGET = serviceTarget({
@@ -178,7 +238,8 @@ const UpdateMediaInput = z.object({
     tags: z
         .array(z.string().min(1))
         .optional()
-        .describe('Tag labels or ids that already exist. Replaces the whole set: pass [] to clear it.'),
+        .describe('Tag labels or ids. Replaces the whole set: pass [] to clear it.'),
+    create_tags: z.boolean().default(false).describe('Create any label in `tags` that does not exist yet.'),
     move_files: z
         .boolean()
         .default(true)
@@ -196,7 +257,7 @@ export function registerUpdateMedia(
         name: 'update_media',
         title: 'Change what a library item is set to',
         description:
-            '[[radarr|sonarr|lidarr: Changes settings on an item already in {{or: radarr=Radarr; sonarr=Sonarr; lidarr=Lidarr}}: quality profile, root folder, monitoring, tags]][[radarr: , Radarr\'s minimum availability]][[sonarr: , Sonarr\'s series type and rule for new seasons]][[lidarr: , Lidarr\'s metadata profile]][[radarr|sonarr|lidarr: .]] [[radarr: The only way to change a Radarr item\'s monitoring.]] [[grimmory: A Grimmory book is update_book.]] [[lidarr: On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist (`none` stops the wanted list growing by itself). The artist flag is not the album flag: albums keep their own, so stop wanting one with set_monitoring `level: "album"`. A new metadata profile applies at the artist\'s next refresh, which can remove albums.]] Takes `service` and `id`. Changing `root_folder` **moves the files on disk** unless `move_files: false`. `tags` replaces the whole set and an unknown tag is refused; get_instance_options lists profiles, folders and tags. Previews first; confirm to apply. Field reference: arr://docs/update_media.',
+            '[[radarr|sonarr|lidarr: Changes settings on an item already in {{or: radarr=Radarr; sonarr=Sonarr; lidarr=Lidarr}}: quality profile, root folder, monitoring, tags]][[radarr: , Radarr\'s minimum availability]][[sonarr: , Sonarr\'s series type and rule for new seasons]][[lidarr: , Lidarr\'s metadata profile]][[radarr|sonarr|lidarr: .]] [[radarr: The only way to change a Radarr item\'s monitoring.]] [[grimmory: A Grimmory book is update_book.]] [[lidarr: On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist (`none` stops the wanted list growing by itself). The artist flag is not the album flag: albums keep their own, so stop wanting one with set_monitoring `level: "album"`. A new metadata profile applies at the artist\'s next refresh, which can remove albums.]] Takes `service` and `id`. Changing `root_folder` **moves the files on disk** unless `move_files: false`. `tags` replaces the whole set and an unknown tag is refused unless `create_tags`; get_instance_options lists profiles, folders and tags. Previews first; confirm to apply. Field reference: arr://docs/update_media.',
         inputSchema: UpdateMediaInput,
         target: { adapters, to: TARGET },
         operation: 'update_media',
@@ -214,6 +275,7 @@ export function registerUpdateMedia(
             minimum_availability,
             series_type,
             tags,
+            create_tags,
             move_files,
             metadata_profile
             },
@@ -231,6 +293,10 @@ export function registerUpdateMedia(
                 throw new ServiceError('NotFound', service, '`new` is a Lidarr rule', {
                     remedy: 'Sonarr takes `all` or `none` for the seasons it finds later.'
                 });
+            }
+
+            if (create_tags && tags === undefined) {
+                throw new Error('`create_tags` needs `tags`: name the whole set the item should have, or drop it.');
             }
 
             // Lidarr's artist policy: every artist when `id` is omitted, or the
@@ -347,20 +413,7 @@ export function registerUpdateMedia(
                           'metadata profile',
                           service
                       );
-            // A set: `["kids", "kids"]` is one tag, and must not pass for an
-            // item's two.
-            const resolvedTags =
-                tags === undefined
-                    ? undefined
-                    : [
-                          ...new Map(
-                              tags
-                                  .map(requested =>
-                                      chooseOne(knownTags, requested, TAG_MATCH, t => `${t.display} (id ${t.id})`, 'tag', service)
-                                  )
-                                  .map(t => [t.id, t] as const)
-                          ).values()
-                      ];
+            const resolvedTags = tags === undefined ? undefined : resolveTags(knownTags, tags, create_tags, service);
 
             const effects: string[] = [];
             const changes: string[] = [];
@@ -427,16 +480,16 @@ export function registerUpdateMedia(
                 changes.push('rule for new seasons');
             }
 
-            const tagIds = resolvedTags?.map(t => t.id);
+            const tagIds = resolvedTags?.existing.map(t => t.id);
+            const newTags = resolvedTags?.missing ?? [];
             const tagsChanged =
                 tagIds !== undefined &&
-                (tagIds.length !== new Set(current.tagIds).size || tagIds.some(t => !current.tagIds.includes(t)));
+                (newTags.length > 0 ||
+                    tagIds.length !== new Set(current.tagIds).size ||
+                    tagIds.some(t => !current.tagIds.includes(t)));
             if (tagsChanged) {
-                effects.push(
-                    tagIds.length === 0
-                        ? 'Removes every tag.'
-                        : `Sets the tags to ${resolvedTags?.map(t => t.display).join(', ')}, replacing whatever it had.`
-                );
+                if (newTags.length > 0) effects.push(`Creates ${tagList(newTags)} on ${adapter.id}.`);
+                effects.push(tagsEffect(current.tagIds, knownTags, [...(resolvedTags?.existing.map(t => t.display) ?? []), ...newTags]));
                 changes.push('tags');
             }
 
@@ -456,7 +509,7 @@ export function registerUpdateMedia(
 
             return {
                 target,
-                summary: `Change the ${changes.join(', ')} of ${label} in ${adapter.id}.`,
+                summary: `${newTags.length === 0 ? 'Change' : `Create ${tagList(newTags)}, then change`} the ${changes.join(', ')} of ${label} in ${adapter.id}.`,
                 effects,
                 // The resolved ids and raw paths, never the requested strings:
                 // the token has to commit to what was previewed, and a fenced
@@ -471,6 +524,7 @@ export function registerUpdateMedia(
                     ...(series_type === undefined ? {} : { seriesType: series_type }),
                     ...(newItemsChanged ? { monitorNewItems: monitor_new_items } : {}),
                     ...(tagIds === undefined ? {} : { tagIds }),
+                    ...(newTags.length === 0 ? {} : { newTags }),
                     ...(metadataProfile === undefined || metadataProfile.id === current.metadataProfileId
                         ? {}
                         : { metadataProfileId: metadataProfile.id })
@@ -512,25 +566,31 @@ export function registerUpdateMedia(
                 seriesType?: string;
                 monitorNewItems?: ArtistMonitorNewItems;
                 tagIds?: number[];
+                newTags?: string[];
                 metadataProfileId?: number;
             };
 
             // From the plan rather than re-resolved: re-running `chooseOne`
             // here could land on a profile added in between, and the token
             // guaranteed the one that was previewed.
-            const state = await adapter.updateMedia(id, {
-                ...(a.qualityProfileId === undefined ? {} : { qualityProfileId: a.qualityProfileId }),
-                ...(a.rootFolderPath === undefined ? {} : { rootFolderPath: a.rootFolderPath }),
-                ...(a.monitored === undefined ? {} : { monitored: a.monitored }),
-                ...(a.minimumAvailability === undefined ? {} : { minimumAvailability: a.minimumAvailability }),
-                ...(a.seriesType === undefined ? {} : { seriesType: a.seriesType }),
-                ...(a.monitorNewItems === undefined ? {} : { monitorNewItems: a.monitorNewItems }),
-                ...(a.tagIds === undefined ? {} : { tagIds: a.tagIds }),
-                ...(a.metadataProfileId === undefined ? {} : { metadataProfileId: a.metadataProfileId }),
-                moveFiles: a.moveFiles ?? false
-            });
-
-            return state;
+            const created: { id: number; label: string }[] = [];
+            try {
+                for (const label of a.newTags ?? []) created.push({ id: (await adapter.createTag(label)).id, label });
+                return await adapter.updateMedia(id, {
+                    ...(a.qualityProfileId === undefined ? {} : { qualityProfileId: a.qualityProfileId }),
+                    ...(a.rootFolderPath === undefined ? {} : { rootFolderPath: a.rootFolderPath }),
+                    ...(a.monitored === undefined ? {} : { monitored: a.monitored }),
+                    ...(a.minimumAvailability === undefined ? {} : { minimumAvailability: a.minimumAvailability }),
+                    ...(a.seriesType === undefined ? {} : { seriesType: a.seriesType }),
+                    ...(a.monitorNewItems === undefined ? {} : { monitorNewItems: a.monitorNewItems }),
+                    ...(a.tagIds === undefined ? {} : { tagIds: [...a.tagIds, ...created.map(t => t.id)] }),
+                    ...(a.metadataProfileId === undefined ? {} : { metadataProfileId: a.metadataProfileId }),
+                    moveFiles: a.moveFiles ?? false
+                });
+            } catch (err) {
+                if (created.length === 0) throw err;
+                throw failedAfterCreating(err, adapter.id, created.map(t => t.label));
+            }
         }
     });
 }

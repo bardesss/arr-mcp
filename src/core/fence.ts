@@ -1,3 +1,4 @@
+import { scrubUrls } from './errors.ts';
 
 /**
  * everything a service returns is untrusted data, never
@@ -91,7 +92,7 @@ const OPAQUE_GUID = /^[\x21-\x3b\x3d\x3f-\x5a\x5c\x5e-\x7e]+$/u;
  * that row by `release_title` instead.
  */
 export function guidForText(guid: string, service: string): string {
-    return OPAQUE_GUID.test(guid) ? guid : fenceText(guid, { service, field: 'guid' });
+    return OPAQUE_GUID.test(guid) ? guid : wrap(stripDangerous(guid), { service, field: 'guid' });
 }
 
 /**
@@ -101,12 +102,18 @@ export function guidForText(guid: string, service: string): string {
  * like protection.
  *
  * Escaping, not censoring: the words survive verbatim, so the model can still
- * read what the indexer actually said.
+ * read what the indexer actually said. The one cut is a URL's login and query,
+ * which can hold an indexer's API key (#821).
  */
 export function fenceText(value: string, source: { service: string; field: string }): string {
     if (typeof value !== 'string' || value === '') return '';
 
-    let clean = stripDangerous(value).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
+    return wrap(scrubUrls(stripDangerous(value)), source);
+}
+
+/** `text` has had its dangerous code points stripped. A guid comes here directly, so its URL stays whole. */
+function wrap(text: string, source: { service: string; field: string }): string {
+    let clean = text.replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
     if (clean.length > FENCE_MAX_LENGTH) {
         clean = `${cut(clean, FENCE_MAX_LENGTH)}…[truncated]`;
     }

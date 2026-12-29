@@ -103,19 +103,31 @@ function safeHost(url: string): string {
     }
 }
 
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s'"<>]+/gi;
+/** The scheme is bounded: open-ended, a long run of letters takes quadratic time. */
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s"<>]+/gi;
+
+/** Some indexers join parameters to the path with no `?`: `/getnzb/abc.nzb&i=1&r=<key>`. */
+const PATH_PARAMS = /&[\w.-]+=.*$/;
 
 /**
  * Reduces every URL in a message to scheme, host and path. Node quotes the full
  * URL when it refuses one with userinfo, and a query string can carry an api key.
+ * A URL with nothing to cut is left as written, since parsing re-encodes a path.
  */
 export function scrubUrls(text: string): string {
     return text.replace(URL_IN_TEXT, match => {
         try {
             const u = new URL(match);
-            return `${u.protocol}//${u.host}${u.pathname}`;
+            const path = u.pathname.replace(PATH_PARAMS, '');
+            // `(removed)` is what a log line holds once its login is out (logLines.ts).
+            const login = u.username === '(removed)' ? u.password : `${u.username}${u.password}`;
+            if (path === u.pathname && `${u.search}${u.hash}${login}` === '') return match;
+            return `${u.protocol}//${u.host}${path}`;
         } catch {
-            return match.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1').replace(/[?#].*$/, '');
+            return match
+                .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1')
+                .replace(/[?#].*$/, '')
+                .replace(PATH_PARAMS, '');
         }
     });
 }

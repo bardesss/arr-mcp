@@ -2350,8 +2350,8 @@ export type AddMediaOptions = {
 export interface MediaAddCapable {
     listQualityProfiles(): Promise<QualityProfile[]>;
     listRootFolders(): Promise<RootFolder[]>;
-    /** The tags the instance already has. Nothing here ever creates one: an
-     *  unknown label is a refusal listing these. */
+    /** The tags the instance already has. An unknown label is a refusal
+     *  listing these, unless `update_media` was asked to create it. */
     listTags(): Promise<Tag[]>;
     /** Resolves the external id: TMDB for Radarr, TVDB for Sonarr, the
      *  MusicBrainz artist id for Lidarr. */
@@ -2435,6 +2435,8 @@ export type MediaUpdateState = {
 export interface MediaUpdateCapable {
     readForUpdate(id: string): Promise<MediaUpdateState>;
     updateMedia(id: string, opts: MediaUpdateOptions): Promise<MediaUpdateState>;
+    /** Adds a tag to the instance, for an item about to be given it. */
+    createTag(label: string): Promise<Tag>;
 }
 
 export const hasMediaUpdate = (a: ServiceAdapter): a is ServiceAdapter & MediaUpdateCapable =>

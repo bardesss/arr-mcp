@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { apiKeyHeader } from '../src/core/auth.ts';
+import { scrubUrls } from '../src/core/errors.ts';
+import { fenceText, guidForText } from '../src/core/fence.ts';
+import { ServiceHttp } from '../src/core/http.ts';
+import { DelugeAdapter } from '../src/services/deluge.ts';
+import { NzbgetAdapter } from '../src/services/nzbget.ts';
+import { QbittorrentAdapter } from '../src/services/qbittorrent.ts';
+import { RadarrAdapter } from '../src/services/radarr.ts';
+import { SabnzbdAdapter } from '../src/services/sabnzbd.ts';
+import { TransmissionAdapter } from '../src/services/transmission.ts';
+import { jsonResponse, serving, servingModes, textResponse } from './helpers/serve.ts';
+
+/** A service quoting an indexer URL in its own text must not hand its key to the model (#821). */
+const KEY = 'MADEUPKEY123';
+const BARE = 'https://indexer.example.test/getnzb/abc.nzb';
+const TEXT = `Fetching ${BARE}?i=1&r=${KEY} failed`;
+
+const base = { url: 'http://192.0.2.10:8080', timeout_ms: 10_000, permissions: { safe_write: true, destructive: true } };
+const keyed = { ...base, api_key: 'k' };
+const login = { ...base, username: 'u', password: 'p' };
+
+/** The host and path stay, so the message still says what failed. */
+const expectScrubbed = (shown: string | undefined): void => {
+    expect(shown).toContain(BARE);
+    expect(shown).toContain('failed');
+    expect(shown).not.toContain(KEY);
+};
+
+const messageOf = async (call: Promise<unknown>): Promise<string> =>
+    call.then(
+        () => { throw new Error('expected a refusal'); },
+        (err: unknown) => (err as Error).message
+    );
+
+/** One JSON-RPC answer for every method but a login. */
+const rpc = (answer: unknown): typeof fetch =>
+    (async (_input: string, init?: RequestInit) => {
+        const { method } = JSON.parse(String(init?.body)) as { method: string };
+        if (method !== 'auth.login') return jsonResponse(answer);
+        return new Response(JSON.stringify({ result: true, error: null, id: 1 }), {
+            headers: { 'content-type': 'application/json', 'set-cookie': '_session_id=s; Path=/' }
+        });
+    }) as unknown as typeof fetch;
+
+describe('a keyed URL in a service message', () => {
+    it('is scrubbed from the SABnzbd queue title', async () => {
+        const sab = new SabnzbdAdapter(keyed, servingModes({ queue: { queue: { slots: [{ nzo_id: 'n1', filename: TEXT, status: 'Grabbing' }] } } }));
+        expectScrubbed((await sab.getQueue())[0]?.title);
+    });
+
+    it('is scrubbed from the SABnzbd history title and reason', async () => {
+        const slot = { nzo_id: 'n1', name: TEXT, status: 'Failed', completed: 1_700_000_000, fail_message: TEXT };
+        const [row] = await new SabnzbdAdapter(keyed, servingModes({ history: { history: { slots: [slot] } } })).readHistory({});
+        expectScrubbed(row?.title);
+        expectScrubbed(row?.reason);
+    });
+
+    it('is scrubbed from a Radarr queue errorMessage', async () => {
+        const record = { id: 1, title: 'Some.Release', status: 'warning', errorMessage: TEXT };
+        const radarr = new RadarrAdapter(keyed, serving({ '/api/v3/queue': { page: 1, pageSize: 50, totalRecords: 1, records: [record] } }));
+        expectScrubbed((await radarr.getQueue())[0]?.errorMessage);
+    });
+
+    it('is scrubbed from the errorMessage of an HTTP 400', async () => {
+        const http = new ServiceHttp('radarr', base, apiKeyHeader('X-Api-Key', 'k'), (async () => jsonResponse([{ errorMessage: TEXT }], 400)) as unknown as typeof fetch);
+        expectScrubbed(await messageOf(http.post('/api/v3/release', {})));
+    });
+
+    it('is scrubbed from an NZBGet queue title and RPC error', async () => {
+        const queue = new NzbgetAdapter(login, rpc({ result: [{ NZBID: 1, NZBName: TEXT, Status: 'FETCHING' }] }));
+        expectScrubbed((await queue.getQueue())[0]?.title);
+        expectScrubbed(await messageOf(new NzbgetAdapter(login, rpc({ error: { code: 1, message: TEXT } })).getVersion()));
+    });
+
+    it('is scrubbed from a Transmission RPC refusal and torrent error', async () => {
+        expectScrubbed(await messageOf(new TransmissionAdapter(login, rpc({ result: TEXT })).getQueue()));
+        const torrents = [{ id: 1, hashString: 'a'.repeat(40), name: 'x', status: 0, error: 3, errorString: TEXT }];
+        const rows = await new TransmissionAdapter(login, rpc({ result: 'success', arguments: { torrents } })).getQueue();
+        expectScrubbed(rows[0]?.errorMessage);
+    });
+
+    it('is scrubbed from a qBittorrent add refusal', async () => {
+        const fetchImpl = (async (input: string) => {
+            const path = new URL(String(input)).pathname;
+            if (path.endsWith('/auth/login')) return new Response('Ok.', { headers: { 'set-cookie': 'SID=s; path=/' } });
+            return path.endsWith('/torrents/add') ? textResponse(TEXT) : jsonResponse([]);
+        }) as unknown as typeof fetch;
+        expectScrubbed(await messageOf(new QbittorrentAdapter(login, fetchImpl).addMagnet(`magnet:?xt=urn:btih:${'a'.repeat(40)}`)));
+    });
+
+    it('is scrubbed from a Deluge RPC error', async () => {
+        const deluge = new DelugeAdapter({ ...base, password: 'p' }, rpc({ result: null, error: { message: TEXT, code: 4 }, id: 1 }));
+        expectScrubbed(await messageOf(deluge.getQueue()));
+    });
+});
+
+describe('what the fence scrubs and what it leaves', () => {
+    const fenced = (value: string) => fenceText(value, { service: 's', field: 'f' });
+
+    it.each([
+        ['a key joined to the path with no question mark', `${BARE}&i=1&r=${KEY}`, BARE],
+        ['a key after a quote in the query', `${BARE}?q=it's&apikey=${KEY}`, BARE],
+        ['a login', `https://me:${KEY}@indexer.example.test/a`, 'https://indexer.example.test/a']
+    ])('cuts %s', (_what, value, bare) => {
+        expect(fenced(value)).toBe(`<<untrusted:s.f>>${bare}<</>>`);
+        expect(scrubUrls(value)).toBe(bare);
+    });
+
+    it('does not let a stripped character hide a URL', () => {
+        expect(fenced(`https:/${String.fromCodePoint(0x200b)}/indexer.example.test/a?r=${KEY}`)).not.toContain(KEY);
+    });
+
+    // Paths are compared with other paths once unfenced, so one with nothing to cut must not be re-encoded.
+    it.each(['smb://nas/Films/Amélie & Co (2001)/Amélie.mkv', 'See https://example.test.', 'Who? What #1 & r=2'])('leaves %s as it is', value => {
+        expect(fenced(value)).toBe(`<<untrusted:s.f>>${value}<</>>`);
+    });
+
+    it('leaves a guid as it is, fenced or not', () => {
+        const guid = `${BARE}?i=1&r=${KEY}`;
+        expect(guidForText(guid, 'radarr')).toBe(guid);
+        expect(guidForText(`${guid} x`, 'radarr')).toBe(`<<untrusted:radarr.guid>>${guid} x<</>>`);
+    });
+
+    it('stays fast on a long run of letters', () => {
+        const started = performance.now();
+        scrubUrls('a'.repeat(200_000));
+        expect(performance.now() - started).toBeLessThan(1000);
+    });
+});
