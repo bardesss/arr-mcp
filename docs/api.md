@@ -113,7 +113,7 @@ If the ETag is stale:
 GET the app, change what you want, PUT the whole object back.
 
 - An omitted field is unchanged.
-- `null` clears `username` and `defaultUser`, and so does an empty string.
+- `null` clears `username`, `defaultUser` and `publicUrl`, and so does an empty string.
 - `apiKey` and `password` can be replaced, but never read or cleared. `null` is
   a 400, and an empty string means unchanged. A `url` on another scheme, host
   or port is a 400 unless a new `apiKey` or `password` comes with it, so the
@@ -252,7 +252,8 @@ Every configured instance, in alphabetical order.
 Fields depend on the type. Transmission, qBittorrent, NZBGet and Grimmory have
 `username` and `passwordSet`, and Deluge `passwordSet` alone. Everything else
 has `apiKeySet`. Jellyfin, Emby, Plex and Seerr add `defaultUser` and
-`allowOtherUsers`, and Plex alone adds `allowMetadataRepair`. Cleanuparr,
+`allowOtherUsers`, Jellyfin alone adds `publicUrl`, and Plex alone adds
+`allowMetadataRepair`. Cleanuparr,
 Reclaimerr, Maintainerr, Dispatcharr, SuggestArr, Tracearr and Tdarr are read-only, so their `safeWrite` and
 `destructive` are always `false`, whatever was sent. Of the types with
 `apiKeySet`, Shelfmark, Maintainerr and Tdarr can be added with no `apiKey`, for an
@@ -331,7 +332,7 @@ Adds an app. `type` and `url` are required, and so is `apiKey` for every type
 except Transmission, qBittorrent, Deluge, NZBGet, Grimmory and Shelfmark. The
 other fields are the ones in the [update list](#updating-an-app): `username`,
 `password`, `defaultUser`, `allowOtherUsers`, `timeoutMs`, `safeWrite`,
-`destructive` and `allowMetadataRepair`.
+`destructive`, `allowMetadataRepair` and `publicUrl`.
 
 A second instance of a type that allows several needs a `name`. If the first
 one has no name yet, also send `renameExistingTo` to name it, because its id

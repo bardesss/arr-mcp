@@ -25,6 +25,7 @@ type AppResource = {
     defaultUser?: string | null;
     allowOtherUsers?: boolean;
     allowMetadataRepair?: boolean;
+    publicUrl?: string | null;
 };
 
 type Loose = {
@@ -37,6 +38,7 @@ type Loose = {
     default_user?: string;
     allow_other_users?: boolean;
     allow_metadata_repair?: boolean;
+    public_url?: string;
 };
 
 export function appResource(instance: ServiceInstance): AppResource {
@@ -67,7 +69,8 @@ export function appResource(instance: ServiceInstance): AppResource {
         apiKeySet: source !== undefined || (c.api_key ?? '') !== '',
         ...(from === undefined ? {} : { apiKeyFrom: from }),
         ...(fields.has('default_user') ? { defaultUser: c.default_user ?? null, allowOtherUsers: c.allow_other_users ?? false } : {}),
-        ...(fields.has('allow_metadata_repair') ? { allowMetadataRepair: c.allow_metadata_repair ?? true } : {})
+        ...(fields.has('allow_metadata_repair') ? { allowMetadataRepair: c.allow_metadata_repair ?? true } : {}),
+        ...(fields.has('public_url') ? { publicUrl: c.public_url ?? null } : {})
     };
 }
 

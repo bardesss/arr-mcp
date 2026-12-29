@@ -12,12 +12,12 @@ import { logger } from '../core/logger.ts';
 import { enrichWithImdb } from '../metadata/enrich.ts';
 import { SeerrAdapter } from '../services/seerr.ts';
 import type { ImdbDataset } from '../metadata/imdbDataset.ts';
-import { hasMediaDetails, type CleanupStatus, type EpisodeSummary, type FileFormats, type MediaDetails, type SearchHit, type ServiceAdapter } from '../services/types.ts';
+import { hasMediaDetails, type CleanupStatus, type EpisodeSummary, type FileFormats, type JellyfinView, type MediaDetails, type SearchHit, type ServiceAdapter } from '../services/types.ts';
 import { removalSentence, upcomingSentence, withCleanup } from './cleanupStatus.ts';
 import type { LibraryLoader } from './library.ts';
 import { buildSearchMedia, searchLine } from './searchMedia.ts';
 import { withBoth } from './mediaServers.ts';
-import { withoutDisplay } from '../core/display.ts';
+import { publicImageUrl, withoutDisplay, type Display } from '../core/display.ts';
 import { mediaCardsToolMeta, wantsCards, withCards } from '../mcp/apps.ts';
 import { cardFromDetails } from '../ui/mediaCards.ts';
 
@@ -28,7 +28,7 @@ import { cardFromDetails } from '../ui/mediaCards.ts';
  */
 export async function buildGetMediaDetails(
     adapters: readonly ServiceAdapter[],
-    opts: { service: ServiceId; instance?: string | undefined; id: string; detail: DetailLevel; limit: number },
+    opts: { service: ServiceId; instance?: string | undefined; id: string; detail: DetailLevel; limit: number; offset?: number | undefined },
     dataset?: ImdbDataset
 ): Promise<MediaDetails> {
     const adapter = resolveInstance(adapters, opts.service, opts.instance);
@@ -41,6 +41,7 @@ export async function buildGetMediaDetails(
     const details = await adapter.getMediaDetails(opts.id, {
         includeEpisodes: opts.detail === 'full',
         episodeLimit: opts.limit,
+        ...(opts.offset === undefined ? {} : { episodeOffset: opts.offset }),
         includeFormats: opts.detail === 'full'
     });
 
@@ -105,6 +106,8 @@ type MediaDetailsQuery = {
     id?: string;
     detail: DetailLevel;
     limit: number;
+    /** Jellyfin episodes only. */
+    offset?: number | undefined;
 };
 
 /**
@@ -120,6 +123,7 @@ type MatchCandidate = Pick<FilmOrSeries, 'kind' | 'title' | 'year' | 'ids'> & {
 };
 
 export type ResolvedMediaDetails = FilmOrSeries & FileFormats & {
+    jellyfin?: JellyfinView;
     episodes?: EpisodeSummary[];
     episodeCount?: number;
     episodesTruncated?: boolean;
@@ -216,7 +220,7 @@ export async function buildResolvedMediaDetails(
     query: string,
     /** Optional and last: only `detail: "full"` reads it, and the
      *  callers that want the merged record alone stay unchanged. */
-    opts?: { adapters: readonly ServiceAdapter[]; detail: DetailLevel; limit: number }
+    opts?: { adapters: readonly ServiceAdapter[]; detail: DetailLevel; limit: number; offset?: number | undefined }
 ): Promise<ResolvedMediaDetails> {
     const { index, degraded } = await loader.load();
     const ranked = index.searchRanked(query);
@@ -257,13 +261,18 @@ export async function buildResolvedMediaDetails(
         .filter(h => h.item !== found && h.rank === bestRank)
         .map(h => h.item)
         .filter(isFilmOrSeries);
-    const best: ResolvedMediaDetails = withShownTags(
+    const shown: ResolvedMediaDetails = withShownTags(
         others.length === 0
             ? found
             : { ...found, ambiguous: true, candidates: others.slice(0, MAX_CANDIDATES).map(toCandidate) }
     );
 
-    if (opts === undefined || opts.detail !== 'full') return best;
+    if (opts === undefined) return shown;
+
+    const jellyfin = await jellyfinFor(shown, opts, loader, degraded);
+    const best: ResolvedMediaDetails = jellyfin === undefined ? shown : { ...shown, jellyfin };
+
+    if (opts.detail !== 'full') return best;
 
     // The merged record has no episodes of its own; no service contributes
     // them to the join, because ten thousand episode rows in a library
@@ -298,6 +307,90 @@ export async function buildResolvedMediaDetails(
 }
 
 /**
+ * Jellyfin's half of a merged record, read from Jellyfin by its own item id.
+ * Works with no *arr behind the title. Whatever cannot be established is said
+ * to be unknown, never absent.
+ */
+async function jellyfinFor(
+    item: ResolvedMediaDetails,
+    opts: { adapters: readonly ServiceAdapter[]; detail: DetailLevel; limit: number; offset?: number | undefined },
+    loader: LibraryLoader,
+    degraded: readonly string[]
+): Promise<JellyfinView | undefined> {
+    const adapter = opts.adapters.find(a => a.id === 'jellyfin');
+    if (adapter === undefined || !hasMediaDetails(adapter)) return undefined;
+    const wantsEpisodes = opts.detail === 'full' && item.kind === 'series';
+    const hasPublicUrl = 'publicUrl' in adapter && adapter.publicUrl !== undefined;
+    if (!wantsEpisodes && !hasPublicUrl) return undefined;
+
+    const unknown = (note: string, itemId?: string): JellyfinView => ({
+        source: 'jellyfin',
+        ...(itemId === undefined ? {} : { itemId }),
+        ...(wantsEpisodes ? { episodes: { status: 'unknown', offset: opts.offset ?? 0, truncated: false, seasons: [], items: [] } } : {}),
+        note
+    });
+
+    // `playback` is the primary server's, so its id is Jellyfin's only when Jellyfin is that.
+    const itemId =
+        item.media_servers !== undefined
+            ? item.media_servers['jellyfin']?.itemId
+            : loader.primaryMediaServerId === 'jellyfin'
+              ? item.playback?.itemId
+              : undefined;
+    if (itemId === undefined) {
+        return unknown(
+            servicesOnly(degraded).includes('jellyfin')
+                ? 'Jellyfin could not be read, so this is unknown rather than absent.'
+                : 'No Jellyfin item was matched to this title (that needs a default_user and matching provider ids), so this is unknown rather than absent.'
+        );
+    }
+
+    try {
+        const raw = await adapter.getMediaDetails(itemId, {
+            includeEpisodes: wantsEpisodes,
+            episodeLimit: opts.limit,
+            ...(opts.offset === undefined ? {} : { episodeOffset: opts.offset })
+        });
+        return raw.jellyfin;
+    } catch (err) {
+        logger.warn({ service: 'jellyfin', err }, 'jellyfin detail read failed; answering without it');
+        return unknown('Jellyfin could not be read, so this is unknown rather than absent.', itemId);
+    }
+}
+
+/**
+ * The poster to hand on: the *arr's public TMDB or TheTVDB image when there is
+ * one, else Jellyfin's under `public_url`.
+ */
+function posterUrlOf(result: MediaDetails | ResolvedMediaDetails): string | undefined {
+    const display = 'display' in result ? (result.display as Display | undefined) : undefined;
+    return publicImageUrl(display?.poster) ?? result.jellyfin?.posterUrl;
+}
+
+/** The Jellyfin block as text, for a client that shows nothing else. */
+function jellyfinLines(view: JellyfinView | undefined): string[] {
+    if (view === undefined) return [];
+    const lines: string[] = [];
+    if (view.url !== undefined) lines.push(`open in Jellyfin: ${view.url}`);
+    const episodes = view.episodes;
+    if (episodes !== undefined) {
+        const numbers = episodes.items.map(e => {
+            const season = e.season === undefined ? 'S?' : `S${String(e.season).padStart(2, '0')}`;
+            const last = e.episodeEnd === undefined ? '' : `-E${String(e.episodeEnd).padStart(2, '0')}`;
+            return `${season}${e.episode === undefined ? 'E?' : `E${String(e.episode).padStart(2, '0')}`}${last}`;
+        });
+        lines.push(
+            episodes.status === 'unknown'
+                ? 'Jellyfin episodes: unknown'
+                : `Jellyfin episodes (${episodes.status}): ${episodes.items.length} of ${episodes.total ?? 0}` +
+                      (numbers.length === 0 ? '' : ` from ${episodes.offset}: ${numbers.join(', ')}`)
+        );
+    }
+    if (view.note !== undefined) lines.push(view.note);
+    return lines;
+}
+
+/**
  * Two forms, both deliberate. `query` returns the merged record;
  * `service` + `id` returns one service's raw view, which is how you inspect a
  * join that looks wrong and what `diagnose_media` needs when `presence` says the two
@@ -320,7 +413,8 @@ export async function resolveMediaDetails(
             ...(opts.instance === undefined ? {} : { instance: opts.instance }),
             id: opts.id,
             detail: opts.detail,
-            limit: opts.limit
+            limit: opts.limit,
+            offset: opts.offset
         }, dataset);
         return withCleanup(adapters, details);
     }
@@ -333,7 +427,7 @@ export async function resolveMediaDetails(
 
     let resolved: ResolvedMediaDetails;
     try {
-        resolved = await buildResolvedMediaDetails(loader, opts.query, { adapters, detail: opts.detail, limit: opts.limit });
+        resolved = await buildResolvedMediaDetails(loader, opts.query, { adapters, detail: opts.detail, limit: opts.limit, offset: opts.offset });
     } catch (err) {
         if (err instanceof NotInLibrary) throw await explainMiss(adapters, err, dataset);
         throw err;
@@ -372,13 +466,14 @@ const GetMediaDetailsInput = toolInput({
         .min(1)
         .optional()
         .describe(
-            'A title, matched against every title the services know (original and alternate titles too). When other items match equally well, the answer carries `ambiguous: true` and their `candidates`. A title not in your library is refused with what a metadata lookup knows of it, so no other search is needed.'
+            'A title; original and alternate titles match too. Equally good matches give `ambiguous: true` and `candidates`. A title not in your library is refused with what a metadata lookup knows of it; no other search is needed.'
         ),
     service: serviceOf(['radarr', 'sonarr', 'whisparr', 'lidarr', 'jellyfin', 'emby', 'plex', 'grimmory']).optional().describe('With `id`: one service’s own view.'),
     instance: z.string().optional().describe(INSTANCE_PARAM_DESCRIPTION),
     id: z.string().min(1).optional().describe("The item's id within that service."),
     detail: DetailSchema,
-    limit: LimitSchema
+    limit: LimitSchema,
+    offset: z.number().int().min(0).max(100_000).optional().describe('Episodes to skip.')
 });
 
 const GetMediaDetailsOutput = z.looseObject({
@@ -402,7 +497,7 @@ export function registerGetMediaDetails(
             annotations: READ_ONLY,
             ...(mediaCards ? { _meta: mediaCardsToolMeta() } : {}),
             description:
-                'Everything known about one item. A title as `query` returns the merged record (acquisition, watch state, ratings, presence across services); `service` plus `id` returns that service\'s raw view, for checking a join that looks wrong. A series carries `seasons` with per-season watched, on-disk, aired and total counts[[sonarr|whisparr: , and `monitored`, the *arr\'s own flag: check it before delete_episode_files, because deleting a monitored season\'s files makes it download them again]]. At `detail: "full"` a series lists its episodes[[lidarr:  and a Lidarr artist its albums with their ids; `kind: "album"` in search_media finds one by title]]. `audioLanguages` (per episode for a series, on the record for a film) are the tracks read off the file: that, not a `MULTi` release name, answers "is the dub here". [[reclaimerr|maintainerr: With {{or: reclaimerr=Reclaimerr; maintainerr=Maintainerr}}, `cleanup` says what will delete or move it, and when.]] Field reference: arr://docs/get_media_details.' +
+                'Everything known about one item. A title as `query` returns the merged record (acquisition, watch state, ratings, presence across services); `service` plus `id` returns that service\'s raw view, to check a join. A series carries `seasons`: per-season watched, on-disk, aired and total counts[[sonarr|whisparr: , and `monitored`, the *arr\'s own flag: check it before delete_episode_files, because deleting a monitored season\'s files makes it download them again]]. At `detail: "full"` a series lists its episodes[[lidarr:  and a Lidarr artist its albums with their ids; `kind: "album"` in search_media finds one by title]]. `audioLanguages` (per episode for a series, on the record for a film) are the tracks read off the file: that, not a `MULTi` release name, answers "is the dub here". [[jellyfin: Only `jellyfin` shows what Jellyfin holds. ]][[reclaimerr|maintainerr: With {{or: reclaimerr=Reclaimerr; maintainerr=Maintainerr}}, `cleanup` says what will delete or move it, and when.]] Field reference: arr://docs/get_media_details.' +
                 withBoth(mediaServerIds, 'With two media servers, `media_servers` says which has it and under which `itemId`.'),
             /**
              * One item, and the only tool answering in two different shapes:
@@ -420,14 +515,15 @@ export function registerGetMediaDetails(
             outputSchema: GetMediaDetailsOutput,
             inputSchema: GetMediaDetailsInput
         },
-        async ({ query, service, instance, id, detail, limit }, ctx) => {
+        async ({ query, service, instance, id, detail, limit, offset }, ctx) => {
             const result = await resolveMediaDetails(adapters, loader, {
                 ...(query === undefined ? {} : { query }),
                 ...(service === undefined ? {} : { service }),
                 ...(instance === undefined ? {} : { instance }),
                 ...(id === undefined ? {} : { id }),
                 detail,
-                limit
+                limit,
+                ...(offset === undefined ? {} : { offset })
             }, dataset);
 
             // `unknown` is not a place something is "present in"; it is the
@@ -468,9 +564,12 @@ export function registerGetMediaDetails(
             const cards = wantsCards(mediaCards, server, ctx)
                 ? await cardFromDetails(result, 'presence' in result ? (await loader.load()).index : undefined, adapters)
                 : undefined;
-            const answer = 'display' in result ? withoutDisplay(result) : result;
+            const posterUrl = posterUrlOf(result);
+            const stripped = 'display' in result ? withoutDisplay(result) : result;
+            const answer = posterUrl === undefined ? stripped : { ...stripped, posterUrl };
             const others = 'candidates' in result ? (result.candidates ?? []) : [];
-            const text = listText(summary + cleanupNote, [recordLine(result), ...others.map(c => `also matched ${libraryLine(c)}`)], line => line);
+            const extra = [...(posterUrl === undefined ? [] : [`poster: ${posterUrl}`]), ...jellyfinLines(result.jellyfin)];
+            const text = listText(summary + cleanupNote, [recordLine(result), ...extra, ...others.map(c => `also matched ${libraryLine(c)}`)], line => line);
 
             return withCards({ content: [{ type: 'text' as const, text }], structuredContent: answer }, cards);
         }

@@ -19,6 +19,10 @@ import {
     type LockLoss,
     type MediaDetailCapable,
     type MediaDetails,
+    type MediaDetailsOptions,
+    type JellyfinEpisode,
+    type JellyfinEpisodes,
+    type JellyfinView,
     type MetadataInspectCapable,
     type MetadataRepairCapable,
     type PlaybackEntry,
@@ -202,6 +206,20 @@ type RawItemDetail = {
     /** Both only with `Fields=Settings`. */
     LockData?: boolean;
     LockedFields?: string[];
+    /** Sent unasked; what a public web link and poster are built from. */
+    ServerId?: string;
+    ImageTags?: { Primary?: string };
+};
+
+type RawShowEpisode = {
+    Id?: string;
+    Name?: string;
+    ParentIndexNumber?: number;
+    IndexNumber?: number;
+    IndexNumberEnd?: number;
+    PremiereDate?: string;
+    /** `Virtual` is an episode Jellyfin knows of and has no file for. */
+    LocationType?: string;
 };
 
 type RawEpisodeItem = {
@@ -325,6 +343,8 @@ export class MediaBrowserAdapter
     readonly id: string;
     readonly unlockHow: string;
     readonly identifyClearsLocks: boolean;
+    /** Where a person opens this server, when the owner said. Jellyfin only. */
+    readonly publicUrl: string | undefined;
     readonly #http: ServiceHttp;
     readonly #dialect: MediaBrowserDialect;
     /** Emby's activity-log user number to `/Users` id: see `#logUsers`. */
@@ -336,6 +356,7 @@ export class MediaBrowserAdapter
         // One instance of each server, so the id is the type and `config.name`
         // is never read.
         this.id = dialect.type;
+        this.publicUrl = 'public_url' in config && typeof config.public_url === 'string' ? config.public_url.replace(/\/+$/, '') : undefined;
         this.unlockHow = dialect.unlock;
         this.identifyClearsLocks = !dialect.identifyKeepsLocks;
         this.#http = new ServiceHttp(dialect.type, config, embyToken(config.api_key, dialect.apiKeys), fetchImpl);
@@ -679,7 +700,7 @@ export class MediaBrowserAdapter
      * `Fields` is required for anything beyond the summary: without it there
      * are no provider ids, no path and no media sources.
      */
-    async getMediaDetails(id: string): Promise<MediaDetails> {
+    async getMediaDetails(id: string, opts?: MediaDetailsOptions): Promise<MediaDetails> {
         const page = await this.#http.get<{ Items?: RawItemDetail[] }>(
             `/Items?ids=${encodeURIComponent(id)}&Fields=ProviderIds,Path,MediaSources,Overview${this.#dialect.yearField}`
         );
@@ -692,8 +713,10 @@ export class MediaBrowserAdapter
 
         const tmdb = numericId(item.ProviderIds?.Tmdb);
         const tvdb = numericId(item.ProviderIds?.Tvdb);
+        const jellyfin = this.#dialect.type === 'jellyfin' ? await this.#view(id, item, opts) : undefined;
 
         return {
+            ...(jellyfin === undefined ? {} : { jellyfin }),
             service: this.id,
             kind: 'item',
             id,
@@ -709,6 +732,101 @@ export class MediaBrowserAdapter
                 ...(tvdb === undefined ? {} : { tvdb }),
                 ...imdbField(item.ProviderIds)
             }
+        };
+    }
+
+    /**
+     * The public link and poster for an item, and a series' episodes when asked.
+     * Nothing to say (no `public_url`, no episodes wanted) is no block at all.
+     */
+    async #view(requested: string, item: RawItemDetail, opts?: MediaDetailsOptions): Promise<JellyfinView | undefined> {
+        const itemId = this.#linkable(item.Id ?? requested);
+        const wantsEpisodes = opts?.includeEpisodes === true && item.Type === 'Series';
+        if (itemId === undefined || (this.publicUrl === undefined && !wantsEpisodes)) return undefined;
+
+        const url = this.#webUrl(itemId, item.ServerId);
+        const tag = item.ImageTags?.Primary;
+        const posterUrl =
+            this.publicUrl === undefined || tag === undefined
+                ? undefined
+                : `${this.publicUrl}/Items/${itemId}/Images/Primary?tag=${encodeURIComponent(tag)}&fillWidth=342&quality=90`;
+
+        return {
+            source: 'jellyfin',
+            itemId,
+            ...(url === undefined ? {} : { url }),
+            ...(posterUrl === undefined ? {} : { posterUrl }),
+            ...(wantsEpisodes ? { episodes: await this.#showEpisodes(itemId, item.ServerId, opts) } : {})
+        };
+    }
+
+    /** The id in the form that is safe to put in a URL, or nothing. */
+    #linkable(id: string): string | undefined {
+        const clean = id.trim().toLowerCase();
+        return this.#dialect.itemId.pattern.test(clean) ? clean : undefined;
+    }
+
+    #webUrl(itemId: string, serverId: string | undefined): string | undefined {
+        if (this.publicUrl === undefined) return undefined;
+        const server = serverId === undefined ? '' : `&serverId=${encodeURIComponent(serverId)}`;
+        return `${this.publicUrl}/web/#/details?id=${itemId}${server}`;
+    }
+
+    /**
+     * Every page is read before the window is cut, so `total` and `seasons`
+     * describe the series. No `userId`: this is what the server holds, not what
+     * one user's parental controls let through. A failed read answers `unknown`
+     * rather than failing the item, and never as an empty series.
+     */
+    async #showEpisodes(seriesId: string, serverId: string | undefined, opts: MediaDetailsOptions): Promise<JellyfinEpisodes> {
+        const offset = Math.max(0, opts.episodeOffset ?? 0);
+        let reported = 0;
+        let malformed = false;
+        let raw: RawShowEpisode[];
+        try {
+            raw = await this.#pagedItems<RawShowEpisode>(`/Shows/${seriesId}/Episodes?isMissing=false&enableImages=false`, undefined, page => {
+                if (!Array.isArray(page.Items)) malformed = true;
+                reported = Math.max(reported, page.TotalRecordCount ?? 0);
+            });
+        } catch (err) {
+            logger.warn({ service: this.id, err }, 'episode read failed; reporting episodes as unknown');
+            raw = [];
+            malformed = true;
+        }
+        if (malformed && raw.length === 0) return { status: 'unknown', offset, truncated: false, seasons: [], items: [] };
+
+        let skipped = 0;
+        const episodes: JellyfinEpisode[] = [];
+        for (const e of raw) {
+            if (e.LocationType === 'Virtual') continue;
+            const itemId = e.Id === undefined ? undefined : this.#linkable(e.Id);
+            if (itemId === undefined) {
+                skipped += 1;
+                continue;
+            }
+            const url = this.#webUrl(itemId, serverId);
+            episodes.push({
+                itemId,
+                ...present({ season: e.ParentIndexNumber, episode: e.IndexNumber, episodeEnd: e.IndexNumberEnd }),
+                title: this.#fence('Name', e.Name ?? ''),
+                ...(e.PremiereDate !== undefined && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/.test(e.PremiereDate) ? { airDate: e.PremiereDate } : {}),
+                ...(url === undefined ? {} : { url })
+            });
+        }
+        const last = Number.MAX_SAFE_INTEGER;
+        episodes.sort((a, b) => (a.season ?? last) - (b.season ?? last) || (a.episode ?? last) - (b.episode ?? last));
+
+        const seasons = new Map<number | undefined, number>();
+        for (const e of episodes) seasons.set(e.season, (seasons.get(e.season) ?? 0) + 1);
+        const items = episodes.slice(offset, offset + opts.episodeLimit);
+
+        return {
+            status: malformed || skipped > 0 || reported > raw.length ? 'partial' : 'complete',
+            total: episodes.length,
+            offset,
+            truncated: offset + items.length < episodes.length,
+            seasons: [...seasons].map(([season, count]) => ({ ...present({ season }), episodes: count })),
+            items
         };
     }
 
@@ -826,7 +944,11 @@ export class MediaBrowserAdapter
      *  A page identical to the one before it means the server ignored
      *  `StartIndex`; that, or running past `MAX_PAGES`, is thrown rather than
      *  looped on. */
-    async #pagedItems<T>(path: string, enough?: (read: readonly T[]) => boolean): Promise<T[]> {
+    async #pagedItems<T>(
+        path: string,
+        enough?: (read: readonly T[]) => boolean,
+        seen?: (page: { Items?: T[]; TotalRecordCount?: number }) => void
+    ): Promise<T[]> {
         const out: T[] = [];
         let previous: string | undefined;
         for (let start = 0; ; start += PAGE_SIZE) {
@@ -835,7 +957,8 @@ export class MediaBrowserAdapter
                     remedy: `This is a backstop, not an expected outcome. Check that nothing in front of ${this.name} rewrites Limit or StartIndex.`
                 });
             }
-            const page = await this.#http.get<{ Items?: T[] }>(`${path}&Limit=${PAGE_SIZE}&StartIndex=${start}`);
+            const page = await this.#http.get<{ Items?: T[]; TotalRecordCount?: number }>(`${path}&Limit=${PAGE_SIZE}&StartIndex=${start}`);
+            seen?.(page);
             const items = page.Items ?? [];
             const fingerprint = JSON.stringify(items);
             if (start > 0 && items.length > 0 && fingerprint === previous) {

@@ -14,6 +14,7 @@ services:
     url: http://192.168.1.20:8096
     api_key: "…"
     default_user: "you"      # optional, but the per-user tools want it; see below
+    public_url: https://jellyfin.example.org   # optional: links and posters in get_media_details
   transmission:
     url: http://192.168.1.20:9091
     username: "…"            # the torrent clients have no API key

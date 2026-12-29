@@ -42,6 +42,7 @@ export type InstanceFields = {
     safe_write?: boolean;
     destructive?: boolean;
     allow_metadata_repair?: boolean;
+    public_url?: string;
 };
 
 export class ConfigEditError extends Error {}
@@ -194,6 +195,12 @@ function applyFields(type: ServiceId, base: Entry, fields: InstanceFields): Entr
             else next.default_user = fields.default_user;
         }
         if (fields.allow_other_users !== undefined) next.allow_other_users = fields.allow_other_users;
+    }
+
+    // Not a credential, so blank clears it, as with `default_user`.
+    if (has('public_url') && fields.public_url !== undefined) {
+        if (fields.public_url === '') delete next.public_url;
+        else next.public_url = fields.public_url;
     }
 
     if (has('allow_metadata_repair') && fields.allow_metadata_repair !== undefined) next.allow_metadata_repair = fields.allow_metadata_repair;

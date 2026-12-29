@@ -116,6 +116,7 @@ type AnyService = {
     api_key?: string;
     default_user?: string;
     allow_other_users?: boolean;
+    public_url?: string;
     username?: string;
     password?: string;
 };
@@ -291,6 +292,15 @@ function serviceFields(instance: ServiceInstance, prefix: string): SafeHtml {
           ${type === 'plex'
               ? html`<p class="note">Needs Tracearr. Plays are shown as totals, never by name. Plex itself still answers only for the token's owner.</p>`
               : raw('')}`
+        : raw('')}
+    ${fields.has('public_url')
+        ? field({
+              id: `${prefix}.public_url`,
+              name: 'public_url',
+              label: 'Public URL (optional)',
+              value: service.public_url ?? '',
+              note: 'The address people open Jellyfin at. Links and poster URLs in answers start with it; without it there are none.'
+          })
         : raw('')}`;
 }
 

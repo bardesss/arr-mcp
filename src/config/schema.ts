@@ -229,6 +229,23 @@ const MultiUserServiceSchema = z.strictObject({
 });
 export type MultiUserServiceConfig = z.infer<typeof MultiUserServiceSchema>;
 
+/**
+ * A base address a person's browser can open. It goes out in answers, so
+ * nothing that could carry a credential is accepted in it.
+ */
+const PublicUrlSchema = UrlSchema.refine(value => {
+    if (!URL.canParse(value)) return true;
+    const url = new URL(value);
+    return url.username === '' && url.password === '' && !value.includes('?') && !value.includes('#');
+}, 'no user name, password, query or fragment: this address is shown to people');
+
+/** Jellyfin alone: what the web links and poster URLs in answers start with. */
+const JellyfinServiceSchema = z.strictObject({
+    ...MultiUserServiceSchema.shape,
+    public_url: PublicUrlSchema.optional()
+});
+type JellyfinServiceConfig = z.infer<typeof JellyfinServiceSchema>;
+
 /** Plex alone gets the repair switch; Jellyfin and Emby repair without one. */
 const PlexServiceSchema = z.strictObject({
     ...MultiUserServiceSchema.shape,
@@ -298,7 +315,7 @@ export type ConfigByService = {
     prowlarr: For<'prowlarr', Instanced<KeyedServiceConfig>>;
     sabnzbd: For<'sabnzbd', Instanced<KeyedServiceConfig>>;
     nzbget: For<'nzbget', Instanced<CredentialServiceConfig>>;
-    jellyfin: For<'jellyfin', MultiUserServiceConfig>;
+    jellyfin: For<'jellyfin', JellyfinServiceConfig>;
     emby: For<'emby', MultiUserServiceConfig>;
     seerr: For<'seerr', MultiUserServiceConfig>;
     plex: For<'plex', PlexServiceConfig>;
@@ -458,7 +475,7 @@ const SERVICES = {
     prowlarr: multi(KeyedServiceSchema),
     sabnzbd: multi(KeyedServiceSchema),
     nzbget: multi(CredentialServiceSchema),
-    jellyfin: single(MultiUserServiceSchema),
+    jellyfin: single(JellyfinServiceSchema),
     emby: single(MultiUserServiceSchema),
     seerr: single(MultiUserServiceSchema),
     transmission: multi(CredentialServiceSchema),

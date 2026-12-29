@@ -1433,7 +1433,8 @@ function instanceFieldsFrom(form: Record<string, unknown>, stored?: string): Ins
         ...(Number.isFinite(timeout) && timeout > 0 ? { timeout_ms: Math.trunc(timeout) } : {}),
         safe_write: on(form.safe_write),
         destructive: on(form.destructive),
-        allow_metadata_repair: on(form.allow_metadata_repair)
+        allow_metadata_repair: on(form.allow_metadata_repair),
+        public_url: str(form.public_url).trim()
     };
 }
 

@@ -1389,6 +1389,50 @@ export type EpisodeSummary = FileFormats & {
  */
 type SeasonMonitoring = { season: number; monitored: boolean };
 
+export type JellyfinEpisode = {
+    itemId: string;
+    /** Absent when Jellyfin gave none. 0 is specials. */
+    season?: number;
+    episode?: number;
+    /** The last episode number, for one file holding several. */
+    episodeEnd?: number;
+    title: string;
+    airDate?: string;
+    /** Only with `public_url` set. */
+    url?: string;
+};
+
+export type JellyfinEpisodes = {
+    /**
+     * `complete`: every episode Jellyfin reported was read. `partial`: some were
+     * not, so one missing from `items` proves nothing. `unknown`: not read.
+     */
+    status: 'complete' | 'partial' | 'unknown';
+    /** Episodes read, across all pages. Absent when `unknown`. */
+    total?: number;
+    offset: number;
+    truncated: boolean;
+    /** Counted over every episode read, not only this window. */
+    seasons: { season?: number; episodes: number }[];
+    items: JellyfinEpisode[];
+};
+
+/**
+ * What Jellyfin itself says, kept apart from the *arr fields beside it:
+ * `hasFile` and `onDisk` are not evidence that Jellyfin shows anything.
+ */
+export type JellyfinView = {
+    source: 'jellyfin';
+    itemId?: string;
+    /** Both built on `public_url` alone, never on the address arr-mcp connects to. */
+    url?: string;
+    posterUrl?: string;
+    /** Series at `detail: "full"` only. */
+    episodes?: JellyfinEpisodes;
+    /** Why something here is unknown. */
+    note?: string;
+};
+
 /** The formats on the record itself are a film's; a series has them per episode. */
 export type MediaDetails = FileFormats & {
     service: string;
@@ -1417,6 +1461,8 @@ export type MediaDetails = FileFormats & {
     episodes?: EpisodeSummary[];
     episodeCount?: number;
     episodesTruncated?: boolean;
+    /** Jellyfin's own view only. */
+    jellyfin?: JellyfinView;
     /** Artists only. The albums under the artist, and the count of them. */
     albums?: AlbumSummary[];
     albumCount?: number;
@@ -1459,6 +1505,8 @@ export type AlbumSummary = {
 export type MediaDetailsOptions = {
     includeEpisodes: boolean;
     episodeLimit: number;
+    /** Jellyfin only: where the episode window starts. */
+    episodeOffset?: number;
     /** Adds `FileFormats`. Off unless asked, so the tools that read episodes for their own use do not grow. */
     includeFormats?: boolean;
 };

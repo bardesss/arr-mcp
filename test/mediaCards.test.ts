@@ -321,8 +321,10 @@ describe('the card tools', () => {
         expect(result.structuredContent).not.toHaveProperty('display');
         expect(cardsOf(result)?.items[0]).toMatchObject({ status: 'monitored', ref: { service: 'radarr', id: '340' } });
         // The record itself rides in the text, for a client that drops structuredContent.
+        const { posterUrl } = result.structuredContent as { posterUrl: string };
+        expect(posterUrl).toMatch(/^https:\/\/image\.tmdb\.org\//);
         expect(result.content[0]?.text).toBe(
-            'movie from radarr.\n<<untrusted:radarr.title>>Blade<</>>: movie, radarr:340, tmdb:617127, imdb:tt10671440, no file, monitored'
+            `movie from radarr.\n<<untrusted:radarr.title>>Blade<</>>: movie, radarr:340, tmdb:617127, imdb:tt10671440, no file, monitored\nposter: ${posterUrl}`
         );
     });
 });

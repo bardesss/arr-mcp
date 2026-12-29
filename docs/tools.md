@@ -375,6 +375,29 @@ Cards are built only for a client that declares MCP Apps support
 which is stateless HTTP; `tools.media_cards: false` turns them off entirely
 ([configuration](configuration.md#poster-cards)).
 
+## `get_media_details` and Jellyfin
+
+`jellyfin` in an answer is what Jellyfin itself holds, marked
+`source: "jellyfin"`. The `episodes` beside it are Sonarr's, and their `hasFile`
+does not prove Jellyfin shows the episode. It works for a series no *arr
+manages, by title or with `service: "jellyfin"` and its item id.
+
+At `detail: "full"` a series carries `jellyfin.episodes`: `seasons` counted over
+every episode read, and `items` as a window of `limit` from `offset`, with
+`total` and `truncated`. Episodes Jellyfin only knows of (missing or unaired)
+are left out. `status` is `complete`, `partial` or `unknown`; only `complete`
+says anything about an episode that is not listed. The list is the server's own,
+not narrowed to one user's parental controls. By title, the item is found
+through the `default_user`'s library, so without one it is `unknown`.
+
+With `services.jellyfin.public_url` set, `jellyfin.url` and each episode's `url`
+open the item in Jellyfin's web app, and `jellyfin.posterUrl` is its primary
+image, which Jellyfin serves without a key. The top-level `posterUrl` is the
+*arr's TMDB or TheTVDB poster when there is one, else that one. An answer with
+no `posterUrl` has no poster to offer.
+
+**Unverified live** (Jellyfin): the episode list across pages, the web links and the poster URLs.
+
 ## `get_history` and the event log
 
 `delete_media` removes a title's history from Radarr, Sonarr or Lidarr along

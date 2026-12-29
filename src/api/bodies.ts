@@ -23,7 +23,8 @@ const fields = {
     timeoutMs: z.number().int().positive().max(2_147_483_647).optional(),
     safeWrite: z.boolean().optional(),
     destructive: z.boolean().optional(),
-    allowMetadataRepair: z.boolean().optional()
+    allowMetadataRepair: z.boolean().optional(),
+    publicUrl: z.string().nullable().optional()
 };
 
 export const AppBody = z.strictObject({
@@ -87,6 +88,7 @@ export function fieldsFromBody(body: AppBodyValue, current: ServiceInstance | un
         ...(body.defaultUser === undefined ? {} : { default_user: body.defaultUser === null ? '' : body.defaultUser.trim() }),
         ...(body.allowOtherUsers === undefined ? {} : { allow_other_users: body.allowOtherUsers }),
         ...(body.timeoutMs === undefined ? {} : { timeout_ms: body.timeoutMs }),
+        ...(body.publicUrl === undefined ? {} : { public_url: body.publicUrl === null ? '' : body.publicUrl.trim() }),
         ...(body.allowMetadataRepair === undefined ? {} : { allow_metadata_repair: body.allowMetadataRepair }),
         // applyFields writes both flags whenever either is present.
         ...(permissionTouched
