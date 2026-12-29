@@ -109,6 +109,47 @@ const PLACEHOLDER_USER_NAME = /^(?:user\d+|example-user)$/;
 export const realUserNames = (text: string): string[] =>
     [...text.matchAll(/"\w*user_?name"\s*:\s*"([^"]*)"/gi)].map(m => m[1]!).filter(n => n !== '' && !PLACEHOLDER_USER_NAME.test(n));
 
+/** The indexer, client and server names the anonymised captures carry. `Direct Download` is Shelfmark's own built-in source. */
+const PLACEHOLDER_NAMES: Record<string, RegExp> = {
+    indexer: /^(?:(?:Example )?Indexer(?: \d+)?(?: \(Prowlarr\))?|Direct Download)$/,
+    indexername: /^Indexer \d+$/,
+    host: /^(?:Client \d+|<host>|https?:\/\/[\w-]+\.example(?::\d+)?\/)$/,
+    servername: /^Server \d+$/
+};
+
+/** Fields that name an indexer in a Prowlarr answer and mean something else in another service's. */
+const PROWLARR_PLACEHOLDERS: Record<string, RegExp> = {
+    sortname: /^indexer \d+$/,
+    definitionname: /^Definition$/,
+    infolink: /^https:\/\/indexer\.example\.test\/$/,
+    url: /^https:\/\/indexer\.example\.test\/$/
+};
+
+/** What a setting of a Prowlarr indexer may hold as text: one that comes from the site's own definition can name the site. */
+const PLACEHOLDER_SETTING = /^(?:|\*+|\/api|Value|Definition|https:\/\/indexer\.example\.test\/)$/;
+
+/** The path of every indexer, client or server name that is not a placeholder. Never the value: a failure prints to a public CI log. */
+export function realNames(file: string, node: unknown, path = '$', out: string[] = []): string[] {
+    if (Array.isArray(node)) {
+        node.forEach((v, i) => realNames(file, v, `${path}[${i}]`, out));
+        return out;
+    }
+    if (node === null || typeof node !== 'object') return out;
+    const prowlarr = /(?:^|[\\/])prowlarr[\\/]/.test(file);
+    // A `name` is the site's only on the indexer itself: a category and a setting have one too.
+    if (prowlarr && 'definitionName' in node && 'name' in node && !/^Indexer \d+$/.test(String(node.name))) out.push(`${file}: ${path}.name`);
+    for (const [key, value] of Object.entries(node)) {
+        const here = `${path}.${key}`;
+        const name = key.replaceAll('_', '').toLowerCase();
+        const allowed = PLACEHOLDER_NAMES[name] ?? (prowlarr ? PROWLARR_PLACEHOLDERS[name] : undefined);
+        const setting = prowlarr && key === 'value' && /\.fields\[\d+\]$/.test(path);
+        if (typeof value === 'string') {
+            if ((allowed !== undefined && !allowed.test(value)) || (setting && !PLACEHOLDER_SETTING.test(value))) out.push(`${file}: ${here}`);
+        } else realNames(file, value, here, out);
+    }
+    return out;
+}
+
 /** A class name such as `DownloadClientRemovesCompletedDownloadsCheck`, which an *arr's health rows carry as `source`. */
 const CLASS_NAME = /^(?:[A-Z][a-z]{2,})+$/;
 
@@ -186,6 +227,11 @@ describe('committed fixtures', () => {
         expect(findings).toEqual([]);
     });
 
+    it('hold only placeholder indexer, client and server names', async () => {
+        const findings = (await fixtureContents()).flatMap(({ file, text }) => realNames(file, JSON.parse(text)));
+        expect(findings).toEqual([]);
+    });
+
     it('contain no public IP address anywhere in the file', async () => {
         const findings = (await fixtureContents()).flatMap(({ file, text }) =>
             publicAddresses(text).map(address => `${file}: ${address}`)
@@ -223,6 +269,26 @@ describe('the guard itself', () => {
     it('flags a user name that is not a placeholder, under any user-name key', () => {
         expect(realUserNames('{"UserName":"someone","b":{"jellyfinUsername":"user1"},"user_name":"x"}')).toEqual(['someone', 'x']);
         expect(realUserNames('{\n  "username": "example-user",\n  "plexUsername": ""\n}')).toEqual([]);
+    });
+
+    it('flags an indexer, client or server name that is not a placeholder', () => {
+        const file = 'prowlarr/indexer.json';
+        expect(realNames('radarr/blocklist.json', { records: [{ indexer: 'Some Site (Prowlarr)' }] })).toEqual([
+            'radarr/blocklist.json: $.records[0].indexer'
+        ]);
+        expect(realNames('jellyfin/system-info.json', { ServerName: 'my-box' })).toHaveLength(1);
+        expect(realNames(file, { hosts: [{ host: 'my-phone' }], indexers: [{ indexerName: 'Some Site' }] })).toHaveLength(2);
+        expect(realNames(file, [{ sortName: 'some site', infoLink: 'https://wiki.example/#somesite' }])).toHaveLength(2);
+        expect(realNames(file, [{ name: 'Some Site', definitionName: 'Definition' }])).toHaveLength(1);
+        expect(realNames(file, { data: { url: 'https://some.site/api?t=search' } })).toHaveLength(1);
+        expect(realNames(file, [{ fields: [{ name: 'definitionFile', value: 'somesite' }] }])).toHaveLength(1);
+    });
+
+    it('passes placeholder names, and a sort name outside Prowlarr', () => {
+        expect(realNames('sonarr/blocklist.json', { indexer: 'Indexer 1 (Prowlarr)' })).toEqual([]);
+        expect(realNames('prowlarr/indexerstats.json', { indexerName: 'Indexer 1', host: 'Client 2' })).toEqual([]);
+        expect(realNames('emby/system-info.json', { ServerName: 'Server 1' })).toEqual([]);
+        expect(realNames('lidarr/artist.json', { sortName: 'daft punk' })).toEqual([]);
     });
 
     it('reads pretty-printed JSON, and does not let a look-alike domain pass', () => {

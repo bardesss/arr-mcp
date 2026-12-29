@@ -4,8 +4,8 @@ import { serviceOf, type ServiceId } from '../config/schema.ts';
 import { ServiceError } from '../core/errors.ts';
 import { logger } from '../core/logger.ts';
 import { humanBytes } from '../core/disks.ts';
-import { READ_ONLY, listText, toolInput } from '../core/shape.ts';
-import { hasMediaAdd, type ServiceAdapter } from '../services/types.ts';
+import { DetailSchema, READ_ONLY, listText, toolInput, type DetailLevel } from '../core/shape.ts';
+import { hasMediaAdd, type QualityProfileLimits, type ServiceAdapter } from '../services/types.ts';
 import { INSTANCE_PARAM_DESCRIPTION } from './resolveInstance.ts';
 
 /**
@@ -16,7 +16,8 @@ import { INSTANCE_PARAM_DESCRIPTION } from './resolveInstance.ts';
  */
 type InstanceOptions = {
     instance: string;
-    qualityProfiles: { id: number; name: string }[];
+    /** The limits only at `detail: "full"`. */
+    qualityProfiles: ({ id: number; name: string } & QualityProfileLimits)[];
     /**
      * `unmappedFolders` names folders under this root that the instance
      * associates with no item. Reported here because the root folder read
@@ -65,7 +66,8 @@ export function selectAdapters<T extends ServiceAdapter>(adapters: readonly T[],
 export async function buildInstanceOptions(
     adapters: readonly ServiceAdapter[],
     filter: AdapterFilter,
-    markDegraded: (id: string) => void
+    markDegraded: (id: string) => void,
+    detail: DetailLevel = 'standard'
 ): Promise<InstanceOptions[]> {
     const rows = await Promise.all(
         selectAdapters(adapters, filter).filter(hasMediaAdd).map(async adapter => {
@@ -78,7 +80,7 @@ export async function buildInstanceOptions(
                 return [
                     {
                         instance: adapter.id,
-                        qualityProfiles: profiles.map(p => ({ id: p.id, name: p.display })),
+                        qualityProfiles: profiles.map(p => ({ id: p.id, name: p.display, ...(detail === 'full' ? p.limits : {}) })),
                         rootFolders: folders.map(f => ({
                             path: f.display,
                             ...(f.freeSpaceBytes === undefined ? {} : { freeSpaceBytes: f.freeSpaceBytes }),
@@ -99,7 +101,8 @@ export async function buildInstanceOptions(
 
 const GetInstanceOptionsInput = toolInput({
     service: serviceOf(['radarr', 'sonarr', 'whisparr', 'lidarr']).optional(),
-    instance: z.string().optional().describe(INSTANCE_PARAM_DESCRIPTION)
+    instance: z.string().optional().describe(INSTANCE_PARAM_DESCRIPTION),
+    detail: DetailSchema
 });
 
 const GetInstanceOptionsOutput = z.looseObject({
@@ -115,8 +118,17 @@ const folderText = (f: InstanceOptions['rootFolders'][number]): string => {
     return notes.length === 0 ? f.path : `${f.path} (${notes.join(', ')})`;
 };
 
+/** Empty without limits, which is every detail but `full`. */
+const limitsText = (p: QualityProfileLimits): string => {
+    if (p.upgradeAllowed === undefined) return '';
+    const upgrades = p.upgradeAllowed
+        ? `upgrades until ${p.cutoff ?? 'an unknown quality'}${p.cutoffFormatScore === undefined ? '' : ` and score ${p.cutoffFormatScore}`}`
+        : 'no upgrades';
+    return ` [${upgrades}${p.minFormatScore === undefined ? '' : `, minimum score ${p.minFormatScore}`}]`;
+};
+
 const optionsLine = (o: InstanceOptions): string =>
-    `${o.instance} (profiles: ${o.qualityProfiles.map(p => `${p.name} (${p.id})`).join(', ') || 'none'}; root folders: ${o.rootFolders.map(folderText).join(', ') || 'none'}; tags: ${o.tags.join(', ') || 'none'})`;
+    `${o.instance} (profiles: ${o.qualityProfiles.map(p => `${p.name} (${p.id})${limitsText(p)}`).join(', ') || 'none'}; root folders: ${o.rootFolders.map(folderText).join(', ') || 'none'}; tags: ${o.tags.join(', ') || 'none'})`;
 
 export function registerGetInstanceOptions(server: McpServer, adapters: readonly ServiceAdapter[]): void {
     server.registerTool(
@@ -125,15 +137,15 @@ export function registerGetInstanceOptions(server: McpServer, adapters: readonly
             title: 'Instance options',
             annotations: READ_ONLY,
             description:
-                'Quality profiles, root folders and tags of each {{and: radarr=Radarr; sonarr=Sonarr; whisparr=Whisparr; lidarr=Lidarr}} instance: the values add_media and update_media need, so read them here, never guess. For health use get_stack_health. One row per instance: profiles with ids, root folders with free space and `unmappedFolders`, tags. An instance whose read fails is in `degraded`; an unknown `instance` is refused with the valid ones.',
+                'Quality profiles, root folders and tags of each {{and: radarr=Radarr; sonarr=Sonarr; whisparr=Whisparr; lidarr=Lidarr}} instance: the values add_media and update_media need, so read them here, never guess. One row per instance, with free space and `unmappedFolders`; `detail: "full"` adds when each profile upgrades and its score limits. An instance whose read fails is in `degraded`; an unknown `instance` is refused with the valid ones.',
             inputSchema: GetInstanceOptionsInput,
             outputSchema: GetInstanceOptionsOutput
         },
-        async ({ service, instance }) => {
+        async ({ service, instance, detail }) => {
             const degraded: string[] = [];
             const items = await buildInstanceOptions(adapters, { service, instance }, id => {
                 if (!degraded.includes(id)) degraded.push(id);
-            });
+            }, detail);
             const summary = `${items.length} instance(s)${degraded.length === 0 ? '' : `; unavailable: ${degraded.join(', ')}`}.`;
             return {
                 content: [{ type: 'text', text: listText(summary, items.map(optionsLine), line => line) }],
