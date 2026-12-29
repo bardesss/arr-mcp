@@ -1,0 +1,220 @@
+{
+  "node1": {
+    "_id": "node1",
+    "nodeName": "Node 1",
+    "remoteAddress": "",
+    "workers": {},
+    "resStats": {
+      "process": {
+        "uptime": 68528,
+        "heapUsedMB": "27.6",
+        "heapTotalMB": "2171.7"
+      },
+      "os": {
+        "cpuPerc": "79.59",
+        "memUsedGB": "148.7",
+        "memTotalGB": "188.4"
+      }
+    },
+    "workerLimits": {
+      "healthcheckcpu": 0,
+      "healthcheckgpu": 0,
+      "transcodecpu": 0,
+      "transcodegpu": 1
+    },
+    "schedule": [
+      {
+        "_id": "00-01",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "01-02",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "02-03",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "03-04",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "04-05",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "05-06",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "06-07",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "07-08",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "08-09",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "09-10",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "10-11",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "11-12",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "12-13",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "13-14",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "14-15",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "15-16",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "16-17",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "17-18",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "18-19",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "19-20",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "20-21",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "21-22",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "22-23",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      },
+      {
+        "_id": "23-00",
+        "healthcheckcpu": 0,
+        "healthcheckgpu": 0,
+        "transcodecpu": 0,
+        "transcodegpu": 0
+      }
+    ],
+    "gpuSelect": "-",
+    "nodeTags": "mapped",
+    "allowGpuDoCpu": false,
+    "maxGpuWorkers": 100,
+    "nodePaused": false,
+    "deleteCacheAnyStageError": true,
+    "scheduleEnabled": false,
+    "processPriority": "normal",
+    "thoroughHealthCheckCpuExtraInputArgs": "",
+    "thoroughHealthCheckGpuExtraInputArgs": "",
+    "thoroughHealthCheckCpuExtraArgs": "",
+    "thoroughHealthCheckGpuExtraArgs": "",
+    "priority": 0,
+    "queueLengths": {
+      "healthcheckcpu": 0,
+      "healthcheckgpu": 0,
+      "transcodecpu": 0,
+      "transcodegpu": 0
+    },
+    "librariesToNotProcess": {},
+    "nodeEngine": "rust",
+    "protocolVersion": "rust-bootstrap-1",
+    "initPluginDownload": false,
+    "lastSeenTime": 1798226804104
+  }
+}

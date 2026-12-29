@@ -36,6 +36,7 @@ const NAMES: ReadonlyArray<readonly [ServiceId, string]> = [
     ['maintainerr', 'Maintainerr'],
     ['suggestarr', 'SuggestArr'],
     ['tracearr', 'Tracearr'],
+    ['tdarr', 'Tdarr'],
     ['dispatcharr', 'Dispatcharr']
 ];
 

@@ -33,7 +33,8 @@ const DISPLAY: Record<ServiceId, readonly string[]> = {
     shelfmark: ['Shelfmark'],
     grimmory: ['Grimmory', 'Bookdrop'],
     suggestarr: ['SuggestArr'],
-    tracearr: ['Tracearr']
+    tracearr: ['Tracearr'],
+    tdarr: ['Tdarr']
 };
 
 /**

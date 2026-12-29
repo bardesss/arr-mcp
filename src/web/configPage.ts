@@ -99,6 +99,7 @@ const KEY_NOTES: readonly { only: readonly ServiceId[]; text: string }[] = [
     { only: ['sabnzbd'], text: 'SABnzbd: Config → General.' },
     { only: ['shelfmark'], text: 'Shelfmark sets its keys in the environment, and needs none until authentication is on.' },
     { only: ['suggestarr'], text: 'SuggestArr: Profile → API keys, signed in as an administrator.' },
+    { only: ['tdarr'], text: 'Tdarr: Tools → API Keys. Leave it empty when Tdarr runs without authentication.' },
     { only: ['tracearr'], text: 'Tracearr: Settings → Data & API → API, signed in as the owner.' }
 ];
 

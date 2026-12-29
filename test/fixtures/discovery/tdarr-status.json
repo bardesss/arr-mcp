@@ -1,0 +1,11 @@
+{
+  "service": "tdarr",
+  "path": "/api/v2/status",
+  "source": "live",
+  "version": "2.86.01",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"status\":\"good\",\"isProduction\":true,\"os\":\"linux\",\"version\":\"2.86.01\",\"buildDate\":\"2026_08_05T06_27_22z\",\"uptime\":68464,\"serverEngine\":\"rust\"}"
+}

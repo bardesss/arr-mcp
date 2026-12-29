@@ -1296,6 +1296,18 @@ const CONTRACTS: Record<string, ServiceContract> = {
             { path: '/api/releases/download', fixture: 'test/fixtures/shelfmark/download.json', fields: ['status'] }
         ]
     },
+    // Captured live from 2.86.01 (2026-12-25). Tdarr shows its API docs inside the running server.
+    tdarr: {
+        dependencies: [
+            { path: '/api/v2/status', fixture: 'test/fixtures/tdarr/status.json', fields: ['version'] },
+            {
+                path: '/api/v2/cruddb',
+                fixture: 'test/fixtures/tdarr/statistics.json',
+                fields: ['totalFileCount', 'table1Count', 'table2Count', 'table3Count']
+            },
+            { path: '/api/v2/cruddb', fixture: 'test/fixtures/tdarr/file-queued.json', fields: ['_id', 'TranscodeDecisionMaker'] }
+        ]
+    },
     // Captured live from v3.3.3 (2026-12-19). Tracearr serves its OpenAPI at runtime, behind the key.
     tracearr: {
         dependencies: [

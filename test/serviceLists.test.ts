@@ -29,6 +29,7 @@ const DISPLAY: Record<ServiceId, string> = {
   grimmory: 'Grimmory',
   suggestarr: 'SuggestArr',
   tracearr: 'Tracearr',
+  tdarr: 'Tdarr',
 };
 const NAMES = Object.values(DISPLAY);
 
@@ -71,7 +72,7 @@ describe('service lists', () => {
     expect(rows.map(r => r[1]).sort()).toEqual([...NAMES].sort());
     const words: Record<number, string> = { 8: 'Eight', 9: 'Nine', 10: 'Ten', 11: 'Eleven', 12: 'Twelve' };
     const contributed = rows.filter(r => r[2] === 'contributors').length;
-    expect(read('README.md')).toContain(`**${words[contributed] ?? contributed} of the twenty-four services depend on contributors`);
+    expect(read('README.md')).toContain(`**${words[contributed] ?? contributed} of the twenty-five services depend on contributors`);
   });
 
   it('server.json gives the current tool count', () => {

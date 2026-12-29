@@ -175,7 +175,8 @@ describe('assertVersionSupported against captured evidence', () => {
         grimmory: (read('test/fixtures/grimmory/healthcheck.json') as { data: { version: string } }).data.version.replace(/^v/, ''),
         // SuggestArr's API reports no version, so there is nothing captured to check the floor against.
         suggestarr: '2.11.0',
-        tracearr: (read('test/fixtures/tracearr/servers.json') as { tracearr_version: string }).tracearr_version.replace(/^v/, '')
+        tracearr: (read('test/fixtures/tracearr/servers.json') as { tracearr_version: string }).tracearr_version.replace(/^v/, ''),
+        tdarr: (read('test/fixtures/tdarr/status.json') as { version: string }).version
     };
 
     for (const [service, version] of Object.entries(captured)) {

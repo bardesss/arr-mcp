@@ -76,6 +76,7 @@ body:
         - label: Grimmory
         - label: SuggestArr
         - label: Tracearr
+        - label: Tdarr
 
   - type: input
     id: unsupported-service

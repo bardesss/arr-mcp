@@ -65,6 +65,7 @@ body:
         - label: Grimmory
         - label: SuggestArr
         - label: Tracearr
+        - label: Tdarr
 
   - type: input
     id: service-versions
