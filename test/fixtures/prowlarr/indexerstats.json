@@ -2,7 +2,7 @@
   "indexers": [
     {
       "indexerId": 20,
-      "indexerName": "The Pirate Bay",
+      "indexerName": "Indexer 5",
       "averageResponseTime": 142,
       "averageGrabResponseTime": 0,
       "numberOfQueries": 439,
@@ -16,7 +16,7 @@
     },
     {
       "indexerId": 8,
-      "indexerName": "altHUB",
+      "indexerName": "Indexer 1",
       "averageResponseTime": 168,
       "averageGrabResponseTime": 0,
       "numberOfQueries": 667,
@@ -30,7 +30,7 @@
     },
     {
       "indexerId": 9,
-      "indexerName": "DrunkenSlug",
+      "indexerName": "Indexer 2",
       "averageResponseTime": 528,
       "averageGrabResponseTime": 0,
       "numberOfQueries": 429,
@@ -44,7 +44,7 @@
     },
     {
       "indexerId": 34,
-      "indexerName": "Spotarr",
+      "indexerName": "Indexer 4",
       "averageResponseTime": 785,
       "averageGrabResponseTime": 0,
       "numberOfQueries": 686,
@@ -86,17 +86,17 @@
   ],
   "hosts": [
     {
-      "host": "homelab",
+      "host": "Client 1",
       "numberOfQueries": 28224,
       "numberOfGrabs": 145
     },
     {
-      "host": "Android_G0OGAO9G",
+      "host": "Client 2",
       "numberOfQueries": 8,
       "numberOfGrabs": 1
     },
     {
-      "host": "Android_G0NJ6COO",
+      "host": "Client 3",
       "numberOfQueries": 6,
       "numberOfGrabs": 0
     }

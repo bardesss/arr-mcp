@@ -32,6 +32,7 @@ import { ServiceHttp } from '../src/core/http.ts';
 import { EMBY } from '../src/services/emby.ts';
 import { JELLYFIN } from '../src/services/jellyfin.ts';
 import { parseServiceFilter } from './lib/captureArgs.ts';
+import { IndexerScrubber } from './lib/prowlarrCapture.ts';
 import { DELUGE_ENDPOINTS } from './lib/delugeCapture.ts';
 import { anonymiseActivityLog, anonymiseLogUser, EmbyScrubber } from './lib/embyCapture.ts';
 import {
@@ -206,9 +207,6 @@ const richestSeriesId = (body: unknown): string | undefined => {
  * scans the library.
  */
 
-/** Replaces any absolute URL, leaving surrounding text intact. */
-const scrubUrls = (value: string): string => value.replace(/https?:\/\/[^\s"',\]]+/gi, ANONYMOUS_URL);
-
 /**
  * Watch history is the one genuinely personal thing in the fixture set: the
  * library titles are already public in radarr/movie.json, but who has watched
@@ -286,24 +284,8 @@ const neutraliseResumeState = (body: unknown): unknown => {
     };
 };
 
-function anonymiseIndexer(row: Row, index: number): Row {
-    const fields = Array.isArray(row.fields)
-        ? (row.fields as Row[]).map(f => ({
-              ...f,
-              value: typeof f.value === 'string' ? scrubUrls(f.value) : f.value
-          }))
-        : row.fields;
-
-    return {
-        ...row,
-        name: replaceIfString(row.name, `Indexer ${index + 1}`),
-        description: replaceIfString(row.description, 'An indexer.'),
-        definitionName: replaceIfString(row.definitionName, 'Definition'),
-        indexerUrls: Array.isArray(row.indexerUrls) ? [ANONYMOUS_URL] : row.indexerUrls,
-        legacyUrls: Array.isArray(row.legacyUrls) ? [] : row.legacyUrls,
-        fields
-    };
-}
+/** Shared by Prowlarr, Radarr and Sonarr, so an indexer keeps its stand-in in every fixture of one run. */
+const indexerScrubber = new IndexerScrubber();
 
 /**
  * An episode file names where the user keeps their media and who they take it
@@ -376,6 +358,10 @@ const anonymiseTorrents = (body: unknown): unknown => {
     const trackerHost = fakeTrackerHosts();
     return kept.slice(0, 5).map((row, i) => anonymiseTorrent(row, i, trackerHost));
 };
+
+/** Jellyfin's `/System/Info` carries the name its owner gave the server. */
+const anonymiseServerName = (body: unknown): unknown =>
+    isRow(body) ? { ...body, ServerName: replaceIfString(body.ServerName, 'Server 1') } : body;
 
 function anonymiseSeerrUser(row: Row, index: number): Row {
     const n = index + 1;
@@ -601,8 +587,12 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             path: '/api/v3/log?page=1&pageSize=20&sortKey=time&sortDirection=descending&level=warn',
             anonymise: anonymiseArrLog
         },
-        { name: 'queue', path: '/api/v3/queue' },
-        { name: 'blocklist', path: '/api/v3/blocklist?page=1&pageSize=10' },
+        { name: 'queue', path: '/api/v3/queue', anonymise: body => indexerScrubber.arrRecords(body) },
+        {
+            name: 'blocklist',
+            path: '/api/v3/blocklist?page=1&pageSize=10',
+            anonymise: body => indexerScrubber.arrRecords(body)
+        },
         {
             name: 'calendar',
             // Without dates Radarr answers for a couple of days, which is often
@@ -645,8 +635,12 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             path: '/api/v3/log?page=1&pageSize=20&sortKey=time&sortDirection=descending&level=warn',
             anonymise: anonymiseArrLog
         },
-        { name: 'queue', path: '/api/v3/queue' },
-        { name: 'blocklist', path: '/api/v3/blocklist?page=1&pageSize=10' },
+        { name: 'queue', path: '/api/v3/queue', anonymise: body => indexerScrubber.arrRecords(body) },
+        {
+            name: 'blocklist',
+            path: '/api/v3/blocklist?page=1&pageSize=10',
+            anonymise: body => indexerScrubber.arrRecords(body)
+        },
         { name: 'calendar', path: '/api/v3/calendar' },
         // See the Radarr entry: `unmappedFolders` rides along on this read.
         { name: 'rootfolder', path: '/api/v3/rootfolder' },
@@ -862,11 +856,11 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         {
             name: 'indexer',
             path: '/api/v1/indexer',
-            anonymise: body => (Array.isArray(body) ? (body as Row[]).map(anonymiseIndexer) : body)
+            anonymise: body => indexerScrubber.indexers(body)
         },
         { name: 'indexerstatus', path: '/api/v1/indexerstatus' },
-        { name: 'indexerstats', path: '/api/v1/indexerstats' },
-        { name: 'history', path: '/api/v1/history?pageSize=20' },
+        { name: 'indexerstats', path: '/api/v1/indexerstats', anonymise: body => indexerScrubber.stats(body) },
+        { name: 'history', path: '/api/v1/history?pageSize=20', anonymise: body => indexerScrubber.history(body) },
         { name: 'command', path: '/api/v1/command' },
         {
             // Every level, unlike the Radarr, Sonarr and Lidarr entries: the
@@ -879,7 +873,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         // Deliberately a query nothing will match well: this is captured for
         // its *shape*, and a popular term would pull hundreds of release names
         // into a public repository for no extra information.
-        { name: 'search', path: '/api/v1/search?query=zzzq' }
+        { name: 'search', path: '/api/v1/search?query=zzzq', anonymise: body => indexerScrubber.search(body) }
     ],
     bazarr: [
         { name: 'system-status', path: '/api/system/status' },
@@ -915,7 +909,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         }
     ],
     jellyfin: [
-        { name: 'system-info', path: '/System/Info' },
+        { name: 'system-info', path: '/System/Info', anonymise: anonymiseServerName },
         {
             name: 'users',
             path: '/Users',

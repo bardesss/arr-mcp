@@ -40,7 +40,7 @@
       ],
       "date": "2026-12-25T10:14:28Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Manually marked as failed",
       "movie": {
         "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
@@ -222,7 +222,7 @@
       ],
       "date": "2026-12-25T10:14:28Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Manually marked as failed",
       "movie": {
         "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
@@ -396,7 +396,7 @@
       ],
       "date": "2026-11-02T05:36:00Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
       "movie": {
         "title": "We Are Your Friends",
@@ -546,7 +546,7 @@
       ],
       "date": "2026-10-21T10:04:30Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Manually marked as failed",
       "movie": {
         "title": "Ebenezer",
@@ -708,7 +708,7 @@
       ],
       "date": "2026-10-21T10:03:51Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Manually marked as failed",
       "movie": {
         "title": "Ebenezer",
@@ -890,7 +890,7 @@
       ],
       "date": "2026-09-07T15:56:00Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
       "movie": {
         "title": "Mayday",
@@ -1056,7 +1056,7 @@
       ],
       "date": "2026-06-18T08:25:00Z",
       "protocol": "usenet",
-      "indexer": "altHUB (Prowlarr)",
+      "indexer": "Indexer 1 (Prowlarr)",
       "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
       "movie": {
         "title": "Creed III",
@@ -1239,7 +1239,7 @@
       ],
       "date": "2026-06-18T08:17:00Z",
       "protocol": "usenet",
-      "indexer": "Spotarr (Prowlarr)",
+      "indexer": "Indexer 4 (Prowlarr)",
       "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
       "movie": {
         "title": "Creed III",
@@ -1422,7 +1422,7 @@
       ],
       "date": "2026-06-18T08:16:00Z",
       "protocol": "usenet",
-      "indexer": "Spotarr (Prowlarr)",
+      "indexer": "Indexer 4 (Prowlarr)",
       "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
       "movie": {
         "title": "Creed III",
@@ -1605,7 +1605,7 @@
       ],
       "date": "2026-06-18T08:13:00Z",
       "protocol": "usenet",
-      "indexer": "DrunkenSlug (Prowlarr)",
+      "indexer": "Indexer 2 (Prowlarr)",
       "message": "Afgebroken, kan niet voltooid worden - https://sabnzbd.org/not-complete",
       "movie": {
         "title": "Creed III",
