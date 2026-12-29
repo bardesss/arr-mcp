@@ -105,7 +105,7 @@ const intentPayload = (intent: WriteIntent): string =>
  *
  * The preview names the token inside backticks and ends the sentence with a
  * period, so what returns is frequently the token with one or both still
- * attached. None of it can belong to a token (`v2.<keyId>.<base36>.<base64url>` holds
+ * attached. None of it can belong to a token (`v2.<keyId>.<base36>-<n>.<base64url>` holds
  * no whitespace, quotes or punctuation) so removing it concedes nothing: the
  * HMAC still decides, and a wrong token fails exactly as it did before.
  * Refusing these is the expensive option, because the refusal reissues a token
@@ -131,6 +131,7 @@ export class ConfirmTokens {
     readonly #keyId: string;
     /** token signature → the moment it stops mattering that it was used. */
     readonly #consumed = new Map<string, number>();
+    #issued = 0;
 
     constructor(opts: { clock?: Clock; ttlMs?: number; key?: Buffer } = {}) {
         this.#key = opts.key ?? randomBytes(32);
@@ -139,13 +140,15 @@ export class ConfirmTokens {
         this.#keyId = createHmac('sha256', this.#key).update('key-id').digest('base64url').slice(0, 8);
     }
 
-    /** `v2.<keyId>.<issuedAt>.<signature>`. The timestamp is in the clear because
-     *  it is covered by the signature, so it cannot be edited to extend a token's
-     *  life. The key id names the issuing process, so a token from another one
-     *  can be told apart from one for different arguments. */
+    /** `v2.<keyId>.<issuedAt>-<n>.<signature>`. The timestamp is in the clear
+     *  because it is covered by the signature, so it cannot be edited to extend a
+     *  token's life. The count beside it keeps two previews in one millisecond
+     *  from sharing a token, where confirming one would spend both. The key id
+     *  names the issuing process, so a token from another one can be told apart
+     *  from one for different arguments. */
     issue(intent: WriteIntent): string {
-        const issuedAt = this.#now();
-        return `v2.${this.#keyId}.${issuedAt.toString(36)}.${this.#sign(intent, issuedAt)}`;
+        const stamp = `${this.#now().toString(36)}-${(this.#issued++).toString(36)}`;
+        return `v2.${this.#keyId}.${stamp}.${this.#sign(intent, stamp)}`;
     }
 
     /**
@@ -165,7 +168,8 @@ export class ConfirmTokens {
         if (parts.length !== 4 || parts[0] !== 'v2') return { ok: false, failure: 'malformed', remedy: REMEDY.malformed };
         if (parts[1] !== this.#keyId) return { ok: false, failure: 'foreign', remedy: REMEDY.foreign };
 
-        const issuedAt = Number.parseInt(parts[2] ?? '', 36);
+        const stamp = parts[2] ?? '';
+        const issuedAt = Number.parseInt(stamp, 36);
         const signature = parts[3] ?? '';
         if (!Number.isFinite(issuedAt) || signature === '') {
             return { ok: false, failure: 'malformed', remedy: REMEDY.malformed };
@@ -178,7 +182,7 @@ export class ConfirmTokens {
         const age = this.#now() - issuedAt;
         if (age < 0 || age > this.#ttlMs) return { ok: false, failure: 'expired', remedy: REMEDY.expired };
 
-        if (!constantTimeEquals(signature, this.#sign(intent, issuedAt))) {
+        if (!constantTimeEquals(signature, this.#sign(intent, stamp))) {
             return { ok: false, failure: 'mismatch', remedy: REMEDY.mismatch };
         }
 
@@ -190,9 +194,9 @@ export class ConfirmTokens {
         return { ok: true };
     }
 
-    #sign(intent: WriteIntent, issuedAt: number): string {
+    #sign(intent: WriteIntent, stamp: string): string {
         return createHmac('sha256', this.#key)
-            .update(`${issuedAt}\n${intentPayload(intent)}`)
+            .update(`${stamp}\n${intentPayload(intent)}`)
             .digest('base64url');
     }
 
@@ -200,12 +204,12 @@ export class ConfirmTokens {
      * A consumed token only needs remembering until it would expire anyway;
      * after that the expiry check rejects it regardless, so the entry is dead
      * weight. That bounds the map by (writes per TTL window) rather than by
-     * uptime.
+     * uptime. A token is still valid at `deadAt` itself, so it goes only after.
      */
     #sweep(): void {
         const now = this.#now();
         for (const [signature, deadAt] of this.#consumed) {
-            if (deadAt <= now) this.#consumed.delete(signature);
+            if (deadAt < now) this.#consumed.delete(signature);
         }
         // Only reachable if a caller drives more than MAX_CONSUMED writes
         // inside one TTL window; dropping the oldest is safe because the worst

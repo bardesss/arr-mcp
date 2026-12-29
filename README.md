@@ -352,6 +352,9 @@ Testing counts as much as code here. Plex is verified because of [@Svnow132](htt
 ([#180](../../issues/180)) and [@davidgibbons](https://github.com/davidgibbons)
 ([#312](../../issues/312)).
 
+So does a sharp eye: [@javi-dev](https://github.com/javi-dev) spotted the four bugs
+fixed in [#820](../../pull/820).
+
 ## Thanks
 
 arr-mcp is glue; the hard parts belong to other people. Nearly every service it

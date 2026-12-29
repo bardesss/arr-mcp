@@ -31,7 +31,7 @@ export type HouseholdRead = {
     /** The day Tracearr's history starts; a play before it is unknown. */
     since: string;
     of: (item: MergedItem) => HouseholdPlay | undefined;
-    /** False for an item no play could be matched to, so it is never called unplayed. */
+    /** Asked when `of` found nothing. False when a play may have been missed, so the item is never called unplayed. */
     canJudge: (item: MergedItem) => boolean;
 };
 
@@ -44,12 +44,27 @@ const idKeys = (kind: string, ids: ExternalIds): string[] =>
 const titleKey = (kind: Kind, title: string, year: number | undefined): string =>
     `${kind} title ${normaliseTitle(unfenced(title))}${kind === 'movie' ? ` ${year ?? ''}` : ''}`;
 
-const keysOf = (row: TracearrPlayed): string[] => {
+type Identity = { kind: Kind; ids: ExternalIds; title: string; year: number | undefined };
+const identityOf = (row: TracearrPlayed): Identity => {
     const kind: Kind = row.media_type === 'episode' ? 'series' : 'movie';
     const [tmdb, tvdb, imdb] =
         kind === 'series' ? [row.show_tmdb_id, row.show_tvdb_id, row.show_imdb_id] : [row.tmdb_id, row.tvdb_id, row.imdb_id];
-    const keys = idKeys(kind, { ...(tmdb ? { tmdb } : {}), ...(tvdb ? { tvdb } : {}), ...(imdb ? { imdb } : {}) });
-    return keys.length > 0 ? keys : [titleKey(kind, (kind === 'series' ? row.show_title : row.title) ?? '', row.year ?? undefined)];
+    const ids = { ...(tmdb ? { tmdb } : {}), ...(tvdb ? { tvdb } : {}), ...(imdb ? { imdb } : {}) };
+    return { kind, ids, title: (kind === 'series' ? row.show_title : row.title) ?? '', year: row.year ?? undefined };
+};
+const keysOf = ({ kind, ids, title, year }: Identity): string[] => {
+    const keys = idKeys(kind, ids);
+    return keys.length > 0 ? keys : [titleKey(kind, title, year)];
+};
+
+/**
+ * Whether a play under the same title could be this item although no id says
+ * so. One id source on both sides settles it. Without one, only two known and
+ * different years tell two films apart.
+ */
+const mayBe = (item: MergedItem, played: Identity): boolean => {
+    if (ID_SOURCES.some(s => item.ids[s] !== undefined && played.ids[s] !== undefined)) return false;
+    return item.kind === 'series' || item.year === undefined || played.year === undefined || item.year === played.year;
 };
 
 export class HouseholdPlays {
@@ -90,12 +105,18 @@ export class HouseholdPlays {
             const ids = await serverIds();
             const lists = await Promise.all(ids.flatMap(id => [tracearr.getPlayed(id, 'movie'), tracearr.getPlayed(id, 'episode')]));
             const index = new Map<string, TracearrPlayed[]>();
-            for (const row of lists.flat()) for (const key of keysOf(row)) index.set(key, [...(index.get(key) ?? []), row]);
-            return index;
+            const namesakes = new Map<string, Identity[]>();
+            for (const row of lists.flat()) {
+                const played = identityOf(row);
+                for (const key of keysOf(played)) index.set(key, [...(index.get(key) ?? []), row]);
+                const title = titleKey(played.kind, played.title, undefined);
+                namesakes.set(title, [...(namesakes.get(title) ?? []), played]);
+            }
+            return { index, namesakes };
         });
 
         return new HouseholdPlays(async () => {
-            const [since, index] = await Promise.all([starts(), plays()]);
+            const [since, { index, namesakes }] = await Promise.all([starts(), plays()]);
             const of = (item: MergedItem): HouseholdPlay | undefined => {
                 if (item.kind !== 'movie' && item.kind !== 'series') return undefined;
                 const keys = [...idKeys(item.kind, item.ids), titleKey(item.kind, item.title, item.year)];
@@ -103,7 +124,11 @@ export class HouseholdPlays {
                 const rows = [...new Set(keys.flatMap(k => index.get(k) ?? []))];
                 return rows.length === 0 ? undefined : total(item.kind, rows);
             };
-            return { since, of, canJudge: item => (item.kind === 'movie' || item.kind === 'series') && idKeys(item.kind, item.ids).length > 0 };
+            const canJudge = (item: MergedItem): boolean => {
+                if ((item.kind !== 'movie' && item.kind !== 'series') || idKeys(item.kind, item.ids).length === 0) return false;
+                return !(namesakes.get(titleKey(item.kind, item.title, undefined)) ?? []).some(played => mayBe(item, played));
+            };
+            return { since, of, canJudge };
         });
     }
 

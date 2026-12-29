@@ -71,6 +71,24 @@ describe('confirmation tokens', () => {
         expect(second.failure).toBe('used');
     });
 
+    it('still remembers a spent token in the last millisecond it is valid', () => {
+        const clock = stoppedClock();
+        const tokens = new ConfirmTokens({ clock: clock.now });
+        const token = tokens.issue(intent());
+        expect(tokens.verifyAndConsume(token, intent()).ok).toBe(true);
+
+        clock.advance(CONFIRM_TTL_MS);
+        expect(tokens.verifyAndConsume(token, intent())).toMatchObject({ ok: false, failure: 'used' });
+    });
+
+    it('gives two previews made in the same millisecond a token each', () => {
+        const tokens = new ConfirmTokens({ clock: stoppedClock().now });
+        const [first, second] = [tokens.issue(intent()), tokens.issue(intent())];
+
+        expect(tokens.verifyAndConsume(first, intent()).ok).toBe(true);
+        expect(tokens.verifyAndConsume(second, intent()).ok).toBe(true);
+    });
+
     it('expires', () => {
         const clock = stoppedClock();
         const tokens = new ConfirmTokens({ clock: clock.now });
