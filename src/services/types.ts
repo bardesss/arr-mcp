@@ -1838,6 +1838,39 @@ export interface RetryCapable {
 export const hasRetry = (a: ServiceAdapter): a is ServiceAdapter & RetryCapable =>
     typeof (a as Partial<RetryCapable>).runRetry === 'function';
 
+/** The download behind one *arr history event, and what marking it as failed does. */
+export type FailTarget = {
+    /** The event sent: the download's newest grab, whichever of its events was named. */
+    historyId: number;
+    title: string; // fenced
+    alreadyFailed: boolean;
+    imported: boolean;
+    /** What the one download covers, all of which fail together. Absent for a film. */
+    parts?: { noun: 'episode' | 'scene' | 'album'; count: number; /** Fenced; empty when the service did not name them all. */ names: string[] };
+    searchesAgain: 'yes' | 'no' | 'unknown';
+};
+
+export interface MarkFailedCapable {
+    /** `id` is a history event's. Refuses one with no grab behind it. */
+    findFailTarget(id: string): Promise<FailTarget>;
+    markFailed(historyId: number): Promise<void>;
+}
+
+export const hasMarkFailed = (a: ServiceAdapter): a is ServiceAdapter & MarkFailedCapable =>
+    typeof (a as Partial<MarkFailedCapable>).markFailed === 'function';
+
+/**
+ * Both answer once the client took the request, not once it is done, and an
+ * unknown id is not always refused, so the caller finds the torrent first.
+ */
+export interface TorrentCheckCapable extends QueueCapable {
+    recheckTorrent(id: string): Promise<void>;
+    reannounceTorrent(id: string): Promise<void>;
+}
+
+export const hasTorrentCheck = (a: ServiceAdapter): a is ServiceAdapter & TorrentCheckCapable =>
+    typeof (a as Partial<TorrentCheckCapable>).recheckTorrent === 'function';
+
 /** What one *arr recorded about a download id. A retry cannot see whether an
  *  *arr already gave up on the job and grabbed something else; this is how
  *  the preview warns of a second copy before it is fetched. */

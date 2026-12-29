@@ -22,6 +22,7 @@ import {
     type RemoveQueueOptions,
     type SeedingState,
     type SeedLimitsCapable,
+    type TorrentCheckCapable,
     type MagnetAdded,
     type MagnetAddCapable,
     type ServiceAdapter,
@@ -190,6 +191,7 @@ export class TransmissionAdapter
         PauseCapable,
         SpeedLimitCapable,
         MagnetAddCapable,
+        TorrentCheckCapable,
         SeedLimitsCapable,
         TorrentEndpoint
 {
@@ -370,6 +372,14 @@ export class TransmissionAdapter
         if (held.length === 0) return;
         await this.#rpc('torrent-start', { ids: held.map(refOf) });
         return this.#unmark(held);
+    }
+
+    async recheckTorrent(id: string): Promise<void> {
+        await this.#rpc('torrent-verify', { ids: [this.#torrentRef(id)] });
+    }
+
+    async reannounceTorrent(id: string): Promise<void> {
+        await this.#rpc('torrent-reannounce', { ids: [this.#torrentRef(id)] });
     }
 
     /** After a resume that landed: a label left behind is reported, not

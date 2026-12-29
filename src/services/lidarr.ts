@@ -11,6 +11,7 @@ import { createTag, readMetadataProfiles, readProfileNames, readQualityProfiles,
 import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from './arrBlocklist.ts';
 import { awaitArrCommand, postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
+import { findArrFailTarget, markArrFailed } from './arrFailed.ts';
 import { readArrHistory } from './arrHistory.ts';
 import { listArrImportCandidates, runArrManualImport } from './arrManualImport.ts';
 import { deleteArrMedia, lidarrCalendarPath, readArrQueue, readLidarrCalendar, removeArrQueueItem } from './arrQueue.ts';
@@ -36,6 +37,7 @@ import {
     type DeleteMediaOptions,
     type DiskSpaceCapable,
     type DownloadTrace,
+    type FailTarget,
     type DownloadTraceCapable,
     type IndexerSeedCriteria,
     type SeedCriteriaCapable,
@@ -693,6 +695,14 @@ export class LidarrAdapter
 
     async grabRecorded(downloadId: string): Promise<boolean> {
         return arrGrabRecorded(this.http, this.id, downloadId);
+    }
+
+    async findFailTarget(id: string): Promise<FailTarget> {
+        return findArrFailTarget(this.http, this.id, 'artist', id);
+    }
+
+    async markFailed(historyId: number): Promise<void> {
+        return markArrFailed(this.http, historyId);
     }
 
     async traceDownload(downloadId: string): Promise<DownloadTrace | undefined> {

@@ -180,7 +180,10 @@ write's tier is checked against exactly one resolved service id.
 deletes nothing. The worst outcome is a second copy of something Radarr or
 Sonarr already replaced, which the preview warns about and which
 `remove_queue_item` or a delete undoes. The `password` argument is redacted in
-the audit log, and the preview, the summary and the result never show it.
+the audit log, and the preview, the summary and the result never show it. Its
+other actions are safe too: `mark_failed` deletes no file, and
+`remove_blocklist_item` undoes the blocklist entry; `recheck` downloads only
+data that is damaged or missing; `reannounce` changes nothing.
 
 ## The confirmation handshake
 
@@ -418,7 +421,13 @@ exercise. Where the tool has its own section, the same path carries an
 | `get_stack_health` | `whisparr` | The `commands` list and the `logs`, read through Sonarr's helpers | No Whisparr on the maintainer's stack; its API spec matches Sonarr's for these, so they are inherited, not captured |
 | `get_history` | `whisparr` | History rows, read through Sonarr's helper | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
 | `diagnose_media` | `whisparr` | The item's history behind the Cleanuparr and Reclaimerr checks | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
-| `retry_download` | `whisparr` | The check for a replacement grab, which traces the download through Sonarr's helper | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
+| `retry_download` | `whisparr` | `mark_failed`, and the check for a replacement grab, which traces the download through Sonarr's helper | No Whisparr on the maintainer's stack; the first is written from its spec and source, the second inherited from Sonarr's spec, not captured |
+| `retry_download` | `radarr` | Sending `mark_failed`, and reading the Redownload Failed settings for its preview | Never run against a live Radarr; written from its spec and source. The history reads behind the preview are proven |
+| `retry_download` | `sonarr` | Sending `mark_failed`, and reading the Redownload Failed settings for its preview | Never run against a live Sonarr; written from its spec and source. The history reads behind the preview are proven, season packs included |
+| `retry_download` | `lidarr` | `mark_failed`, and the check for a replacement grab | Never posted to a live Lidarr; written from its spec and source. The replacement check needs a failed download |
+| `retry_download` | `transmission` | `recheck` and `reannounce` | Not sent to the live Transmission; written from the RPC spec |
+| `retry_download` | `qbittorrent` | `recheck` and `reannounce` | No qBittorrent on the maintainer's stack; written from the WebUI API description |
+| `retry_download` | `deluge` | `recheck` and `reannounce` | Not sent to a live Deluge; written from its source |
 | `delete_media` | `grimmory` | Deleting a book | The test response is a hand-made mock; no live book has been deleted |
 | `delete_media` | `seerr` | Blocklisting with `seerr_blocklist` | The blocklist call is confirmed live through `blocklist_media`; the delete-then-blocklist path was not run, since it deletes a film |
 | `fix_profile` | `sonarr` | The profile write | Sonarr's profile list is recorded read-only; the `PUT` was captured only on Radarr, so on Sonarr it is unproven live |

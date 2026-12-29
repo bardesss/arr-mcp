@@ -26,6 +26,7 @@ import {
     type RemoveQueueOptions,
     type SeedingState,
     type SeedLimitsCapable,
+    type TorrentCheckCapable,
     type ServiceAdapter,
     type SpeedLimit,
     type SpeedLimitCapable,
@@ -281,6 +282,7 @@ export class DelugeAdapter
         PauseCapable,
         SpeedLimitCapable,
         MagnetAddCapable,
+        TorrentCheckCapable,
         SeedLimitsCapable,
         TorrentEndpoint
 {
@@ -513,6 +515,14 @@ export class DelugeAdapter
         // No lookup first, as in removeQueueItem: the preview has just read
         // this torrent, and Deluge fails one it does not have.
         await this.#daemon(paused ? 'core.pause_torrent' : 'core.resume_torrent', [this.#torrentRef(id)]);
+    }
+
+    async recheckTorrent(id: string): Promise<void> {
+        await this.#daemon('core.force_recheck', [[this.#torrentRef(id)]]);
+    }
+
+    async reannounceTorrent(id: string): Promise<void> {
+        await this.#daemon('core.force_reannounce', [[this.#torrentRef(id)]]);
     }
 
     /**
