@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ConfigSchema } from '../src/config/schema.ts';
 import { classifyFetchError } from '../src/core/errors.ts';
 import {
+    anonymiseArrHealth,
     anonymiseArrLog,
     anonymiseBazarrLog,
     anonymiseSeerrLog,
@@ -1599,5 +1600,23 @@ describe('one mapper shared across accounts, sessions and history: the join the 
         expect(String(fromAccounts)).toBe(String(fromSessions));
         expect(String(fromAccounts)).toBe(String(fromHistory));
         expect(String(fromAccounts)).not.toBe(String(REAL));
+    });
+});
+
+describe('anonymiseArrHealth', () => {
+    it('replaces the message, which can name an indexer, and keeps the service vocabulary', () => {
+        const wikiUrl = 'https://wiki.servarr.com/sonarr/system#indexers-are-unavailable-due-to-failures';
+        const row = { source: 'IndexerStatusCheck', type: 'warning', message: 'Indexers unavailable due to failures: Some Site', wikiUrl };
+        expect(anonymiseArrHealth([row, { ...row, message: 'Other' }])).toEqual([
+            { ...row, message: 'Health message 1', wikiUrl: 'https://wiki.servarr.com/sonarr/system#health-message-1' },
+            { ...row, message: 'Health message 2', wikiUrl: 'https://wiki.servarr.com/sonarr/system#health-message-2' }
+        ]);
+    });
+
+    it('replaces a wiki anchor the service made out of the message, digits dropped', () => {
+        const row = { message: 'Indexer Some Site 4K (Prowlarr) failed', wikiUrl: 'https://wiki.servarr.com/lidarr/system#indexer-some-site-k-prowlarr-failed' };
+        expect(anonymiseArrHealth([row])).toEqual([
+            { message: 'Health message 1', wikiUrl: 'https://wiki.servarr.com/lidarr/system#health-message-1' }
+        ]);
     });
 });

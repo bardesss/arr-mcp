@@ -2062,7 +2062,7 @@ describe('buildChain: degraded is read the same way for every stage (N8)', () =>
 describe('buildChain: the indexer stage with several Prowlarrs', () => {
     const rejection = (service: string, query: string) => ({
         service,
-        indexer: 'NZBgeek',
+        indexer: 'Indexer 1',
         at: '2026-09-01T10:00:00Z',
         reason: 'Query rate limit exceeded',
         query
@@ -2403,6 +2403,10 @@ describe('buildChain: download history for an unresolved query', () => {
         expect(d.verdict.summary.match(/Cleanuparr removed/g)).toHaveLength(3);
         expect(d.verdict.summary).toMatch(/1 more matching release/);
         expect(d.history?.map(h => h.id)).toEqual(['d', 'c', 'b', 'a']);
+    });
+
+    it('leaves the custom format score to get_history', () => {
+        expect(unresolved([row({ customFormatScore: 10 })]).history?.[0]).not.toHaveProperty('customFormatScore');
     });
 
     it('is uncertain when a history source could not be read', () => {

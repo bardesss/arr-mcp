@@ -32,6 +32,8 @@ import { ServiceHttp } from '../src/core/http.ts';
 import { EMBY } from '../src/services/emby.ts';
 import { JELLYFIN } from '../src/services/jellyfin.ts';
 import { parseServiceFilter } from './lib/captureArgs.ts';
+import { anonymiseSessions } from './lib/jellyfinCapture.ts';
+import { anonymiseArrHistory, pickHistory } from './lib/arrHistoryCapture.ts';
 import { IndexerScrubber } from './lib/prowlarrCapture.ts';
 import { DELUGE_ENDPOINTS } from './lib/delugeCapture.ts';
 import { anonymiseActivityLog, anonymiseLogUser, EmbyScrubber } from './lib/embyCapture.ts';
@@ -51,6 +53,7 @@ import { anonymiseDispatcharr } from './lib/dispatcharrCapture.ts';
 import { anonymiseGrimmory } from './lib/grimmoryCapture.ts';
 import { anonymiseShelfmarkConfig, anonymiseShelfmarkHistory, anonymiseShelfmarkReleases, anonymiseShelfmarkSearch, anonymiseShelfmarkSnapshot, anonymiseShelfmarkStatus } from './lib/shelfmarkCapture.ts';
 import {
+    anonymiseArrHealth,
     anonymiseArrLog,
     anonymiseBazarrLog,
     anonymiseSeerrLog,
@@ -286,6 +289,21 @@ const neutraliseResumeState = (body: unknown): unknown => {
 
 /** Shared by Prowlarr, Radarr and Sonarr, so an indexer keeps its stand-in in every fixture of one run. */
 const indexerScrubber = new IndexerScrubber();
+
+/** A few rows of each type in `codes`, the grabs first. Each service numbers its event types its own way. */
+const arrHistory = (codes: readonly number[]): Endpoint => ({
+    name: 'history',
+    fetch: async http => {
+        const path = '/api/v3/history';
+        const pages: Row[][] = [];
+        for (const code of codes) {
+            const page = await http.get<{ records?: Row[] }>(`${path}?page=1&pageSize=100&sortKey=date&sortDirection=descending&eventType=${code}`);
+            pages.push(page.records ?? []);
+        }
+        return { path, body: { records: pickHistory(pages) } };
+    },
+    anonymise: body => anonymiseArrHistory(body, name => indexerScrubber.name(name))
+});
 
 /**
  * An episode file names where the user keeps their media and who they take it
@@ -579,7 +597,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
     radarr: [
         { name: 'system-status', path: '/api/v3/system/status' },
         { name: 'diskspace', path: '/api/v3/diskspace' },
-        { name: 'health', path: '/api/v3/health' },
+        { name: 'health', path: '/api/v3/health', anonymise: anonymiseArrHealth },
         { name: 'system-task', path: '/api/v3/system/task' },
         // What `get_stack_health` reports as recent warnings and errors.
         {
@@ -588,6 +606,8 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: anonymiseArrLog
         },
         { name: 'queue', path: '/api/v3/queue', anonymise: body => indexerScrubber.arrRecords(body) },
+        // Grabbed, imported, failed, deleted.
+        arrHistory([1, 3, 4, 6]),
         {
             name: 'blocklist',
             path: '/api/v3/blocklist?page=1&pageSize=10',
@@ -627,7 +647,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
     sonarr: [
         { name: 'system-status', path: '/api/v3/system/status' },
         { name: 'diskspace', path: '/api/v3/diskspace' },
-        { name: 'health', path: '/api/v3/health' },
+        { name: 'health', path: '/api/v3/health', anonymise: anonymiseArrHealth },
         { name: 'system-task', path: '/api/v3/system/task' },
         // What `get_stack_health` reports as recent warnings and errors.
         {
@@ -636,6 +656,8 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             anonymise: anonymiseArrLog
         },
         { name: 'queue', path: '/api/v3/queue', anonymise: body => indexerScrubber.arrRecords(body) },
+        // Grabbed, imported, failed, deleted.
+        arrHistory([1, 3, 4, 5]),
         {
             name: 'blocklist',
             path: '/api/v3/blocklist?page=1&pageSize=10',
@@ -694,10 +716,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
             // A health message quotes the item it is about, so the text is
             // library content even though the field is diagnostic.
             path: '/api/v3/health',
-            anonymise: mapRows((row, i) => ({
-                ...row,
-                message: replaceIfString(row.message, `Health message ${i + 1}`)
-            }))
+            anonymise: anonymiseArrHealth
         },
         { name: 'system-task', path: '/api/v3/system/task' },
         { name: 'queue', path: '/api/v3/queue', anonymise: mapRecords(anonymiseWhisparrQueueItem) },
@@ -766,7 +785,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
     lidarr: [
         { name: 'system-status', path: LIDARR_STATIC_PATHS['system-status'] },
         { name: 'diskspace', path: LIDARR_STATIC_PATHS['diskspace'] },
-        { name: 'health', path: LIDARR_STATIC_PATHS['health'] },
+        { name: 'health', path: LIDARR_STATIC_PATHS['health'], anonymise: anonymiseArrHealth },
         { name: 'system-task', path: LIDARR_STATIC_PATHS['system-task'] },
         { name: 'log', path: LIDARR_STATIC_PATHS['log'], anonymise: anonymiseArrLog },
         { name: 'command', path: LIDARR_STATIC_PATHS['command'] },
@@ -851,7 +870,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
     ],
     prowlarr: [
         { name: 'system-status', path: '/api/v1/system/status' },
-        { name: 'health', path: '/api/v1/health' },
+        { name: 'health', path: '/api/v1/health', anonymise: anonymiseArrHealth },
         { name: 'diskspace', path: '/api/v1/diskspace' },
         {
             name: 'indexer',
@@ -921,7 +940,7 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         // Deliberately NOT anonymised: `Name` here is a scheduled task, and
         // this is the fixture that identifies the library-scan task.
         { name: 'scheduled-tasks', path: '/ScheduledTasks' },
-        { name: 'sessions', path: '/Sessions' },
+        { name: 'sessions', path: '/Sessions', anonymise: anonymiseSessions },
         {
             name: 'items-search',
             // Must match what JellyfinAdapter.search actually requests. Without

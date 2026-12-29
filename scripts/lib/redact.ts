@@ -416,6 +416,21 @@ export function anonymiseNzbgetLog(body: unknown): unknown {
 }
 
 /**
+ * An *arr's `/health`. A message can list indexers, download clients or library
+ * items by name, so the text goes. So does every wiki anchor: the service makes
+ * one out of the message for a check that has none of its own.
+ */
+export function anonymiseArrHealth(body: unknown): unknown {
+    if (!Array.isArray(body)) return body;
+    return body.map((row: unknown, i) => {
+        if (!isFixtureRow(row) || typeof row.message !== 'string') return row;
+        const n = i + 1;
+        const wikiUrl = typeof row.wikiUrl === 'string' ? { wikiUrl: `${row.wikiUrl.split('#')[0]}#health-message-${n}` } : {};
+        return { ...row, message: `Health message ${n}`, ...wikiUrl };
+    });
+}
+
+/**
  * Radarr's and Sonarr's log (`/api/v3/log`), and Prowlarr's and Lidarr's
  * (`/api/v1/log`). A message or stack trace can name a host, an indexer, a
  * release or a path, so each is replaced. Identical lines get the same text,

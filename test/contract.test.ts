@@ -193,6 +193,15 @@ const CONTRACTS: Record<string, ServiceContract> = {
                     'upgradeAllowed', 'cutoff', 'cutoffFormatScore', 'minUpgradeFormatScore', 'items.quality.id', 'items.quality.name']
             },
             {
+                path: '/api/v3/history',
+                method: 'get',
+                fixture: 'test/fixtures/radarr/history.json',
+                fields: ['records.id', 'records.eventType', 'records.date', 'records.sourceTitle', 'records.movieId', 'records.downloadId',
+                    'records.quality.quality.name', 'records.data']
+            },
+            // The spec leaves the keys of `data` open, so only the capture can vouch for them.
+            { fixture: 'test/fixtures/radarr/history.json', fields: ['records.data.customFormatScore', 'records.data.indexer', 'records.data.guid', 'records.data.indexerId'] },
+            {
                 path: '/api/v3/blocklist',
                 method: 'get',
                 fixture: 'test/fixtures/radarr/blocklist.json',
@@ -300,6 +309,15 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 fields: ['id', 'seasonNumber', 'size', 'customFormats.name', 'customFormatScore']
             },
             { fixture: 'test/fixtures/sonarr/series-lookup.json', fields: ['title', 'tvdbId'] },
+            {
+                path: '/api/v3/history',
+                method: 'get',
+                fixture: 'test/fixtures/sonarr/history.json',
+                fields: ['records.id', 'records.eventType', 'records.date', 'records.sourceTitle', 'records.seriesId', 'records.downloadId',
+                    'records.quality.quality.name', 'records.data']
+            },
+            // The spec leaves the keys of `data` open, so only the capture can vouch for them.
+            { fixture: 'test/fixtures/sonarr/history.json', fields: ['records.data.customFormatScore', 'records.data.indexer', 'records.data.guid'] },
             {
                 path: '/api/v3/blocklist',
                 method: 'get',
