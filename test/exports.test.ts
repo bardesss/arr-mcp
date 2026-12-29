@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '..');
 const GENERATED = `src${sep}services${sep}generated`;
 
-// `file NAME` pairs that stay exported on purpose. Empty until a name has a reason.
-const ALLOWED = new Set<string>();
+// `file NAME` pairs that stay exported on purpose.
+const ALLOWED = new Set<string>([
+  // Imported by the fix for #821. Remove this entry once that is merged.
+  'src/core/errors.ts scrubUrls',
+]);
 
 function sources(dir: string): string[] {
   return readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
