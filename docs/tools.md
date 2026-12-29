@@ -391,7 +391,8 @@ nothing has arrived, and an unreadable store is `event-log` in `degraded`.
 A stored row differs from a service's own row in a few ways:
 
 - `at` is when arr-mcp received the event, because the payload has no timestamp.
-- `id` is arr-mcp's own row number.
+- `id` is arr-mcp's own row number, written `event-12`. It is not an id of the
+  service, so `retry_download` refuses it.
 - `externalIds` holds TMDB, TVDB and IMDb ids, or a Lidarr artist's MusicBrainz
   id as `mbid`. A re-added title gets a new `mediaId`, and these stay the same.
 - A Lidarr row's title is `Artist - Album`. Lidarr's download failure names only
@@ -3252,7 +3253,7 @@ service takes its own:
 | `action` | Service | `id` |
 | --- | --- | --- |
 | `retry` (default) | SABnzbd, NZBGet, Shelfmark | its `get_history` or `get_queue` row |
-| `mark_failed` | Radarr, Sonarr, Whisparr, Lidarr | the `id` of a `get_history` row, not its `mediaId` |
+| `mark_failed` | Radarr, Sonarr, Whisparr, Lidarr | the `id` of a row of the service's own `get_history`, not its `mediaId` and not a row from `source: "webhooks"` |
 | `recheck`, `reannounce` | Transmission, qBittorrent, Deluge | its `get_queue` row |
 
 An action the service does not have is refused with the one it has. `password`
@@ -3280,9 +3281,11 @@ The preview says:
 `remove_blocklist_item` takes the release off the blocklist again. A download
 already marked as failed is a no-op, unless it was grabbed again since.
 
-**Unverified live** (Radarr): `mark_failed`, written from its API spec and source.
+**Unverified live** (Radarr): sending `mark_failed`, and reading the Redownload
+Failed settings. Finding the grab is proven.
 
-**Unverified live** (Sonarr): `mark_failed`, season packs included, written from its API spec and source.
+**Unverified live** (Sonarr): sending `mark_failed`, and reading the Redownload
+Failed settings. Finding the grab is proven, season packs included.
 
 **Unverified live** (Lidarr): `mark_failed`, written from its API spec and source.
 

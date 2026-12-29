@@ -5,6 +5,7 @@ import type { AnyServiceConfig } from '../src/config/schema.ts';
 import { WriteAudit } from '../src/core/audit.ts';
 import { ConfirmTokens } from '../src/core/confirm.ts';
 import { permissionSourceFrom } from '../src/core/permissions.ts';
+import { WebhookEvents } from '../src/core/webhookEvents.ts';
 import { DelugeAdapter } from '../src/services/deluge.ts';
 import { LidarrAdapter } from '../src/services/lidarr.ts';
 import { QbittorrentAdapter } from '../src/services/qbittorrent.ts';
@@ -22,8 +23,9 @@ import { jsonResponse } from './helpers/serve.ts';
 
 /**
  * The actions of retry_download besides `retry`, through the real adapters
- * over a fake fetch. No exchange was captured: paths and bodies follow each
- * service's API spec and source (docs/writes.md lists them as unproven live).
+ * over a fake fetch. The captured Radarr, Sonarr and Lidarr history rows are real;
+ * no write was captured, so paths and bodies follow each service's API spec and source
+ * (docs/writes.md lists them as unproven live).
  */
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(`test/fixtures/${name}.json`, 'utf8'));
@@ -165,6 +167,41 @@ describe('retry_download, action mark_failed', () => {
         expect(h.posts().map(p => p.path)).toEqual(['/history/failed/105']);
     });
 
+    describe('on the captured history', () => {
+        const captured = (kind: 'radarr' | 'sonarr') => arr(kind, (fixture(`${kind}/history`) as { records: Row[] }).records, { config: ON });
+
+        it('resolves every row of a Sonarr season pack to one grab, covering all its episodes', async () => {
+            for (const id of ['1', '2', '3']) {
+                const preview = await captured('sonarr').call({ action: 'mark_failed', id });
+                expect(preview.structuredContent.target).toBe('sonarr:mark_failed/1');
+                expect(said(preview)).toContain('covers 3 episodes, and they fail together');
+            }
+        });
+
+        it('finds the grab behind a Sonarr import', async () => {
+            const preview = await captured('sonarr').call({ action: 'mark_failed', id: '6' });
+            expect(preview.structuredContent.target).toBe('sonarr:mark_failed/4');
+            expect(said(preview)).toContain('The imported file stays');
+            expect(said(preview)).not.toContain('fail together');
+        });
+
+        it('marks a Radarr grab', async () => {
+            const h = captured('radarr');
+            const preview = await h.call({ action: 'mark_failed', id: '1' });
+            expect(said(preview)).toContain('radarr then searches for a replacement');
+            await h.call({ action: 'mark_failed', id: '1', confirm: preview.structuredContent.confirm_token });
+            expect(h.posts().map(p => p.path)).toEqual(['/history/failed/1']);
+        });
+
+        it.each([
+            ['radarr', '2', 'an import whose grab is gone'],
+            ['radarr', '6', 'a deleted file, which has no download id'],
+            ['sonarr', '9', 'a deleted file, which has no download id']
+        ] as const)('refuses on %s row %s, %s', async (kind, id, _case) => {
+            await expect(captured(kind).call({ action: 'mark_failed', id })).rejects.toThrow(/no grab/);
+        });
+    });
+
     it('points to remove_queue_item when nothing was imported', async () => {
         const text = said(await arr('radarr', [movieRow(11, 'grabbed')], { config: ON }).call({ action: 'mark_failed', id: '11' }));
         expect(text).toContain('remove_queue_item');
@@ -183,11 +220,40 @@ describe('retry_download, action mark_failed', () => {
         expect((await h.call({ action: 'mark_failed', id: '12' })).structuredContent).toMatchObject({ noop: false, target: 'radarr:mark_failed/14' });
     });
 
-    it('finds an old event past the first page, and stops once it has it', async () => {
-        const rows = [...Array.from({ length: 1500 }, (_, i) => movieRow(5000 - i, 'movieFileRenamed', { downloadId: `other-${i}`, date: '2026-12-02T10:00:00Z' })), ...imported, ...Array.from({ length: 1500 }, (_, i) => movieRow(9 - i, 'grabbed', { downloadId: `old-${i}`, date: '2020-01-01T00:00:00Z' }))];
+    const unfiltered = (sent: Sent[]) => sent.filter(s => s.path === '/history' && !s.query.has('downloadId'));
+    /** Ids and dates fall together, each row a download of its own. */
+    const long = Array.from({ length: 12_000 }, (_, i) =>
+        movieRow(20_000 - i, 'grabbed', { downloadId: `D${20_000 - i}`, date: new Date(1_790_000_000_000 - i * 60_000).toISOString() })
+    );
+
+    it.each([['recent', 19_990, 1], ['far back', 11_111, 7], ['the oldest', 8_001, 7]])('finds a row that is %s in a long history in a few reads', async (_case, id, most) => {
+        const h = arr('radarr', long, { config: ON });
+        expect((await h.call({ action: 'mark_failed', id: String(id) })).structuredContent.target).toBe(`radarr:mark_failed/${id}`);
+        expect(unfiltered(h.sent).length).toBeLessThanOrEqual(most);
+    });
+
+    it('does not read a long history to the end for an id it never had', async () => {
+        const h = arr('radarr', long, { config: ON });
+        await expect(h.call({ action: 'mark_failed', id: '5' })).rejects.toThrow(/no history event/);
+        expect(unfiltered(h.sent).length).toBeLessThanOrEqual(7);
+    });
+
+    it.each([
+        ['came oldest first', [...long].reverse()],
+        ['has ids that do not follow its dates', long.map((r, i) => ({ ...r, id: long[(i * 7) % long.length]?.id ?? 0 }))]
+    ])('walks the whole history when it %s', async (_case, rows) => {
         const h = arr('radarr', rows, { config: ON });
-        expect((await h.call({ action: 'mark_failed', id: '11' })).structuredContent.target).toBe('radarr:mark_failed/11');
-        expect(h.sent.filter(s => s.path === '/history' && !s.query.has('downloadId'))).toHaveLength(2);
+        expect((await h.call({ action: 'mark_failed', id: '14321' })).structuredContent.target).toBe('radarr:mark_failed/14321');
+    });
+
+    it('refuses an id from the event log, and says where to read the right one', async () => {
+        const events = WebhookEvents.ephemeral();
+        events.record({ at: new Date().toISOString(), service: 'radarr', event: 'imported', title: 'x' } as never, 30);
+        const id = events.read({}).items[0]?.id ?? '';
+        expect(Number(id)).toBeNaN();
+        const h = arr('radarr', [movieRow(1, 'grabbed')], { config: ON });
+        await expect(h.call({ action: 'mark_failed', id })).rejects.toMatchObject({ kind: 'NotFound', remedy: expect.stringContaining('without `source`') });
+        expect(h.sent).toEqual([]);
     });
 
     it.each([

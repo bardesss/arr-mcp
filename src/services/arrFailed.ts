@@ -2,13 +2,14 @@ import { ServiceError } from '../core/errors.ts';
 import { fencer } from '../core/fence.ts';
 import type { ServiceHttp } from '../core/http.ts';
 import { instantOf } from '../core/instant.ts';
-import { pageIsNewestFirst, readArrPages } from './arrPaging.ts';
+import { STORED_EVENT_PREFIX } from '../core/webhookEvents.ts';
+import { ARR_PAGE_SIZE, pageIsNewestFirst, readArrPage, readArrPages } from './arrPaging.ts';
 import type { FailTarget } from './types.ts';
 
 /**
  * Marking a history event as failed: `POST /history/failed/{id}`, read in the
- * source of Radarr, Sonarr, Whisparr V2 and Lidarr (`FailedDownloadService`),
- * and not run against a live one.
+ * source of Radarr, Sonarr, Whisparr V2 and Lidarr (`FailedDownloadService`).
+ * The history reads ran against a live Radarr and Sonarr; the POST has not.
  *
  * It acts on the event's whole download: every `grabbed` record with the same
  * download id. The release goes on the blocklist, and
@@ -38,7 +39,7 @@ type RawEvent = {
 type RawClientConfig = { autoRedownloadFailed?: boolean; autoRedownloadFailedFromInteractiveSearch?: boolean };
 
 const SORT = 'sortKey=date&sortDirection=descending';
-/** Bigger than a listing's page: an old event is found by walking back to it, since no endpoint reads one event by id. */
+/** Bigger than a listing's page, for the walk through a history the page search cannot use. */
 const WALK_PAGE = 1000;
 
 /** `downloadFolderImported` on Radarr, Sonarr and Whisparr; Lidarr's are per track and per download. */
@@ -52,6 +53,11 @@ const INCLUDE: Readonly<Record<FailKind, string>> = {
 };
 
 export async function findArrFailTarget(http: ServiceHttp, service: string, kind: FailKind, id: string): Promise<FailTarget> {
+    if (id.startsWith(STORED_EVENT_PREFIX)) {
+        throw new ServiceError('NotFound', service, `"${id}" is a row of arr-mcp's event log, not one of its own history`, {
+            remedy: 'Take `id` from get_history without `source`, which reads the service\'s own history.'
+        });
+    }
     const event = await findEvent(http, id);
     if (event === undefined) {
         throw new ServiceError('NotFound', service, `no history event with id "${id}"`, {
@@ -85,16 +91,40 @@ export async function markArrFailed(http: ServiceHttp, historyId: number): Promi
     await http.post(`${http.apiRoot}/history/failed/${historyId}`, {}, true);
 }
 
-/** Newest first, so a recent event costs one page. Ids rise with time, so a page already below `id` ends the walk. */
+/**
+ * No endpoint reads one event by id. Ids rise with time and the pages come
+ * newest first, so a search over the pages reaches an old one in a few reads.
+ * Where a page is not in that order, or spans the id without holding it, every
+ * page is read until the id turns up.
+ */
 async function findEvent(http: ServiceHttp, id: string): Promise<RawEvent | undefined> {
     if (!/^[1-9]\d*$/.test(id)) return undefined;
     const wanted = Number(id);
-    const { records } = await readArrPages<RawEvent>(http, `${http.apiRoot}/history`, SORT, {
-        pageSize: WALK_PAGE,
-        stopWhen: page => page.some(r => r.id === wanted) || (pageIsNewestFirst(page) && page.every(r => (r.id ?? 0) < wanted))
-    });
-    return records.find(r => r.id === wanted);
+    const path = `${http.apiRoot}/history`;
+    const isWanted = (r: RawEvent): boolean => r.id === wanted;
+
+    const walk = async (): Promise<RawEvent | undefined> => {
+        const { records } = await readArrPages<RawEvent>(http, path, SORT, { pageSize: WALK_PAGE, stopWhen: page => page.some(isWanted) });
+        return records.find(isWanted);
+    };
+
+    let [low, high] = [1, 1];
+    for (let page = 1; low <= high; page = Math.floor((low + high) / 2)) {
+        const { records, totalRecords } = await readArrPage<RawEvent>(http, path, page, ARR_PAGE_SIZE, SORT);
+        const hit = records.find(isWanted);
+        if (hit !== undefined) return hit;
+        const [newestId, oldestId] = [records[0]?.id, records.at(-1)?.id];
+        if (totalRecords === undefined || newestId === undefined || oldestId === undefined || !idsFollowDates(records)) return walk();
+        if (page === 1) high = Math.ceil(totalRecords / ARR_PAGE_SIZE);
+        if (wanted > newestId) high = page - 1;
+        else if (wanted < oldestId) low = page + 1;
+        else return walk();
+    }
+    return undefined;
 }
+
+const idsFollowDates = (page: readonly RawEvent[]): boolean =>
+    pageIsNewestFirst(page) && page.every((r, i) => i === 0 || (r.id ?? 0) < (page[i - 1]?.id ?? 0));
 
 /** Every event of one download. A row of another one means the filter was ignored, and its grabs would be taken for this download's. */
 async function downloadEvents(http: ServiceHttp, service: string, kind: FailKind, downloadId: string): Promise<RawEvent[]> {

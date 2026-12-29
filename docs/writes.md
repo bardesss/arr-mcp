@@ -422,8 +422,8 @@ exercise. Where the tool has its own section, the same path carries an
 | `get_history` | `whisparr` | History rows, read through Sonarr's helper | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
 | `diagnose_media` | `whisparr` | The item's history behind the Cleanuparr and Reclaimerr checks | No Whisparr on the maintainer's stack; inherited from Sonarr's spec, not captured |
 | `retry_download` | `whisparr` | `mark_failed`, and the check for a replacement grab, which traces the download through Sonarr's helper | No Whisparr on the maintainer's stack; the first is written from its spec and source, the second inherited from Sonarr's spec, not captured |
-| `retry_download` | `radarr` | `mark_failed` | Never posted to a live Radarr; written from its spec and source |
-| `retry_download` | `sonarr` | `mark_failed`, season packs included | Never posted to a live Sonarr; written from its spec and source |
+| `retry_download` | `radarr` | Sending `mark_failed`, and reading the Redownload Failed settings for its preview | Never run against a live Radarr; written from its spec and source. The history reads behind the preview are proven |
+| `retry_download` | `sonarr` | Sending `mark_failed`, and reading the Redownload Failed settings for its preview | Never run against a live Sonarr; written from its spec and source. The history reads behind the preview are proven, season packs included |
 | `retry_download` | `lidarr` | `mark_failed`, and the check for a replacement grab | Never posted to a live Lidarr; written from its spec and source. The replacement check needs a failed download |
 | `retry_download` | `transmission` | `recheck` and `reannounce` | Not sent to the live Transmission; written from the RPC spec |
 | `retry_download` | `qbittorrent` | `recheck` and `reannounce` | No qBittorrent on the maintainer's stack; written from the WebUI API description |
