@@ -122,9 +122,17 @@ describe('what the fence scrubs and what it leaves', () => {
         expect(guidForText(`${guid} x`, 'radarr')).toBe(`<<untrusted:radarr.guid>>${guid} x<</>>`);
     });
 
-    it('stays fast on a long run of letters', () => {
+    it.each([
+        ['letters', 'a'.repeat(200_000)],
+        ['ampersands', `https://a.test/?q=${'& '.repeat(100_000)}`],
+        ['parameter names with no value', `https://a.test/?q=x ${'&abc'.repeat(50_000)}`],
+        ['one long parameter name', `https://a.test/?q=x &${'a'.repeat(200_000)}`],
+        ['parameters outside a query', '&a='.repeat(60_000)],
+        ['quoted values', `https://a.test/?q=${'="'.repeat(100_000)}`],
+        ['URLs', 'https://a.test/?q=x y '.repeat(10_000)]
+    ])('stays fast on a long run of %s', (_what, value) => {
         const started = performance.now();
-        scrubUrls('a'.repeat(200_000));
+        scrubUrls(value);
         expect(performance.now() - started).toBeLessThan(1000);
     });
 });
@@ -185,5 +193,53 @@ describe('a passkey in the path of a tracker URL (#832)', () => {
         const long = `${'x'.repeat(1950)} https://t.example.test/${PASSKEY}/announce`;
         const http = new ServiceHttp('radarr', base, apiKeyHeader('X-Api-Key', 'k'), (async () => jsonResponse([{ errorMessage: long }], 400)) as unknown as typeof fetch);
         expect(await messageOf(http.post('/api/v3/release', {}))).not.toContain(PASSKEY);
+    });
+});
+
+describe('a key after an escaped separator, a space or a quote (#839)', () => {
+    const API = 'https://indexer.example.test/api';
+
+    it.each([
+        ['&amp; in the path', `${BARE}&amp;r=${KEY} failed`, `${BARE} failed`],
+        ['%26 and %3D in the path', `${BARE}%26r%3D${KEY} failed`, `${BARE} failed`],
+        ['%26 and %3d in lower case, after another parameter', `${BARE}%26i%3d1%26r%3d${KEY} failed`, `${BARE} failed`],
+        ['a JSON-escaped & in the path', `${BARE}\\u0026r=${KEY} failed`, `${BARE} failed`],
+        ['an escaped question mark', `${API}%3Fapikey%3D${KEY} failed`, `${API} failed`],
+        // The words of the search stay: nothing tells them from the sentence after the URL.
+        ['a space in the query', `${API}?q=some title&apikey=${KEY} failed`, `${API} title failed`],
+        ['several spaces, and parameters on both sides', `${API}?t=search&q=a long title&cat=2000&apikey=${KEY} failed`, `${API} long title failed`],
+        ['a space and an escaped &', `${API}?q=some title&amp;apikey=${KEY} failed`, `${API} title failed`],
+        ['a space in a query with no question mark', `${BARE}&q=some title&r=${KEY} failed`, `${BARE} title failed`],
+        ['a quoted search', `${API}?q="some title"&apikey=${KEY} failed`, `${API} title" failed`],
+        ['a quoted key', `${API}?apikey="${KEY}" failed`, `${API} failed`],
+        ['a URL as the value of a lone parameter', `sent a=1&u=${API}?apikey=${KEY} failed`, `sent a=1&u=${API} failed`],
+        ['a URL as a value after a space', `${API}?q=some title&u=${BARE}?r=${KEY} failed`, `${API} title${BARE} failed`],
+        ['a quoted key after a space', `${API}?q=some title&apikey="${KEY}" failed`, `${API} title failed`]
+    ])('is cut with %s', (_what, value, shown) => {
+        expect(scrubUrls(value)).toBe(shown);
+    });
+
+    it('is gone from a Radarr queue errorMessage', async () => {
+        const record = { id: 1, title: 'x', status: 'warning', errorMessage: `Search ${API}?q=some title&apikey=${KEY} failed` };
+        const radarr = new RadarrAdapter(keyed, serving({ '/api/v3/queue': { page: 1, pageSize: 50, totalRecords: 1, records: [record] } }));
+        const shown = (await radarr.getQueue())[0]?.errorMessage;
+        expect(shown).toContain('failed');
+        expect(shown).not.toContain(KEY);
+    });
+
+    it.each([
+        [`${API}?i=1 was refused for Tom & Jerry, R&D and x = 2.`, `${API} was refused for Tom & Jerry, R&D and x = 2.`],
+        [`${API} was refused, set a=1&b=2`, `${API} was refused, set a=1&b=2`],
+        [`${API}?i=1 was refused\nset a=1&b=2`, `${API} was refused\nset a=1&b=2`],
+        [`"${API}?i=1" and "https://b.example.test/x" with a=1&b=2`, `"${API}" and "https://b.example.test/x" with a=1&b=2`],
+        ['smb://nas/Films/Tom%26Jerry/a.mkv', 'smb://nas/Films/Tom%26Jerry/a.mkv']
+    ])('keeps the text around the URL in %s', (value, shown) => {
+        expect(scrubUrls(value)).toBe(shown);
+    });
+
+    it('leaves a guid in each form whole', () => {
+        for (const guid of [`${BARE}&amp;r=${KEY}`, `${BARE}%26r%3D${KEY}`]) expect(guidForText(guid, 'radarr')).toBe(guid);
+        const spaced = `${API}?q=some title&apikey=${KEY}`;
+        expect(guidForText(spaced, 'radarr')).toBe(`<<untrusted:radarr.guid>>${spaced}<</>>`);
     });
 });
