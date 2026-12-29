@@ -128,6 +128,8 @@ describe('what the fence scrubs and what it leaves', () => {
         ['parameter names with no value', `https://a.test/?q=x ${'&abc'.repeat(50_000)}`],
         ['one long parameter name', `https://a.test/?q=x &${'a'.repeat(200_000)}`],
         ['parameters outside a query', '&a='.repeat(60_000)],
+        ['one long name after a URL with no query', `https://a.test/x y&${'a'.repeat(200_000)}=1`],
+        ['key words after a URL with no query', `https://a.test/x y&${'key'.repeat(60_000)}=1`],
         ['quoted values', `https://a.test/?q=${'="'.repeat(100_000)}`],
         ['URLs', 'https://a.test/?q=x y '.repeat(10_000)]
     ])('stays fast on a long run of %s', (_what, value) => {
@@ -221,6 +223,13 @@ describe('a key after an escaped separator, a space or a quote (#839)', () => {
     ])('is cut with %s', (_what, value, shown) => {
         expect(scrubUrls(value)).toBe(shown);
     });
+
+    it.each(['r', 'apikey', 'api_key', 'X-Plex-Token', 'accessToken', 'torrentpass', 'rsskey', 'authkey', 'passwd', 'client_secret'])(
+        'is cut after a space in the path when named %s',
+        name => {
+            expect(scrubUrls(`https://a.example.test/dl/Some Title?id=1&${name}=${KEY} failed`)).toBe('https://a.example.test/dl/Some Title failed');
+        }
+    );
 
     it('is gone from a Radarr queue errorMessage', async () => {
         const record = { id: 1, title: 'x', status: 'warning', errorMessage: `Search ${API}?q=some title&apikey=${KEY} failed` };

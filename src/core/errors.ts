@@ -110,11 +110,8 @@ const URL_CHARS = String.raw`(?:[^\s"<>]|(?<==)"[^\s"<>]*"?)`;
 const SEPARATOR = String.raw`(?:\?|&(?:amp;)?|%26(?:amp;)?|%3F|[\\/]u0026)`;
 const PARAM = String.raw`${SEPARATOR}[\w.-]+(?:=|%3D)`;
 
-/** A parameter that holds a key by its name. `r` is the key in a Newznab download link. */
-const KEY_PARAM = new RegExp(
-    `${SEPARATOR}(?:r|(?:\\w*[_-])?(?:api[_-]?key|auth[_-]?key|rss[_-]?key|passkey|key|token|pass|password|passwd|secret|auth))(?:=|%3D)`,
-    'i'
-);
+/** A parameter that holds a key by how its name ends: `apikey`, `X-Plex-Token`. `r` is the key in a Newznab download link. */
+const KEY_PARAM = new RegExp(`${SEPARATOR}(?:r|[\\w.-]*(?:key|token|pass|password|passwd|secret|auth))(?:=|%3D)`, 'i');
 
 /** Some indexers join parameters to the path with no `?`: `/getnzb/abc.nzb&i=1&r=<key>`. */
 const PATH_PARAMS = new RegExp(`${PARAM}.*$`, 'i');
