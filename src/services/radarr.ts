@@ -16,6 +16,7 @@ import {
     readQualityProfiles,
     readRootFolders,
     readTagNames,
+    createTag,
     readTags,
     tagLabels
 } from './arrAdd.ts';
@@ -253,6 +254,10 @@ export class RadarrAdapter
 
     async listTags(): Promise<Tag[]> {
         return readTags(this.http, this.id);
+    }
+
+    async createTag(label: string): Promise<Tag> {
+        return createTag(this.http, this.id, label);
     }
 
     async readProfileDiagnostics(): Promise<ProfileDiagnosticsData> {

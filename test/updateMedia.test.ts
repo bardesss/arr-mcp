@@ -5,6 +5,7 @@ import type { AnyServiceConfig, KeyedServiceConfig } from '../src/config/schema.
 import { WriteAudit } from '../src/core/audit.ts';
 import { ConfirmTokens } from '../src/core/confirm.ts';
 import { permissionSourceFrom } from '../src/core/permissions.ts';
+import { unfence } from '../src/core/fence.ts';
 import { RadarrAdapter } from '../src/services/radarr.ts';
 import { SonarrAdapter } from '../src/services/sonarr.ts';
 import type { ServiceAdapter } from '../src/services/types.ts';
@@ -51,7 +52,10 @@ const MOVIE = {
 
 const SERIES = { id: 7, title: 'Taboo', year: 2017, monitored: true, qualityProfileId: 4, tags: [], seriesType: 'standard' };
 
-function stack(resource: 'movie' | 'series' = 'movie', current: Record<string, unknown> = MOVIE) {
+type StackOptions = { tags?: { id: number; label: string }[]; editorStatus?: number; refuseLabel?: string };
+
+function stack(resource: 'movie' | 'series' = 'movie', current: Record<string, unknown> = MOVIE, opts: StackOptions = {}) {
+    let nextTagId = 50;
     const sent: { path: string; search: string; method: string; body: Record<string, unknown> | undefined }[] = [];
     const id = current.id as number;
 
@@ -67,10 +71,17 @@ function stack(resource: 'movie' | 'series' = 'movie', current: Record<string, u
 
         if (url.pathname === '/api/v3/qualityprofile') return jsonResponse(PROFILES);
         if (url.pathname === '/api/v3/rootfolder') return jsonResponse(FOLDERS);
-        if (url.pathname === '/api/v3/tag') return jsonResponse(TAGS);
+        // Not recorded: no tag has been created on a live instance. The spec answers a
+        // `TagResource`, and `TagService.Add` stores the label in lower case.
+        if (url.pathname === '/api/v3/tag' && method === 'POST') {
+            const { label } = JSON.parse(String(init?.body)) as { label: string };
+            if (label === opts.refuseLabel) return jsonResponse({ message: 'no' }, 500);
+            return jsonResponse({ id: nextTagId++, label: label.toLowerCase() }, 201);
+        }
+        if (url.pathname === '/api/v3/tag') return jsonResponse(opts.tags ?? TAGS);
         // Not recorded: the specs give the editor PUT a bare 200 with no schema, and the
         // code discards the body and reads the item back, so its shape is never read.
-        if (url.pathname === `/api/v3/${resource}/editor` && method === 'PUT') return jsonResponse([]);
+        if (url.pathname === `/api/v3/${resource}/editor` && method === 'PUT') return jsonResponse([], opts.editorStatus ?? 200);
         if (url.pathname === `/api/v3/${resource}/${id}` && method === 'GET') return jsonResponse(current);
         return jsonResponse({ message: 'not found' }, 404);
     }) as unknown as typeof fetch;
@@ -343,6 +354,140 @@ describe('update_media refusals', () => {
         await expect(h.call({ service: 'jellyfin', id: '15', monitored: false, dry_run: true })).rejects.toThrow(
             /cannot update media/i
         );
+    });
+});
+
+describe('update_media naming the current tags', () => {
+    const effects = async (current: Record<string, unknown>, tags: string[]) => {
+        const s = stack('movie', current);
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', tags });
+        return { text: unfence(structuredContent.effects.join(' ')), sent: s.sent };
+    };
+
+    it('names the current tags next to the new ones, without another request', async () => {
+        const { text, sent } = await effects({ ...MOVIE, tags: [1, 2] }, ['kids']);
+        expect(text).toBe('Sets the tags to kids, replacing the current ones: 4k, kids.');
+        expect(sent.map(x => x.path).sort()).toEqual(['/api/v3/movie/15', '/api/v3/tag']);
+    });
+
+    it('says so when the item has none', async () => {
+        const { text } = await effects(MOVIE, ['kids']);
+        expect(text).toBe('Sets the tags to kids. It has none now.');
+    });
+
+    it('names what clearing removes', async () => {
+        const { text } = await effects({ ...MOVIE, tags: [1, 2] }, []);
+        expect(text).toBe('Removes every tag: 4k, kids.');
+    });
+
+    it('gives the id of a current tag the instance does not list', async () => {
+        const { text } = await effects({ ...MOVIE, tags: [2, 9] }, ['4k']);
+        expect(text).toBe('Sets the tags to 4k, replacing the current ones: kids, tag id 9.');
+    });
+});
+
+describe('update_media creating tags', () => {
+    const radarr = (current: Record<string, unknown> = MOVIE, opts: StackOptions = {}) => {
+        const s = stack('movie', current, opts);
+        return { h: harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] }), sent: s.sent };
+    };
+    const writes = (sent: ReturnType<typeof stack>['sent']) =>
+        sent.filter(x => x.method !== 'GET').map(x => ({ call: `${x.method} ${x.path}`, body: x.body }));
+
+    it.each([
+        ['radarr', 'movie', MOVIE, 'movieIds', RadarrAdapter],
+        ['sonarr', 'series', SERIES, 'seriesIds', SonarrAdapter]
+    ] as const)('creates the tag on %s at the confirm, then sets it', async (service, resource, item, ids, Adapter) => {
+        const s = stack(resource, { ...item, tags: [2] });
+        const h = harness({ adapters: [new Adapter(keyed(7878), s.impl)] });
+        const args = { service, id: String(item.id), tags: ['kids', 'Anime-Dub'], create_tags: true };
+
+        const preview = await h.call(args);
+        expect(unfence(preview.structuredContent.effects.join(' '))).toBe(
+            `Creates the tag anime-dub on ${service}. Sets the tags to kids, anime-dub, replacing the current ones: kids.`
+        );
+        expect(preview.structuredContent.summary).toContain('Create the tag anime-dub, then change the tags of');
+        expect(writes(s.sent)).toEqual([]);
+
+        const done = await h.call({ ...args, confirm: preview.structuredContent.confirm_token });
+        expect(done.structuredContent.applied).toBe(true);
+        expect(writes(s.sent)).toEqual([
+            { call: 'POST /api/v3/tag', body: { label: 'anime-dub' } },
+            { call: `PUT /api/v3/${resource}/editor`, body: { [ids]: [item.id], tags: [2, 50], applyTags: 'replace', moveFiles: false } }
+        ]);
+    });
+
+    it.each([
+        ['radarr', 'movie', MOVIE, RadarrAdapter],
+        ['sonarr', 'series', SERIES, SonarrAdapter]
+    ] as const)('refuses a typo on %s with the option off', async (service, resource, item, Adapter) => {
+        const s = stack(resource, item);
+        const h = harness({ adapters: [new Adapter(keyed(7878), s.impl)] });
+        await expect(h.call({ service, id: String(item.id), tags: ['kidz'] })).rejects.toThrow(/no tag on \w+ matches "kidz"/);
+        expect(writes(s.sent)).toEqual([]);
+    });
+
+    it('creates a label that is only part of an existing one, instead of using that one', async () => {
+        const { h, sent } = radarr();
+        await apply(h, { service: 'radarr', id: '15', tags: ['kid'], create_tags: true });
+        expect(writes(sent)[0]).toEqual({ call: 'POST /api/v3/tag', body: { label: 'kid' } });
+    });
+
+    it('creates one tag for a label given twice, on an instance with no tags at all', async () => {
+        const { h, sent } = radarr(MOVIE, { tags: [] });
+        await apply(h, { service: 'radarr', id: '15', tags: ['New', ' new '], create_tags: true });
+        expect(writes(sent).map(w => w.call)).toEqual(['POST /api/v3/tag', 'PUT /api/v3/movie/editor']);
+    });
+
+    it('creates nothing when every tag exists', async () => {
+        const { h, sent } = radarr();
+        await apply(h, { service: 'radarr', id: '15', tags: ['KIDS'], create_tags: true });
+        expect(writes(sent).map(w => w.call)).toEqual(['PUT /api/v3/movie/editor']);
+    });
+
+    it('refuses a number, which is always an id', async () => {
+        const { h } = radarr();
+        await expect(h.call({ service: 'radarr', id: '15', tags: ['99'], create_tags: true })).rejects.toThrow(/no tag on radarr matches "99"/);
+    });
+
+    it('refuses a label the service would not take, before anything is created', async () => {
+        const { h, sent } = radarr();
+        await expect(h.call({ service: 'radarr', id: '15', tags: ['ok', 'my tag'], create_tags: true })).rejects.toThrow(/"my tag".*a-z, 0-9 and -/);
+        expect(writes(sent)).toEqual([]);
+    });
+
+    it('refuses create_tags without tags', async () => {
+        const { h } = radarr();
+        await expect(h.call({ service: 'radarr', id: '15', monitored: false, create_tags: true })).rejects.toThrow(/`create_tags` needs `tags`/);
+    });
+
+    it('says the tag was created when the update then fails', async () => {
+        const { h, sent } = radarr(MOVIE, { editorStatus: 500 });
+        await expect(apply(h, { service: 'radarr', id: '15', tags: ['new'], create_tags: true })).rejects.toMatchObject({
+            kind: 'UpstreamError',
+            status: 500,
+            message: expect.stringMatching(/HTTP 500 at \/api\/v3\/movie\/editor.*created the tag new.*still there.*may not have been changed/)
+        });
+        expect(writes(sent).map(w => w.call)).toEqual(['POST /api/v3/tag', 'PUT /api/v3/movie/editor']);
+    });
+
+    it('names the tags already created when a later one fails, and leaves the item alone', async () => {
+        const { h, sent } = radarr(MOVIE, { refuseLabel: 'two' });
+        await expect(apply(h, { service: 'radarr', id: '15', tags: ['one', 'two'], create_tags: true })).rejects.toThrow(
+            /HTTP 500 at \/api\/v3\/tag.*created the tag one\b/
+        );
+        expect(writes(sent).map(w => w.call)).toEqual(['POST /api/v3/tag', 'POST /api/v3/tag']);
+    });
+
+    it('reports a plain failure when no tag was created', async () => {
+        const { h } = radarr(MOVIE, { refuseLabel: 'one' });
+        await expect(apply(h, { service: 'radarr', id: '15', tags: ['one'], create_tags: true })).rejects.toThrow(/^radarr upstream error: HTTP 500 at \/api\/v3\/tag$/);
+    });
+
+    it('refuses an answer that carries no id', async () => {
+        const noId = (async () => jsonResponse({ label: 'one' }, 201)) as unknown as typeof fetch;
+        await expect(new RadarrAdapter(keyed(7878), noId).createTag('one')).rejects.toThrow(/without an id/);
     });
 });
 

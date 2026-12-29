@@ -125,6 +125,7 @@ describe('LidarrAdapter', () => {
         expect(own.sort()).toEqual([
             'addImportExclusion',
             'addMedia',
+            'createTag',
             'deleteMedia',
             'findBlocklistItem',
             'findImportExclusion',

@@ -3849,9 +3849,25 @@ records. Switching back restores only the artist's folder: Lidarr skips the
 move, and with it those paths, when the folder it moves from is not on disk. The
 preview says so.
 
-`tags` replaces the whole set rather than adding to it; `[]` clears it. An
-unknown label is refused, listing the ones that exist: nothing here creates a
-tag.
+`tags` replaces the whole set rather than adding to it; `[]` clears it. The
+preview names the current tags beside the new ones, and a tag the instance no
+longer lists by its id. An unknown label is refused, listing the ones that exist.
+
+`create_tags: true` creates the missing ones instead. The preview names each tag
+it would create, and nothing is created before the confirm. With it on, only an
+exact label or id counts as an existing tag, so `kid` is created beside `kids`
+rather than read as it. A new label takes `a-z`, `0-9` and `-`, which is
+Radarr's and Sonarr's own rule and is applied to Lidarr too, and all three store
+it in lower case. A number is always an id, so an unknown one is still refused.
+The tags are created first. When the change to the item then fails, the error
+names the tags that were created. They stay, and calling again uses them.
+Renaming or deleting a tag is left to the service's own settings.
+
+**Unverified live** (Radarr): creating a tag with `create_tags`.
+
+**Unverified live** (Sonarr): creating a tag with `create_tags`.
+
+**Unverified live** (Lidarr): creating a tag with `create_tags`.
 
 Safe tier. Every field is one the same tool sets back, and a move loses
 nothing: the undo is moving it back. A Lidarr metadata profile is the one
