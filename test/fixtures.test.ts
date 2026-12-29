@@ -114,7 +114,10 @@ const PLACEHOLDER_NAMES: Record<string, RegExp> = {
     indexer: /^(?:(?:Example )?Indexer(?: \d+)?(?: \(Prowlarr\))?|Direct Download)$/,
     indexername: /^Indexer \d+$/,
     host: /^(?:Client \d+|<host>|https?:\/\/[\w-]+\.example(?::\d+)?\/)$/,
-    servername: /^Server \d+$/
+    servername: /^Server \d+$/,
+    // The named ones belong to the throwaway server the Emby captures come from.
+    devicename: /^(?:Device \d+|setup-script|test-player)$/,
+    deviceid: /^(?:(?:fixture-)?device-\d+|0+\d+|arr-mcp-test-player-1|arr-mcp-setup-script)$/
 };
 
 /** Fields that name an indexer in a Prowlarr answer and mean something else in another service's. */
@@ -124,6 +127,9 @@ const PROWLARR_PLACEHOLDERS: Record<string, RegExp> = {
     infolink: /^https:\/\/indexer\.example\.test\/$/,
     url: /^https:\/\/indexer\.example\.test\/$/
 };
+
+/** An *arr's health answer: its messages can list indexers, download clients and library items by name. */
+const ARR_HEALTH = /(?:^|[\\/])(?:radarr|sonarr|lidarr|prowlarr|whisparr)[\\/]health\.json$/;
 
 /** What a setting of a Prowlarr indexer may hold as text: one that comes from the site's own definition can name the site. */
 const PLACEHOLDER_SETTING = /^(?:|\*+|\/api|Value|Definition|https:\/\/indexer\.example\.test\/)$/;
@@ -141,7 +147,8 @@ export function realNames(file: string, node: unknown, path = '$', out: string[]
     for (const [key, value] of Object.entries(node)) {
         const here = `${path}.${key}`;
         const name = key.replaceAll('_', '').toLowerCase();
-        const allowed = PLACEHOLDER_NAMES[name] ?? (prowlarr ? PROWLARR_PLACEHOLDERS[name] : undefined);
+        const message = name === 'message' && ARR_HEALTH.test(file) ? /^Health message \d+$/ : undefined;
+        const allowed = message ?? PLACEHOLDER_NAMES[name] ?? (prowlarr ? PROWLARR_PLACEHOLDERS[name] : undefined);
         const setting = prowlarr && key === 'value' && /\.fields\[\d+\]$/.test(path);
         if (typeof value === 'string') {
             if ((allowed !== undefined && !allowed.test(value)) || (setting && !PLACEHOLDER_SETTING.test(value))) out.push(`${file}: ${here}`);
@@ -282,6 +289,14 @@ describe('the guard itself', () => {
         expect(realNames(file, [{ name: 'Some Site', definitionName: 'Definition' }])).toHaveLength(1);
         expect(realNames(file, { data: { url: 'https://some.site/api?t=search' } })).toHaveLength(1);
         expect(realNames(file, [{ fields: [{ name: 'definitionFile', value: 'somesite' }] }])).toHaveLength(1);
+    });
+
+    it('flags a device that is not a placeholder, and the text of an *arr health message', () => {
+        expect(realNames('jellyfin/sessions.json', [{ DeviceName: 'my-phone', DeviceId: 'abc123' }])).toHaveLength(2);
+        expect(realNames('jellyfin/sessions.json', [{ DeviceName: 'Device 1', DeviceId: 'device-1' }])).toEqual([]);
+        expect(realNames('sonarr/health.json', [{ message: 'Indexers unavailable due to failures: Some Site' }])).toHaveLength(1);
+        expect(realNames('sonarr/health.json', [{ message: 'Health message 1' }])).toEqual([]);
+        expect(realNames('sonarr/command.json', [{ message: 'Completed' }])).toEqual([]);
     });
 
     it('passes placeholder names, and a sort name outside Prowlarr', () => {
