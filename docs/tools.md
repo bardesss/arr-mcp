@@ -808,6 +808,17 @@ the list drops any other type first, then notices, then warnings, then errors.
 `get_instance_options` takes optional `service` and `instance` (an id as `get_stack_health`'s `services`
 lists it); an `instance` that does not exist is refused with the ones that do.
 
+At `detail: "full"` each quality profile also carries its limits, which answer
+"why does it keep upgrading":
+
+| Field | Meaning |
+| --- | --- |
+| `upgradeAllowed` | Whether a file already on disk is ever replaced by a better one |
+| `cutoff` | The quality, or quality group, at which upgrades on quality stop. Without `upgradeAllowed` it changes nothing |
+| `minFormatScore` | A release with a lower custom format score is not grabbed |
+| `cutoffFormatScore` | The custom format score at which upgrades on score stop |
+| `minUpgradeFormatScore` | The least a score has to rise for an upgrade. Absent on Lidarr |
+
 It lists, per Radarr, Sonarr, Whisparr or Lidarr instance, the
 `qualityProfiles`, `rootFolders` and `tags` it actually has. Lidarr's metadata
 profiles are not listed here: `add_media` and `update_media` name them when one
@@ -1579,6 +1590,21 @@ stream, so a file with six English tracks reaches them as
 `eng/eng/eng/eng/eng/eng`, which reads as six languages. Repeats are collapsed
 and first-seen order kept, so the primary track stays first and `ger/eng` still
 means what it looks like. It does not give the number of streams.
+
+### Which custom formats a file matches
+
+At `detail: "full"`, a file from Radarr, Sonarr or Whisparr also carries
+`customFormats`, the names of the custom formats it matches, comma-joined, and
+`customFormatScore`, what they add up to in the item's quality profile. They sit
+on each episode row for a series and on the record itself for a film, by title
+as well as by `service` and `id`. By title a film costs one extra read, because
+Radarr's film list leaves the formats out.
+
+`customFormats` is absent when the file matches none, while a score of 0 is
+still reported. Both are absent when there is no file.
+
+`get_instance_options` at `detail: "full"` has the profile's side: the score a
+release needs, and the score upgrades stop at.
 
 On Sonarr and Whisparr it needs a second read of episode files; if that read
 fails, only this field is lost. Unlike the free text beside it, the value is not
