@@ -7,7 +7,7 @@ import { LIDARR_EXCLUSIONS, addExclusion, findExclusion, removeExclusion } from 
 import type { ImportExclusion } from './types.ts';
 import type { IndexInput } from '../core/resolver.ts';
 import type { SearchKind } from '../tools/mediaKind.ts';
-import { readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFolders, readTagNames, readTags, tagLabels } from './arrAdd.ts';
+import { createTag, readMetadataProfiles, readProfileNames, readQualityProfiles, readRootFolders, readTagNames, readTags, tagLabels } from './arrAdd.ts';
 import { findArrBlocklistEntry, readArrBlocklist, removeArrBlocklistItem } from './arrBlocklist.ts';
 import { awaitArrCommand, postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
@@ -836,6 +836,10 @@ export class LidarrAdapter
 
     async listTags(): Promise<Tag[]> {
         return readTags(this.http, this.id);
+    }
+
+    async createTag(label: string): Promise<Tag> {
+        return createTag(this.http, this.id, label);
     }
 
     async listMetadataProfiles(): Promise<QualityProfile[]> {

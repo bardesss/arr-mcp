@@ -222,6 +222,22 @@ export async function readTags(http: ServiceHttp, service: string): Promise<Tag[
 }
 
 /**
+ * The *arr stores the label in lower case and answers the existing tag when it
+ * already has one by that name (`TagService.Add`), so a tag made since the
+ * preview is reused rather than doubled.
+ */
+export async function createTag(http: ServiceHttp, service: string, label: string): Promise<Tag> {
+    const made = await http.post<{ id?: number; label?: string } | null>(`${http.apiRoot}/tag`, { label });
+    if (typeof made?.id !== 'number') {
+        throw new ServiceError('UpstreamError', service, `answered the new tag "${label}" without an id`, {
+            remedy: 'It may exist now: get_instance_options lists the tags.'
+        });
+    }
+    const stored = made.label ?? label;
+    return { id: made.id, label: stored, display: fenceText(stored, { service, field: 'label' }) };
+}
+
+/**
  * The single lookup both the preview and the write are built from. Returns the
  * service's own raw payload alongside the fenced summary, because the add has
  * to post the former back and the preview has to show the latter, and doing

@@ -18,6 +18,7 @@ import {
     readQualityProfiles,
     readRootFolders,
     readTagNames,
+    createTag,
     readTags,
     SONARR_ADD,
     tagLabels
@@ -300,6 +301,10 @@ export class SonarrAdapter
 
     async listTags(): Promise<Tag[]> {
         return readTags(this.http, this.id);
+    }
+
+    async createTag(label: string): Promise<Tag> {
+        return createTag(this.http, this.id, label);
     }
 
     async readProfileDiagnostics(): Promise<ProfileDiagnosticsData> {
