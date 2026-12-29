@@ -25,6 +25,7 @@ import {
     type RemoveQueueOptions,
     type SeedingState,
     type SeedLimitsCapable,
+    type TorrentCheckCapable,
     type ServiceAdapter,
     type SpeedLimit,
     type SpeedLimitCapable,
@@ -204,6 +205,7 @@ export class QbittorrentAdapter
         PauseCapable,
         SpeedLimitCapable,
         MagnetAddCapable,
+        TorrentCheckCapable,
         SeedLimitsCapable,
         TorrentEndpoint
 {
@@ -395,6 +397,14 @@ export class QbittorrentAdapter
         if (held.length === 0) return;
         await this.#verb(false, held.join('|'));
         return this.#unmark(held.join('|'), held.length);
+    }
+
+    async recheckTorrent(id: string): Promise<void> {
+        await this.#http.postForm(`${API}/torrents/recheck`, { hashes: this.#hash(id) }, true);
+    }
+
+    async reannounceTorrent(id: string): Promise<void> {
+        await this.#http.postForm(`${API}/torrents/reannounce`, { hashes: this.#hash(id) }, true);
     }
 
     /** After a resume that landed: a tag left behind is reported, not thrown,

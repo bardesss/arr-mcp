@@ -75,9 +75,9 @@ const project = (h: HistoryEntry, detail: DetailLevel): HistoryEntry => {
  * One history row as a line, led by its timestamp for the reason the calendar
  * is: this is a chronology, and the time is what a reader orders it by.
  *
- * `mediaId` rather than the row's own `id`: the row id addresses the history
- * record, which no tool takes, while `mediaId` is what `get_media_details` and
- * `trigger_search` want.
+ * `mediaId` rather than the row's own `id`: only `retry_download` takes the row
+ * id, from the structured result, while `mediaId` is what `get_media_details`
+ * and `trigger_search` want.
  */
 export function historyLine(entry: HistoryEntry): string {
     const facts: string[] = [entry.event === 'unknown' && entry.rawEvent !== undefined ? entry.rawEvent : entry.event];

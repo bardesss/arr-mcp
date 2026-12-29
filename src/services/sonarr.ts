@@ -26,6 +26,7 @@ import {
 import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfile } from './arrProfiles.ts';
 import { readArrHistory } from './arrHistory.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
+import { findArrFailTarget, markArrFailed } from './arrFailed.ts';
 import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import {
     listArrImportCandidates,
@@ -51,6 +52,7 @@ import {
     type CalendarEntry,
     type DiskSpaceCapable,
     type DownloadTrace,
+    type FailTarget,
     type DownloadTraceCapable,
     type HealthCheck,
     type HealthCheckCapable,
@@ -283,6 +285,14 @@ export class SonarrAdapter
 
     async grabRecorded(downloadId: string): Promise<boolean> {
         return arrGrabRecorded(this.http, this.id, downloadId);
+    }
+
+    async findFailTarget(id: string): Promise<FailTarget> {
+        return findArrFailTarget(this.http, this.id, 'series', id);
+    }
+
+    async markFailed(historyId: number): Promise<void> {
+        return markArrFailed(this.http, historyId);
     }
 
     /** Deletes the whole series. Sonarr has no per-episode delete on this path,

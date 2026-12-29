@@ -115,7 +115,7 @@ describe('LidarrAdapter', () => {
      * Listing the prototype covers every guard; sampling a few of them stays
      * green when someone adds the one that was not sampled.
      */
-    it('claims library reads, search, monitoring, queue, history and blocklist reads and removals, trigger_scan, the get_stack_health reads, the wanted list and calendar, indexer search and grab, adding, updating, deleting, retagging, import exclusions, download traces, indexer seed criteria, quality profile checks and fixes, and nothing else', () => {
+    it('claims library reads, search, monitoring, queue, history and blocklist reads and removals, trigger_scan, the get_stack_health reads, the wanted list and calendar, indexer search and grab, adding, updating, deleting, retagging, import exclusions, download traces, marking a grab as failed, indexer seed criteria, quality profile checks and fixes, and nothing else', () => {
         const a = adapter({});
         // The shared reads live on `ArrAdapterBase`, so walk up to it; `numericId` is its protected helper.
         const own = [LidarrAdapter.prototype, Object.getPrototypeOf(LidarrAdapter.prototype) as object].flatMap(proto =>
@@ -128,6 +128,7 @@ describe('LidarrAdapter', () => {
             'createTag',
             'deleteMedia',
             'findBlocklistItem',
+            'findFailTarget',
             'findImportExclusion',
             'findReleases',
             'getCalendar',
@@ -152,6 +153,7 @@ describe('LidarrAdapter', () => {
             'listRootFolders',
             'listTags',
             'lookupForAdd',
+            'markFailed',
             'previewRetag',
             'readBlocklist',
             'readForUpdate',

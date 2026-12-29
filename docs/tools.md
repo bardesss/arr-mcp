@@ -30,7 +30,7 @@ off until you turn them on; see [writes](writes.md).
 | `trigger_subtitle_search` | Go and find the subtitles this is missing, now |
 | `grab_release` | Not that one: grab this release from `get_releases` instead; on Shelfmark, the most-downloaded file unless you name one |
 | `set_monitoring` | Turn monitoring on or off: a whole series (by id or title), one season, specific episodes; on Lidarr, `level: "album"` for one album |
-| `retry_download` | Try this failed usenet download again, with its password if it needs one, or a failed or cancelled Shelfmark book |
+| `retry_download` | Try this failed usenet download or Shelfmark book again; mark a bad release that imported as failed; recheck a torrent or announce it again |
 | `pause_downloads` | Pause, resume or throttle a download client, or one item in its queue |
 | `remove_queue_item` | Get rid of this stuck or wrong download, or with `orphaned: true` list the import-blocked downloads the *arr matched to nothing in its library; on Grimmory, discard a file waiting in the Bookdrop |
 | `remove_blocklist_item` | Let this blocklisted release be grabbed again |
@@ -90,7 +90,7 @@ A write is listed only when one of these is configured, and a read too with `too
 | `grab_release` ✎ | Radarr, Sonarr, Whisparr, Lidarr, Transmission, qBittorrent, Deluge, Shelfmark |
 | `request_media` ✎ | Seerr |
 | `pause_downloads` ✎ | SABnzbd, NZBGet, Transmission, qBittorrent, Deluge |
-| `retry_download` ✎ | SABnzbd, NZBGet, Shelfmark |
+| `retry_download` ✎ | Radarr, Sonarr, Whisparr, Lidarr, SABnzbd, NZBGet, Transmission, qBittorrent, Deluge, Shelfmark |
 | `sync_database` ✎ | Profilarr |
 | `set_watched` ✎ | Jellyfin, Emby, Grimmory |
 | `fix_metadata` ✎ | Lidarr, Jellyfin, Emby, Plex, Grimmory |
@@ -391,7 +391,8 @@ nothing has arrived, and an unreadable store is `event-log` in `degraded`.
 A stored row differs from a service's own row in a few ways:
 
 - `at` is when arr-mcp received the event, because the payload has no timestamp.
-- `id` is arr-mcp's own row number.
+- `id` is arr-mcp's own row number, written `event-12`. It is not an id of the
+  service, so `retry_download` refuses it.
 - `externalIds` holds TMDB, TVDB and IMDb ids, or a Lidarr artist's MusicBrainz
   id as `mbid`. A re-added title gets a new `mediaId`, and these stay the same.
 - A Lidarr row's title is `Artist - Album`. Lidarr's download failure names only
@@ -3246,9 +3247,70 @@ one its queue holds back, or one at its stop ratio.
 
 ## `retry_download`
 
+For a download that went wrong. `action` says what to do about it, and each
+service takes its own:
+
+| `action` | Service | `id` |
+| --- | --- | --- |
+| `retry` (default) | SABnzbd, NZBGet, Shelfmark | its `get_history` or `get_queue` row |
+| `mark_failed` | Radarr, Sonarr, Whisparr, Lidarr | the `id` of a row of the service's own `get_history`, not its `mediaId` and not a row from `source: "webhooks"` |
+| `recheck`, `reannounce` | Transmission, qBittorrent, Deluge | its `get_queue` row |
+
+An action the service does not have is refused with the one it has. `password`
+goes with `retry` only.
+
+### `action: "mark_failed"`
+
+"That one imported, but it is a bad file." The *arr puts the release on its
+blocklist, which `remove_queue_item` can only do for a download still in the
+queue. Any history row of the download will do: the grab behind it is what gets
+marked, and a row with no grab behind it is refused.
+
+The preview says:
+
+- **Whether the *arr searches again.** That follows its Redownload Failed
+  setting, and for a release picked by hand also the separate setting for
+  interactive searches. The *arr offers no way to skip the search for one call.
+  When the settings cannot be read, the preview says it could not tell.
+- **What else fails with it.** A season pack is one download, so every episode
+  it covers is marked together, and the preview names the first ten. The same
+  goes for a Lidarr download with more than one album.
+- **What stays.** An imported file is not deleted, and a replacement has to be
+  an upgrade over it. The download client is not touched.
+
+`remove_blocklist_item` takes the release off the blocklist again. A download
+already marked as failed is a no-op, unless it was grabbed again since.
+
+**Unverified live** (Radarr): sending `mark_failed`, and reading the Redownload
+Failed settings. Finding the grab is proven.
+
+**Unverified live** (Sonarr): sending `mark_failed`, and reading the Redownload
+Failed settings. Finding the grab is proven, season packs included.
+
+**Unverified live** (Lidarr): `mark_failed`, written from its API spec and source.
+
+### `action: "recheck"` and `"reannounce"`
+
+`recheck` has the client read all of a torrent's data from disk and download any
+that are damaged or missing again. The torrent neither downloads nor seeds while
+that runs, and one already being checked is a no-op. `reannounce` asks the
+trackers for peers now rather than at the next interval; a tracker may limit how
+often it is asked. On a stopped torrent the preview says that nothing is
+downloaded, or no tracker asked, until it is resumed.
+
+The clients only answer that they took the request. `get_queue` shows how far a
+check is; whether a tracker answered is not reported.
+
+**Unverified live** (Transmission): `recheck` and `reannounce`, written from the RPC spec.
+
+**Unverified live** (qBittorrent): `recheck` and `reannounce`, written from the WebUI API description.
+
+**Unverified live** (Deluge): `recheck` and `reannounce`, written from its source.
+
+### `action: "retry"`
+
 "This download failed, try it again", on the usenet client that holds the files,
-SABnzbd or NZBGet, or on Shelfmark. `id` is the one on that client's `get_history`
-or `get_queue` row.
+SABnzbd or NZBGet, or on Shelfmark.
 
 **Unverified live** (Shelfmark): retrying a failed book or a Prowlarr row.
 
@@ -3281,7 +3343,7 @@ grabbed a replacement for the same media (the same episodes, or the same albums)
 it was imported. If so it warns that retrying may leave two copies, and does not refuse. An
 *arr that cannot be reached is named rather than treated as "no replacement".
 
-**Unverified live** (Whisparr): the replacement check, inherited from Sonarr's spec, not captured.
+**Unverified live** (Whisparr): `mark_failed`, and the replacement check, inherited from Sonarr's spec, not captured.
 (Lidarr): the download id read is proven on 3.1.6; the replacement check, which needs a
 failed download, is not.
 

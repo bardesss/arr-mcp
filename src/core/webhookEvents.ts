@@ -18,7 +18,13 @@ export const MAX_EVENT_ROWS = 50_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The row's own id is what a stored event gets for `id`. */
+/**
+ * Before the row number in a stored event's `id`. A bare number would read as
+ * one of the service's own history ids, and `retry_download` would mark the
+ * release of an unrelated event as failed.
+ */
+export const STORED_EVENT_PREFIX = 'event-';
+
 export type WebhookEntry = Omit<HistoryEntry, 'id'>;
 
 const SCHEMA = `
@@ -84,7 +90,7 @@ export class WebhookEvents {
             .prepare(`SELECT id, entry FROM webhook_events ${condition} ORDER BY at DESC, id DESC ${limit}`)
             .all(...args) as { id: number; entry: string }[];
 
-        return { total, items: rows.map(row => ({ ...(JSON.parse(row.entry) as WebhookEntry), id: String(row.id) })) };
+        return { total, items: rows.map(row => ({ ...(JSON.parse(row.entry) as WebhookEntry), id: `${STORED_EVENT_PREFIX}${row.id}` })) };
     }
 
     /** How many rows match per service, for `get_history`'s `counts`. */

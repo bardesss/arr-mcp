@@ -12,6 +12,12 @@ export const ARR_PAGE_SIZE = 200;
 
 type Page<Raw> = { records?: Raw[]; totalRecords?: number };
 
+/** One page of a paged Radarr/Sonarr endpoint. */
+export async function readArrPage<Raw>(http: ServiceHttp, path: string, page: number, pageSize: number, query = ''): Promise<ArrRead<Raw>> {
+    const body = await http.get<Page<Raw>>(`${path}?page=${page}&pageSize=${pageSize}${query === '' ? '' : `&${query}`}`);
+    return { records: body.records ?? [], totalRecords: body.totalRecords };
+}
+
 /** What one walk read, and the service's own count of the whole list. */
 export type ArrRead<Raw> = { records: Raw[]; totalRecords: number | undefined };
 
@@ -30,14 +36,13 @@ export async function readArrPages<Raw>(
     query?: string,
     opts: { pageSize?: number; stopWhen?: (page: Raw[], kept: number) => boolean } = {}
 ): Promise<ArrRead<Raw>> {
-    const extra = query === undefined || query === '' ? '' : `&${query}`;
     const pageSize = opts.pageSize ?? ARR_PAGE_SIZE;
     const records: Raw[] = [];
     let totalRecords: number | undefined;
 
     for (let page = 1; ; page++) {
-        const body = await http.get<Page<Raw>>(`${path}?page=${page}&pageSize=${pageSize}${extra}`);
-        const got = body.records ?? [];
+        const body = await readArrPage<Raw>(http, path, page, pageSize, query);
+        const got = body.records;
         records.push(...got);
         totalRecords = body.totalRecords;
         // An empty page ends it whatever the count says: a service that

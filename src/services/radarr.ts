@@ -24,6 +24,7 @@ import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfi
 import { readArrHistory } from './arrHistory.ts';
 import { compareVersions, parseVersion } from './versions.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
+import { findArrFailTarget, markArrFailed } from './arrFailed.ts';
 import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import { listArrImportCandidates, runArrManualImport } from './arrManualImport.ts';
 import { readArrForUpdate, updateArrMedia } from './arrUpdate.ts';
@@ -43,6 +44,7 @@ import {
     type CalendarEntry,
     type DiskSpaceCapable,
     type DownloadTrace,
+    type FailTarget,
     type DownloadTraceCapable,
     type FilePathCapable,
     type HealthCheckCapable,
@@ -239,6 +241,14 @@ export class RadarrAdapter
 
     async grabRecorded(downloadId: string): Promise<boolean> {
         return arrGrabRecorded(this.http, this.id, downloadId);
+    }
+
+    async findFailTarget(id: string): Promise<FailTarget> {
+        return findArrFailTarget(this.http, this.id, 'movie', id);
+    }
+
+    async markFailed(historyId: number): Promise<void> {
+        return markArrFailed(this.http, historyId);
     }
 
     async deleteMedia(id: string, opts: DeleteMediaOptions): Promise<void> {
