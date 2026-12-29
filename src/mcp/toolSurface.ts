@@ -59,7 +59,7 @@ export const TOOL_SERVICES: Readonly<Record<string, readonly ServiceId[]>> = {
     blocklist_media: ['seerr', 'radarr', 'sonarr', 'lidarr'],
     request_media: ['seerr'],
     pause_downloads: DOWNLOAD_CLIENTS,
-    retry_download: ['sabnzbd', 'nzbget', 'shelfmark'],
+    retry_download: ['sabnzbd', 'nzbget', 'shelfmark', 'radarr', 'sonarr', 'whisparr', 'lidarr', 'transmission', 'qbittorrent', 'deluge'],
     get_playback: ['jellyfin', 'emby', 'plex'],
     set_watched: ['jellyfin', 'emby', 'grimmory'],
     get_metadata_issues: ['jellyfin', 'emby', 'plex', 'grimmory'],

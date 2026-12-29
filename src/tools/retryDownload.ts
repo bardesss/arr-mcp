@@ -1,8 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
+import { VALUES_KEY } from '../config/schema.ts';
+import { ServiceError } from '../core/errors.ts';
 import {
     hasDownloadTrace,
+    hasMarkFailed,
     hasRetry,
+    hasTorrentCheck,
     NZBGET_POST_HOLDS,
     RESUME_HELD_QUEUE,
     sabWaits,
@@ -16,6 +20,7 @@ import {
 } from '../services/types.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
 import { targetInput, serviceTarget } from './serviceTarget.ts';
+import { appliedRetryAction, applyRetryAction, hasRetryAction, planMarkFailed, planTorrentAction, RETRY_ACTIONS, wrongAction } from './retryActions.ts';
 
 /**
  * "The download failed, try it again", on the usenet client itself, which is
@@ -27,11 +32,13 @@ import { targetInput, serviceTarget } from './serviceTarget.ts';
  * changed state in between is refused by the adapter rather than sent a verb
  * the preview never showed. The password rides only in `args.password`, which
  * the audit log scrubs; it never reaches the summary, effects or result.
+ *
+ * The other actions are in `retryActions.ts`.
  */
 
 const TARGET = serviceTarget({
-    services: ['sabnzbd', 'nzbget', 'shelfmark'],
-    can: hasRetry,
+    services: ['sabnzbd', 'nzbget', 'shelfmark', 'radarr', 'sonarr', 'whisparr', 'lidarr', 'transmission', 'qbittorrent', 'deluge'],
+    can: hasRetryAction,
     cannot: 'cannot retry a download'
 });
 
@@ -183,7 +190,17 @@ const describeOutcome = (outcome: Pick<RetryOutcome, 'id' | 'state' | 'status' |
 
 const RetryDownloadInput = z.object({
     ...targetInput(TARGET),
-    id: z.string().min(1).describe("the id on that client's get_history or get_queue row"),
+    action: z
+        .enum(RETRY_ACTIONS)
+        .meta({
+            [VALUES_KEY]: {
+                mark_failed: ['radarr', 'sonarr', 'whisparr', 'lidarr'],
+                recheck: ['transmission', 'qbittorrent', 'deluge'],
+                reannounce: ['transmission', 'qbittorrent', 'deluge']
+            }
+        })
+        .default('retry'),
+    id: z.string().min(1).describe("from that service's get_history or get_queue row"),
     password: z.string().min(1).optional().describe('the archive password, from the site the NZB came from')
 });
 
@@ -197,7 +214,7 @@ export function registerRetryDownload(server: McpServer, context: WriteContext, 
         name: 'retry_download',
         title: 'Retry a failed download',
         description:
-            'Retries {{or: sabnzbd|nzbget=one failed download on the usenet client that holds the files; shelfmark=a failed or cancelled book on Shelfmark, which queues it again if Shelfmark says it can}}. It picks what to send from the job itself[[sabnzbd: : a SABnzbd job paused for a password is unlocked, a failed one is retried]][[nzbget: ; an NZBGet download with missing articles fetches them again, and one that only failed to unpack is post-processed again]]. Give `password` when the failure was an encrypted archive; it comes from the site the NZB came from and is never shown back. Take `id` from the get_history or get_queue row. The preview checks whether an *arr already grabbed a replacement, since retrying then can leave two copies. If no *arr imports the result, import_download does. Safe tier. Previews first; confirm to apply it.',
+            'For a download that went wrong. [[sabnzbd|nzbget|shelfmark: retry runs {{or: sabnzbd|nzbget=a failed usenet download; shelfmark=a failed or cancelled Shelfmark book}} again. ]][[sabnzbd|nzbget: Give `password` for an encrypted archive; it is never shown back. The preview says if an *arr already grabbed a replacement, since retrying then can leave two copies. ]][[radarr|sonarr|whisparr|lidarr: mark_failed blocklists the bad release behind a get_history row; the preview says whether the *arr searches again and what else that download covers. For one still in the queue use remove_queue_item. ]][[transmission|qbittorrent|deluge: recheck verifies a torrent\'s data and fetches what is damaged; reannounce asks its trackers for peers. ]]Safe tier. Previews first; confirm to apply it.',
         inputSchema: RetryDownloadInput,
         // The resolved instance id, not the bare type: permissions are
         // granted per instance.
@@ -205,7 +222,16 @@ export function registerRetryDownload(server: McpServer, context: WriteContext, 
         operation: 'retry_download',
         tier: 'safe',
 
-        async plan({ service, instance, id, password }, adapter): Promise<WritePlan> {
+        async plan({ service, instance, action, id, password }, adapter): Promise<WritePlan> {
+            if (action !== 'retry' && password !== undefined) {
+                throw new ServiceError('NotFound', adapter.id, `\`password\` does nothing with action "${action}"`, { remedy: 'Leave out `password`.' });
+            }
+            if (action === 'mark_failed' && hasMarkFailed(adapter)) return planMarkFailed(adapter, { service, instance, id });
+            if ((action === 'recheck' || action === 'reannounce') && hasTorrentCheck(adapter)) {
+                return planTorrentAction(adapter, action, { service, instance, id });
+            }
+            if (action !== 'retry' || !hasRetry(adapter)) throw wrongAction(adapter, action);
+
             const target = await adapter.findRetryTarget(id, { hasPassword: password !== undefined });
 
             const effects = [METHOD_TEXT[target.method](adapter.id), describeTarget(target, adapter.id)];
@@ -239,7 +265,9 @@ export function registerRetryDownload(server: McpServer, context: WriteContext, 
             return plan;
         },
 
-        async apply(plan, { id, password }, adapter) {
+        async apply(plan, { action, id, password }, adapter) {
+            if (action !== 'retry') return applyRetryAction(adapter, action, id, plan);
+            if (!hasRetry(adapter)) throw wrongAction(adapter, action);
             const outcome = await adapter.runRetry(id, {
                 method: plan.args?.method as RetryMethod,
                 ...(password === undefined ? {} : { password })
@@ -267,6 +295,7 @@ export function registerRetryDownload(server: McpServer, context: WriteContext, 
         },
 
         applied(result, plan) {
+            if (plan.args?.action !== undefined) return appliedRetryAction(plan);
             const r = result as Pick<RetryOutcome, 'id' | 'state' | 'status' | 'stage' | 'event'> &
                 Partial<Record<HoldFlag, true>> & {
                     service: string;

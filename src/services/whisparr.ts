@@ -26,6 +26,7 @@ import { readArrProfileDiagnostics, readArrQualityProfile, updateArrQualityProfi
 import { postArrCommand, readArrCommands, refreshArrItem, renameArrItem } from './arrCommands.ts';
 import { readArrHistory } from './arrHistory.ts';
 import { arrGrabRecorded, traceArrDownload } from './arrDownloadTrace.ts';
+import { findArrFailTarget, markArrFailed } from './arrFailed.ts';
 import { findArrReleases, grabArrRelease } from './arrRelease.ts';
 import { arrRecentLogs, arrStartLibraryScan, arrVersion } from './arrSystem.ts';
 import {
@@ -42,6 +43,7 @@ import {
     type CommandStatus,
     type CommandStatusCapable,
     type DownloadTrace,
+    type FailTarget,
     type DownloadTraceCapable,
     type HistoryCapable,
     type HistoryEntry,
@@ -255,6 +257,14 @@ export class WhisparrAdapter
 
     async grabRecorded(downloadId: string): Promise<boolean> {
         return arrGrabRecorded(this.http, this.id, downloadId);
+    }
+
+    async findFailTarget(id: string): Promise<FailTarget> {
+        return findArrFailTarget(this.http, this.id, 'site', id);
+    }
+
+    async markFailed(historyId: number): Promise<void> {
+        return markArrFailed(this.http, historyId);
     }
 
     /** Deletes the whole site. Sonarr's `series` resource: Whisparr keeps the noun. */

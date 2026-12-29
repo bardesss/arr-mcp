@@ -469,7 +469,6 @@ describe('the advertised tool surface', () => {
             'pause_downloads',
             'request_media',
             'respond_to_request',
-            'retry_download',
             'set_monitoring',
             'set_watched',
             'sync_database',
@@ -478,7 +477,7 @@ describe('the advertised tool surface', () => {
         ];
         expect(TOOL_NAMES.filter(n => !listed.includes(n)).sort()).toEqual(left);
         expect(listed).toContain('get_subtitles');
-        expect(listed).toHaveLength(TOOL_NAMES.length - 14);
+        expect(listed).toHaveLength(TOOL_NAMES.length - 13);
     });
 
     it('advertises no book field on update_media without grimmory', async () => {

@@ -26,7 +26,7 @@ const capabilities = (adapter: unknown): string[] =>
 
 const radarr = [
     'hasBlocklist', 'hasCalendar', 'hasCommandStatus', 'hasDiskSpace', 'hasDownloadTrace', 'hasFilePaths', 'hasHealthChecks',
-    'hasHistory', 'hasImportExclusions', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan', 'hasLogs', 'hasManualImport',
+    'hasHistory', 'hasImportExclusions', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan', 'hasLogs', 'hasManualImport', 'hasMarkFailed',
     'hasMediaAdd', 'hasMediaDelete', 'hasMediaDetails', 'hasMediaUpdate', 'hasProfileDiagnostics', 'hasProfileFix', 'hasQueue',
     'hasQueueRemove', 'hasReleaseGrab', 'hasReleaseSearch', 'hasScanState', 'hasSearch', 'hasSearchTrigger',
     'hasSeedCriteria', 'hasWanted'
@@ -38,7 +38,7 @@ describe('*arr adapter capabilities', () => {
         ['sonarr', () => new SonarrAdapter(cfg), [...radarr, 'hasEpisodeFiles', 'hasEpisodeRemap', 'hasMonitoring'].sort()],
         ['whisparr', () => new WhisparrAdapter(cfg), [
             'hasBlocklist', 'hasCalendar', 'hasCommandStatus', 'hasDiskSpace', 'hasDownloadTrace', 'hasEpisodeFiles',
-            'hasHealthChecks', 'hasHistory', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan', 'hasLogs',
+            'hasHealthChecks', 'hasHistory', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan', 'hasLogs', 'hasMarkFailed',
             'hasMediaAdd', 'hasMediaDelete', 'hasMediaDetails', 'hasMonitoring', 'hasProfileDiagnostics', 'hasProfileFix', 'hasQueue',
             'hasQueueRemove', 'hasReleaseGrab', 'hasReleaseSearch', 'hasScanState', 'hasSearch', 'hasSearchTrigger',
             'hasSeedCriteria'
@@ -46,7 +46,7 @@ describe('*arr adapter capabilities', () => {
         ['lidarr', () => new LidarrAdapter(cfg), [
             'hasArtistMonitor', 'hasBlocklist', 'hasCalendar', 'hasCommandStatus', 'hasDiskSpace', 'hasDownloadTrace',
             'hasHealthChecks', 'hasHistory', 'hasImportExclusions', 'hasLibrary', 'hasLibraryMaintenance', 'hasLibraryScan',
-            'hasLogs', 'hasManualImport', 'hasMediaAdd', 'hasMediaDelete', 'hasMediaDetails', 'hasMediaUpdate', 'hasMetadataProfiles',
+            'hasLogs', 'hasManualImport', 'hasMarkFailed', 'hasMediaAdd', 'hasMediaDelete', 'hasMediaDetails', 'hasMediaUpdate', 'hasMetadataProfiles',
             'hasMonitorState', 'hasMonitoring', 'hasProfileDiagnostics', 'hasProfileFix', 'hasQueue', 'hasQueueRemove', 'hasReleaseGrab',
             'hasReleaseSearch', 'hasScanState', 'hasSearch', 'hasSearchTrigger', 'hasSeedCriteria', 'hasTagRepair', 'hasWanted'
         ]]
