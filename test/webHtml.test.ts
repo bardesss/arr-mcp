@@ -363,6 +363,28 @@ describe('the client script', () => {
     });
 });
 
+describe('the add dialog', () => {
+    it('leaves a field the picked service does not have out of the form', () => {
+        const only = (types: string) => ({ hidden: false, dataset: { only: types }, input: { disabled: false } });
+        const [key, username] = [only('radarr'), only('qbittorrent')];
+        const fields = [key, username].map(f => Object.assign(f, { querySelectorAll: () => [f.input] }));
+        const picker = { value: 'qbittorrent', change: () => {}, addEventListener: (_: string, fn: () => void) => (picker.change = fn) };
+        const dialog = { open: false, querySelector: () => null, querySelectorAll: () => fields };
+        const document = {
+            addEventListener: () => {},
+            getElementById: (id: string) => ({ 'add-service': dialog, 'add.type': picker })[id] ?? null,
+            querySelector: () => null,
+            querySelectorAll: () => []
+        };
+        new Function('document', JS)(document);
+        expect([key!.input.disabled, username!.input.disabled]).toEqual([true, false]);
+
+        picker.value = 'radarr';
+        picker.change();
+        expect([key!.input.disabled, username!.input.disabled]).toEqual([false, true]);
+    });
+});
+
 /**
  * The reload a running scan asks for, run against a stand-in document: just
  * enough of one for the script's top level, with timers run by hand.

@@ -631,9 +631,12 @@ if (addService) {
 
   const picker = document.getElementById('add.type');
   if (picker) {
+    // Disabled as well as hidden: a hidden field is still posted, and one that
+    // fails its pattern stops the form with no message the reader can see.
     const follow = () => {
       for (const el of addService.querySelectorAll('[data-only]')) {
         el.hidden = !el.dataset.only.split(' ').includes(picker.value);
+        for (const input of el.querySelectorAll('input')) input.disabled = el.hidden;
       }
     };
     picker.addEventListener('change', follow);

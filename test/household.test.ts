@@ -115,6 +115,39 @@ describe('household plays: what was played', () => {
     });
 });
 
+describe('household plays: a play that may be this title under ids it does not share', () => {
+    const onlyTvdb = { tmdb_id: null, imdb_id: null, tvdb_id: 5000 };
+
+    it('does not judge a film whose namesake was played under other ids', async () => {
+        const plays = await read({ rows: [movie(onlyTvdb)] });
+        expect(plays.of(film())).toBeUndefined();
+        expect(plays.canJudge(film())).toBe(false);
+        expect(householdSentence('Some Film', film(), plays)).toBeUndefined();
+    });
+
+    it('does not judge a series whose namesake was played under other ids', async () => {
+        const plays = await read({ rows: [episode(1, { show_tmdb_id: null })] });
+        expect(plays.canJudge(show({ ids: { tmdb: 1399 } }))).toBe(false);
+    });
+
+    it('still judges every other title, so one odd row does not empty the list', async () => {
+        const plays = await read({ rows: [movie(onlyTvdb)] });
+        expect(plays.canJudge(film({ title: 'Other', ids: { tmdb: 1 } }))).toBe(true);
+    });
+
+    it('tells a remake apart by a shared id source or by its year', async () => {
+        expect((await read({ rows: [movie()] })).canJudge(film({ ids: { tmdb: 1 } }))).toBe(true);
+        expect((await read({ rows: [movie(onlyTvdb)] })).canJudge(film({ year: 1990 }))).toBe(true);
+    });
+
+    it('does not judge on title alone when either year is missing', async () => {
+        const bare = { tmdb_id: null, imdb_id: null };
+        expect((await read({ rows: [movie({ ...bare, year: null })] })).canJudge(film())).toBe(false);
+        const { year: _, ...yearless } = film();
+        expect((await read({ rows: [movie(bare)] })).canJudge(yearless)).toBe(false);
+    });
+});
+
 describe('household plays: how far back, and failures', () => {
     it('finds the oldest play in few reads, and reads it once', async () => {
         const { plays, seen } = household({ rows: [movie()] });

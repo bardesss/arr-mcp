@@ -131,7 +131,8 @@ const present = <T extends object>(fields: T): { [K in keyof T]?: Exclude<T[K], 
  * The player reports `PlayMethod` at its next check-in, so it can still say
  * DirectPlay while a transcode it just asked for is running (seen live on
  * Jellyfin 12.4.0). Jellyfin clears `TranscodingInfo` itself when a player
- * reports direct play, so where it is present it is the newer of the two. A
+ * reports direct play, so where it is present it is the newer of the two. The
+ * same goes for DirectStream while a track is marked as converted. A
  * track with no index on the session is left out rather than guessed: a film
  * with two audio tracks would otherwise blame the wrong codec.
  */
@@ -140,7 +141,8 @@ function streamOf(session: RawSession): PlaybackStream | undefined {
     if (reported === undefined) return undefined;
     const info = session.TranscodingInfo ?? undefined;
     const remuxed = info?.IsVideoDirect === true && info.IsAudioDirect === true;
-    const method = reported !== 'direct_play' || info === undefined ? reported : remuxed ? 'direct_stream' : 'transcode';
+    const converted = info?.IsVideoDirect === false || info?.IsAudioDirect === false;
+    const method = converted ? 'transcode' : reported !== 'direct_play' || info === undefined ? reported : remuxed ? 'direct_stream' : 'transcode';
 
     const tracks = session.NowPlayingItem?.MediaStreams ?? [];
     const codecAt = (type: string, index: number | null | undefined) =>
