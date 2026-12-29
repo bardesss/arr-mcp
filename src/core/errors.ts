@@ -103,11 +103,29 @@ function safeHost(url: string): string {
     }
 }
 
-/** The scheme is bounded: open-ended, a long run of letters takes quadratic time. */
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s"<>]+/gi;
+/** A URL up to a space or quote, but through a quoted value (`apikey="<key>"`). */
+const URL_CHARS = String.raw`(?:[^\s"<>]|(?<==)"[^\s"<>]*"?)`;
+
+/** `?` or `&`, also as HTML, a percent-encoded URL or JSON escape them. */
+const SEPARATOR = String.raw`(?:\?|&(?:amp;)?|%26(?:amp;)?|%3F|[\\/]u0026)`;
+const PARAM = String.raw`${SEPARATOR}[\w.-]+(?:=|%3D)`;
+
+/** A parameter that holds a key by how its name ends: `apikey`, `X-Plex-Token`. `r` is the key in a Newznab download link. */
+const KEY_PARAM = new RegExp(`${SEPARATOR}(?:r|[\\w.-]*(?:key|token|pass|password|passwd|secret|auth))(?:=|%3D)`, 'i');
 
 /** Some indexers join parameters to the path with no `?`: `/getnzb/abc.nzb&i=1&r=<key>`. */
-const PATH_PARAMS = /&[\w.-]+=.*$/;
+const PATH_PARAMS = new RegExp(`${PARAM}.*$`, 'i');
+
+const HAS_PARAMS = new RegExp(`\\?|${PARAM}`, 'i');
+
+/** Bounded: open-ended, a long run of letters takes quadratic time. */
+const SCHEME = '[a-z][a-z0-9+.-]{0,30}://';
+
+/** A URL, a parameter on its own, or a line end. A parameter stops at a URL in its value, which is then cut as one. */
+const URL_OR_PARAM = new RegExp(
+    `(?<url>${SCHEME}${URL_CHARS}+)|(?<param>${PARAM}(?:(?!${SCHEME})${URL_CHARS})*)|\\n`,
+    'gi'
+);
 
 /** A tracker's announce or scrape URL. Private trackers put the passkey in its path, before or after that word. */
 const TRACKER_URL = /^((?:https?|udp):\/\/[^/]+)\/(?:.*\/)?((?:announce|scrape)(?:\.[a-z]{2,4})?)(?![\w-]).*$/i;
@@ -117,9 +135,22 @@ const TRACKER_URL = /^((?:https?|udp):\/\/[^/]+)\/(?:.*\/)?((?:announce|scrape)(
  * URL when it refuses one with userinfo, and a query string can carry an api key.
  * A tracker URL keeps only its host and the announce or scrape word (#832).
  * A URL with nothing to cut is left as written, since parsing re-encodes a path.
+ *
+ * A raw space in a query ends the URL early (`?q=some title&apikey=<key>`), so
+ * parameters later on that line go too (#839). The words between them stay:
+ * nothing tells the rest of a search from the sentence that follows. After a
+ * URL with no parameters of its own, a space may sit in its path
+ * (`/Some Title.nzb?r=<key>`), so parameters go only when one is named as a key.
  */
 export function scrubUrls(text: string): string {
-    return text.replace(URL_IN_TEXT, match => withoutQuery(match).replace(TRACKER_URL, '$1/$2'));
+    let afterUrl = false;
+    let inQuery = false;
+    return text.replace(URL_OR_PARAM, (match: string, url?: string, param?: string) => {
+        if (param !== undefined) return inQuery || (afterUrl && KEY_PARAM.test(param)) ? '' : match;
+        afterUrl = url !== undefined;
+        inQuery = url !== undefined && HAS_PARAMS.test(url);
+        return url === undefined ? match : withoutQuery(url).replace(TRACKER_URL, '$1/$2');
+    });
 }
 
 function withoutQuery(url: string): string {
