@@ -3,6 +3,6 @@
     "source": "DownloadClientRemovesCompletedDownloadsCheck",
     "type": "warning",
     "message": "Health message 1",
-    "wikiUrl": "https://wiki.servarr.com/radarr/system#download-client-removes-completed-downloads"
+    "wikiUrl": "https://wiki.servarr.com/radarr/system#health-message-1"
   }
 ]

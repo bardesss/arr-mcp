@@ -148,7 +148,8 @@ export function realNames(file: string, node: unknown, path = '$', out: string[]
         const here = `${path}.${key}`;
         const name = key.replaceAll('_', '').toLowerCase();
         const message = name === 'message' && ARR_HEALTH.test(file) ? /^Health message \d+$/ : undefined;
-        const allowed = message ?? PLACEHOLDER_NAMES[name] ?? (prowlarr ? PROWLARR_PLACEHOLDERS[name] : undefined);
+        const anchor = name === 'wikiurl' && ARR_HEALTH.test(file) ? /#health-message-\d+$/ : undefined;
+        const allowed = message ?? anchor ?? PLACEHOLDER_NAMES[name] ?? (prowlarr ? PROWLARR_PLACEHOLDERS[name] : undefined);
         const setting = prowlarr && key === 'value' && /\.fields\[\d+\]$/.test(path);
         if (typeof value === 'string') {
             if ((allowed !== undefined && !allowed.test(value)) || (setting && !PLACEHOLDER_SETTING.test(value))) out.push(`${file}: ${here}`);
@@ -296,6 +297,7 @@ describe('the guard itself', () => {
         expect(realNames('jellyfin/sessions.json', [{ DeviceName: 'Device 1', DeviceId: 'device-1' }])).toEqual([]);
         expect(realNames('sonarr/health.json', [{ message: 'Indexers unavailable due to failures: Some Site' }])).toHaveLength(1);
         expect(realNames('sonarr/health.json', [{ message: 'Health message 1' }])).toEqual([]);
+        expect(realNames('sonarr/health.json', [{ wikiUrl: 'https://wiki.example/system#some-site-failed' }])).toHaveLength(1);
         expect(realNames('sonarr/command.json', [{ message: 'Completed' }])).toEqual([]);
     });
 

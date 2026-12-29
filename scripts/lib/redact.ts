@@ -417,20 +417,16 @@ export function anonymiseNzbgetLog(body: unknown): unknown {
 
 /**
  * An *arr's `/health`. A message can list indexers, download clients or library
- * items by name, so the text goes. So does a wiki anchor made out of that text,
- * which the service writes for a check that has no anchor of its own.
+ * items by name, so the text goes. So does every wiki anchor: the service makes
+ * one out of the message for a check that has none of its own.
  */
 export function anonymiseArrHealth(body: unknown): unknown {
     if (!Array.isArray(body)) return body;
-    const letters = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');
     return body.map((row: unknown, i) => {
         if (!isFixtureRow(row) || typeof row.message !== 'string') return row;
-        const out: Row = { ...row, message: `Health message ${i + 1}` };
-        if (typeof row.wikiUrl === 'string') {
-            const [page, anchor] = row.wikiUrl.split('#');
-            if (anchor !== undefined && letters(anchor) === letters(row.message)) out.wikiUrl = `${page}#health-message-${i + 1}`;
-        }
-        return out;
+        const n = i + 1;
+        const wikiUrl = typeof row.wikiUrl === 'string' ? { wikiUrl: `${row.wikiUrl.split('#')[0]}#health-message-${n}` } : {};
+        return { ...row, message: `Health message ${n}`, ...wikiUrl };
     });
 }
 
