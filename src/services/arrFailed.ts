@@ -9,7 +9,7 @@ import type { FailTarget } from './types.ts';
 /**
  * Marking a history event as failed: `POST /history/failed/{id}`, read in the
  * source of Radarr, Sonarr, Whisparr V2 and Lidarr (`FailedDownloadService`).
- * The history reads ran against a live Radarr and Sonarr; the POST has not.
+ * Run against a live Radarr, Sonarr and Lidarr.
  *
  * It acts on the event's whole download: every `grabbed` record with the same
  * download id. The release goes on the blocklist, and

@@ -3281,13 +3281,10 @@ The preview says:
 `remove_blocklist_item` takes the release off the blocklist again. A download
 already marked as failed is a no-op, unless it was grabbed again since.
 
-**Unverified live** (Radarr): sending `mark_failed`, and reading the Redownload
-Failed settings. Finding the grab is proven.
-
-**Unverified live** (Sonarr): sending `mark_failed`, and reading the Redownload
-Failed settings. Finding the grab is proven, season packs included.
-
-**Unverified live** (Lidarr): `mark_failed`, written from its API spec and source.
+The search can run for an unmonitored item too. In a live test Sonarr grabbed a
+replacement for an unmonitored episode, and Lidarr one for an album of an
+unmonitored artist; Radarr skipped an unmonitored movie. A replacement that fails
+starts the next search.
 
 ### `action: "recheck"` and `"reannounce"`
 
@@ -3299,9 +3296,8 @@ often it is asked. On a stopped torrent the preview says that nothing is
 downloaded, or no tracker asked, until it is resumed.
 
 The clients only answer that they took the request. `get_queue` shows how far a
-check is; whether a tracker answered is not reported.
-
-**Unverified live** (Transmission): `recheck` and `reannounce`, written from the RPC spec.
+check is; whether a tracker answered is not reported. Transmission ignores a
+`reannounce` within a few minutes of the last announce and still answers success.
 
 **Unverified live** (qBittorrent): `recheck` and `reannounce`, written from the WebUI API description.
 
@@ -3343,9 +3339,10 @@ grabbed a replacement for the same media (the same episodes, or the same albums)
 it was imported. If so it warns that retrying may leave two copies, and does not refuse. An
 *arr that cannot be reached is named rather than treated as "no replacement".
 
+**Unverified live** (Lidarr): the replacement check, which needs a failed download. The
+download id read is proven on 3.1.6.
+
 **Unverified live** (Whisparr): `mark_failed`, and the replacement check, inherited from Sonarr's spec, not captured.
-(Lidarr): the download id read is proven on 3.1.6; the replacement check, which needs a
-failed download, is not.
 
 **After the retry.** The result says which *arr is tracking the download (or
 that none recorded it), and repeats the two-copies warning when the preview
