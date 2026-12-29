@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.13.0](https://github.com/bardesss/arr-mcp/compare/v2.12.0...v2.13.0) (2026-12-29)
+
+
+### Features
+
+* mark a bad release as failed, recheck and reannounce torrents ([#837](https://github.com/bardesss/arr-mcp/issues/837)) ([13c529b](https://github.com/bardesss/arr-mcp/commit/13c529b057efb69f123175ab9fc33dbf6c3b7d68)), closes [#825](https://github.com/bardesss/arr-mcp/issues/825)
+* name the current tags and create missing ones in update_media ([#828](https://github.com/bardesss/arr-mcp/issues/828)) ([5d74a6d](https://github.com/bardesss/arr-mcp/commit/5d74a6d458181b289cb0387b7afb77fd54dd9ba1)), closes [#823](https://github.com/bardesss/arr-mcp/issues/823) [#826](https://github.com/bardesss/arr-mcp/issues/826)
+* show custom format scores and profile limits ([#831](https://github.com/bardesss/arr-mcp/issues/831)) ([d4f5c21](https://github.com/bardesss/arr-mcp/commit/d4f5c21b6233f2b772ec3c0af365d4b82c5b4f52))
+* show the recorded custom format score in get_history ([#835](https://github.com/bardesss/arr-mcp/issues/835)) ([6b94074](https://github.com/bardesss/arr-mcp/commit/6b9407454c4f8d5ef7546226466f7da62c414249)), closes [#824](https://github.com/bardesss/arr-mcp/issues/824)
+
+
+### Bug Fixes
+
+* correct transcode, household play and confirm token edge cases ([#820](https://github.com/bardesss/arr-mcp/issues/820)) ([cde9b56](https://github.com/bardesss/arr-mcp/commit/cde9b56ac01cae95e35815ca4663c7267c246f1b))
+* cut keys after an escaped separator or a space in a URL ([#840](https://github.com/bardesss/arr-mcp/issues/840)) ([22f31b7](https://github.com/bardesss/arr-mcp/commit/22f31b7cb218341d3cf32b8a97094d4e69d616b5)), closes [#839](https://github.com/bardesss/arr-mcp/issues/839)
+* cut keys from URLs in service messages ([#833](https://github.com/bardesss/arr-mcp/issues/833)) ([e4c475b](https://github.com/bardesss/arr-mcp/commit/e4c475b5450b2dc5ec7b3e7ce24b1e9c9c313e4b)), closes [#821](https://github.com/bardesss/arr-mcp/issues/821)
+* cut tracker passkeys from announce URLs in service messages ([#836](https://github.com/bardesss/arr-mcp/issues/836)) ([6ee94ff](https://github.com/bardesss/arr-mcp/commit/6ee94ffd90c78feb454fb6f4d8f09998b88beffb)), closes [#832](https://github.com/bardesss/arr-mcp/issues/832)
+* replace device names and health messages when capturing fixtures ([#834](https://github.com/bardesss/arr-mcp/issues/834)) ([ee98436](https://github.com/bardesss/arr-mcp/commit/ee98436c1336901db602470f5d08876a3308e7d4)), closes [#830](https://github.com/bardesss/arr-mcp/issues/830)
+* replace indexer, client and server names in the captured fixtures ([#829](https://github.com/bardesss/arr-mcp/issues/829)) ([f35cf5a](https://github.com/bardesss/arr-mcp/commit/f35cf5abccec1f72a41c4ad08c6a253990d00935)), closes [#822](https://github.com/bardesss/arr-mcp/issues/822)
+
 ## [2.12.0](https://github.com/bardesss/arr-mcp/compare/v2.11.4...v2.12.0) (2026-12-29)
 
 
