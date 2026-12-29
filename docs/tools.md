@@ -257,9 +257,9 @@ tests:
 
 | Stack | Tools listed | `tools/list` | Roughly |
 | --- | --- | --- | --- |
-| Nothing configured yet | 44 | 114,198 bytes | 28,500 tokens |
-| Radarr, Sonarr, SABnzbd, Jellyfin | 36 | 83,154 bytes | 20,800 tokens |
-| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 42 | 103,240 bytes | 25,800 tokens |
+| Nothing configured yet | 44 | 115,745 bytes | 28,900 tokens |
+| Radarr, Sonarr, SABnzbd, Jellyfin | 36 | 84,147 bytes | 21,000 tokens |
+| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 42 | 104,420 bytes | 26,100 tokens |
 
 Four limits hold it there, each one asserted in `test/app.test.ts`:
 
