@@ -257,9 +257,9 @@ tests:
 
 | Stack | Tools listed | `tools/list` | Roughly |
 | --- | --- | --- | --- |
-| Nothing configured yet | 44 | 115,745 bytes | 28,900 tokens |
-| Radarr, Sonarr, SABnzbd, Jellyfin | 36 | 84,147 bytes | 21,000 tokens |
-| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 42 | 104,420 bytes | 26,100 tokens |
+| Nothing configured yet | 44 | 115,771 bytes | 28,900 tokens |
+| Radarr, Sonarr, SABnzbd, Jellyfin | 36 | 84,205 bytes | 21,100 tokens |
+| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 42 | 104,452 bytes | 26,100 tokens |
 
 Four limits hold it there, each one asserted in `test/app.test.ts`:
 
@@ -2861,6 +2861,14 @@ films tie, when the year in the file name is more than two off Radarr's, when
 only a folder name agrees and no year can confirm it, when the server holds no
 TMDB id, or when both sides hold the same IMDb id. This check is tested against
 mocked servers only, not yet on a live wrong match.
+
+**`tmdb_id` picks the film by hand**, for when Radarr does not have it or has it
+wrong too. It takes a film's TMDB id, wins over Radarr's, and works when nothing
+disagrees with the file. The preview gives the film's name and year from Radarr's
+lookup, or says it could not look the id up, and names Radarr's film when that
+is another one. If the server already holds the id nothing is written, and a
+locked title has to be unlocked first. Series, books and music refuse it. This
+too is tested against mocked servers only.
 
 ### Two things it deliberately will not do
 
