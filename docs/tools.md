@@ -257,9 +257,9 @@ tests:
 
 | Stack | Tools listed | `tools/list` | Roughly |
 | --- | --- | --- | --- |
-| Nothing configured yet | 44 | 115,745 bytes | 28,900 tokens |
-| Radarr, Sonarr, SABnzbd, Jellyfin | 36 | 84,147 bytes | 21,000 tokens |
-| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 42 | 104,420 bytes | 26,100 tokens |
+| Nothing configured yet | 44 | 115,771 bytes | 28,900 tokens |
+| Radarr, Sonarr, SABnzbd, Jellyfin | 36 | 84,205 bytes | 21,100 tokens |
+| Those four, plus Lidarr, Prowlarr, Bazarr and Seerr | 42 | 104,452 bytes | 26,100 tokens |
 
 Four limits hold it there, each one asserted in `test/app.test.ts`:
 
@@ -2672,6 +2672,11 @@ and `fix_metadata` previews the same without offering a token. Folders are
 matched by name and parent folders, so Sonarr and the media server can mount
 the disk at different roots. With no Sonarr configured nothing changes.
 
+A film whose file Radarr holds under another TMDB id than the media server does
+is flagged even when its title and year both pass, and its `fix` names both ids.
+See [Films are judged on their year](#films-are-judged-on-their-year) for how
+the two are paired.
+
 With two media servers it sweeps the primary; `service` picks the other.
 
 Each row prints its item as `service:itemId`. Pass that to `fix_metadata` as
@@ -2711,7 +2716,7 @@ server ever matched the episode:
 
 | `remedy` | Means | What to run |
 | --- | --- | --- |
-| `refresh_metadata` | No provider ids, so the server never matched it and holds nothing for the file to contradict. Also every film whose year disagrees, since re-identifying re-derives a film's year. | `fix_metadata`; on Emby, after unlocking an item that has a lock of its own or an episode locked as a whole |
+| `refresh_metadata` | No provider ids, so the server never matched it and holds nothing for the file to contradict. Also every film whose year disagrees, since re-identifying re-derives a film's year, and every film Radarr holds under another TMDB id. | `fix_metadata`; on Emby, after unlocking an item that has a lock of its own or an episode locked as a whole |
 | `rename_files` | Every `numbering` finding: an episode's season and number are stored at scan time, so only the file can change. | `trigger_scan` rename on the managing Radarr or Sonarr, then a media server rescan |
 | `inspect` | The server matched it and only the wording disagrees, which a correct title in another language does too. Also a series whose mismatches are all shifted titles, specials or titles in another language. | Look first, against the managing Radarr or Sonarr |
 | `unlock_fields` | The disagreeing field is locked on the item, or on Jellyfin or Emby the whole item is, so a refresh will not change it and `fix_metadata` will not remove the lock. | Unlock it on the item in the media server if it is wrong, then `fix_metadata` |
@@ -2841,6 +2846,29 @@ read as 2017. No parenthesised year, no claim.
 A drift of up to two years is not a finding, since release dates move after
 Radarr names the file; three years or more is. A film the server matched, whose
 year agrees, is never flagged on its title alone.
+
+**Radarr settles which film it is.** A wrong match can pass both checks: a
+server that matched the file of Control (2022) to Under Her Control (2022) has
+the year right and shares a word of the title. So where Radarr has a file for
+the film, its TMDB id is compared with the server's, and a difference is a
+finding of its own (`id`). The repair then uses Radarr's id, and the result
+counts as repaired only once the server holds that id. The preview names both
+ids, because Radarr can be the one that is wrong.
+
+The two are paired by the folder that holds the file, matched by name and parent
+folders, so different mount roots are fine. Nothing is claimed when two Radarr
+films tie, when the year in the file name is more than two off Radarr's, when
+only a folder name agrees and no year can confirm it, when the server holds no
+TMDB id, or when both sides hold the same IMDb id. This check is tested against
+mocked servers only, not yet on a live wrong match.
+
+**`tmdb_id` picks the film by hand**, for when Radarr does not have it or has it
+wrong too. It takes a film's TMDB id, wins over Radarr's, and works when nothing
+disagrees with the file. The preview gives the film's name and year from Radarr's
+lookup, or says it could not look the id up, and names Radarr's film when that
+is another one. If the server already holds the id nothing is written, and a
+locked title has to be unlocked first. Series, books and music refuse it. This
+too is tested against mocked servers only.
 
 ### Two things it deliberately will not do
 
