@@ -30,7 +30,7 @@ import {
     type ServiceUser
 } from '../services/types.ts';
 import { bothIds, byMediaServers, pickMediaServer, serviceInput, withBoth, type MediaServers } from './mediaServers.ts';
-import { managedFolders, mergedHow, plexRepairAllowed, withLocks } from './fixMetadata.ts';
+import { managedFilms, managedFolders, mergedHow, otherFilmLine, plexRepairAllowed, withLocks } from './fixMetadata.ts';
 import type { LibraryLoader } from './library.ts';
 import { BOOK_MATCH_THRESHOLD } from '../services/grimmory.ts';
 
@@ -346,11 +346,15 @@ async function sweepMedia(
     try {
         const read = await adapter.readMovieMetadata(viewer);
         scanned += read.length;
-        const { rows: movies, mismatches } = await withLocks(adapter, read, findMovieMismatches);
+        const films = opts.library === undefined ? [] : await managedFilms(opts.library);
+        const { rows: movies, mismatches } = await withLocks(adapter, read, rows => findMovieMismatches(rows, films));
         for (const mismatch of mismatches) {
             const record = movies.find(m => m.id === mismatch.id);
             const pinned = record !== undefined && pinnedToProvider(record) ? 1 : 0;
             const lockedCount = mismatch.locked === true ? 1 : 0;
+            // The confident half for a film: another year, or another film in Radarr.
+            const confident = mismatch.reasons.includes('year') || mismatch.reasons.includes('id');
+            const otherLine = otherFilmLine(mismatch, MEDIA_SERVER_NAMES[adapter.type as MediaServerId]);
             const remedy = movieRemedy(mismatch.reasons, pinned === 1, lockedCount === 1, { keepsOwnYear: adapter.type === 'plex' });
 
             issues.push({
@@ -360,12 +364,15 @@ async function sweepMedia(
                 title: mismatch.serverTitle,
                 compared: 1,
                 mismatches: 1,
-                numbering: mismatch.reasons.includes('year') ? 1 : 0,
-                titleOnly: mismatch.reasons.includes('year') ? 0 : 1,
+                numbering: confident ? 1 : 0,
+                titleOnly: confident ? 0 : 1,
                 pinned,
                 locked: lockedCount,
                 remedy,
-                fix: remedy === 'inspect' && mismatch.reasons.includes('year') ? FILM_YEAR_INSPECT : fixFor(remedy, adapter, repairAllowed),
+                fix:
+                    remedy === 'inspect' && mismatch.reasons.includes('year')
+                        ? FILM_YEAR_INSPECT
+                        : `${otherLine === undefined ? '' : `${otherLine}. `}${fixFor(remedy, adapter, repairAllowed)}`,
                 examples: [
                     fenceText(
                         `${unfenced(mismatch.path).split(/[/\\]/).at(-1) ?? ''} → ${unfenced(mismatch.serverTitle)}${mismatch.serverYear === undefined ? '' : ` (${mismatch.serverYear})`}`,
