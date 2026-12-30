@@ -21,6 +21,7 @@ import { unfenced } from '../core/titleMatch.ts';
 import type { IdentityResolver } from '../core/identity.ts';
 import { ArtistTitleRefusal, BookTitleRefusal, filmOrSeriesMatch, isFilmOrSeries, type FilmOrSeries, type MergedItem } from '../core/resolver.ts';
 import {
+    hasMediaAdd,
     hasMediaDetails,
     hasMetadataInspect,
     hasMetadataRepair,
@@ -323,6 +324,12 @@ export async function managedFolders(loader: LibraryLoader): Promise<ManagedFold
         return [];
     }
 }
+
+/** What the write overwrites, and whether there is a way back. */
+const replaces = (adapter: ServiceAdapter, kind: 'movie' | 'series'): string =>
+    adapter.type === 'plex'
+        ? 'Re-matches the item in Plex (Fix Match) and refreshes all of its metadata in the background. Hand edits are overwritten unless the field is locked; Fix Match or Unmatch on the item in Plex is the way back.'
+        : `Replaces every metadata field on the ${kind === 'movie' ? 'film' : 'series and its episodes'}. Hand edits are overwritten unless the field or the item is locked, and the previous values are not recoverable.`;
 
 /** Radarr's films that have a file, from the library index. Empty when no
  *  Radarr is configured or the index cannot be read. */
@@ -697,7 +704,7 @@ const fixMetadataInput = byMediaServers(ids => z.object({
         .string()
         .min(1)
         .optional()
-        .describe('A film or series title. Resolved through the library index, the same way get_media_details resolves one.'),
+        .describe('A film or series title, resolved as get_media_details resolves one.'),
     id: z
         .string()
         .min(1)
@@ -709,20 +716,73 @@ const fixMetadataInput = byMediaServers(ids => z.object({
         .array(z.number().int().min(1))
         .min(1)
         .optional()
-        .describe('[[lidarr: Music only: the Lidarr track file ids to retag, as the preview prints them (`#123`). Omit for every file that differs.]]'),
+        .describe('[[lidarr: Music only: Lidarr track file ids to retag, as previewed (`#123`). Omit for all that differ.]]'),
     user: z
         .string()
         .optional()
         .describe(
-            "Whose view of the library to read the episodes through. Defaults to the media server's default_user[[jellyfin|emby: ; on {{or: jellyfin=Jellyfin; emby=Emby}}, naming anyone else needs {{or: jellyfin=services.jellyfin.allow_other_users; emby=services.emby.allow_other_users}}]]."
+            "Whose library view to read episodes through. Defaults to the media server's default_user[[jellyfin|emby: ; on {{or: jellyfin=Jellyfin; emby=Emby}}, naming anyone else needs {{or: jellyfin=services.jellyfin.allow_other_users; emby=services.emby.allow_other_users}}]]."
         ),
     isbn: z
         .string()
         .min(10)
         .max(17)
         .optional()
-        .describe("[[grimmory: Books only: search Grimmory's providers by this ISBN instead of the book's own.]]")
+        .describe("[[grimmory: Books only: search Grimmory's providers by this ISBN, not the book's own.]]"),
+    tmdb_id: z.number().int().min(1).optional().describe("[[jellyfin|emby|plex: Films only: match to this TMDB id, not Radarr's.]]")
 }));
+
+const FILMS_ONLY = '`tmdb_id` is for a film: drop it, or name a film.';
+
+/**
+ * A film matched to the id the caller chose. The choice is the evidence, so
+ * nothing has to disagree with the file first; the preview names the film
+ * behind the id, since a mistyped one is valid too.
+ */
+async function planChosenFilm(
+    adapter: MediaServer,
+    film: { title: string; itemId: string },
+    rows: readonly MovieRecord[],
+    tmdbId: number,
+    o: { films: readonly ManagedFilm[]; radarr: ServiceAdapter | undefined }
+): Promise<WritePlan> {
+    const target = `${adapter.id}:${film.itemId}`;
+    const server = serverName(adapter);
+    const row = rows.find(hasPath);
+    const none = (summary: string): WritePlan => ({ target, summary, effects: [], noop: true });
+
+    if (row?.providerIds?.Tmdb === String(tmdbId)) return none(`${film.title} is already matched to TMDB ${tmdbId} in ${server}; nothing to apply.`);
+    if (row?.lockedFields?.includes('title') === true) {
+        return none(`The title of ${film.title} is locked in ${server}, so a match to TMDB ${tmdbId} would keep the old name. Unlock it on the item first (${adapter.unlockHow}).`);
+    }
+    const lost = await adapter.identifyLockLoss?.({ itemId: film.itemId, kind: 'movie' }, rows);
+    if (lost !== undefined && ('unread' in lost || lost.own.length > 0)) return none(lockRefusal(adapter, { title: film.title, kind: 'movie' }, lost));
+
+    let name: string | undefined;
+    if (o.radarr !== undefined && hasMediaAdd(o.radarr)) {
+        try {
+            const found = await o.radarr.lookupForAdd(String(tmdbId));
+            name = titled(found.title, found.year);
+        } catch (err) {
+            logger.warn({ service: o.radarr.id, err }, 'could not look up the chosen TMDB id');
+        }
+    }
+    const managed = row?.path === undefined ? undefined : managedFilmOf(row.path, o.films);
+
+    return {
+        target,
+        summary: `Match ${film.title} in ${server} to ${name === undefined ? '' : `${name}, `}TMDB ${tmdbId}, and replace all of its metadata.`,
+        effects: [
+            ...(name === undefined ? [`TMDB ${tmdbId} could not be looked up, so check on themoviedb.org that it is the right film.`] : []),
+            ...(row?.path === undefined ? [] : [`File: ${fileName(row.path, adapter.id, 'Path')}`]),
+            ...(managed === undefined || managed.tmdbId === tmdbId
+                ? []
+                : [`Radarr has this file as ${managed.title} (TMDB ${managed.tmdbId}), so get_metadata_issues will list this film until Radarr agrees.`]),
+            replaces(adapter, 'movie')
+        ],
+        args: { server: adapter.id, itemId: film.itemId, kind: 'movie', mismatches: 1, pinned: 0, locked: 0, providerId: { tmdbId }, expectTmdbId: tmdbId }
+    };
+}
 
 export function registerFixMetadata(
     server: McpServer,
@@ -731,7 +791,7 @@ export function registerFixMetadata(
     loader: LibraryLoader,
     timing: RepairTiming = DEFAULT_TIMING,
     books?: BookLibrary,
-    /** Every configured adapter. Only the Lidarr ones are read, for music. */
+    /** Every configured adapter. Read for music (Lidarr) and to name a `tmdb_id` (Radarr). */
     music: readonly ServiceAdapter[] = []
 ): void {
     const adapters = [servers.primary?.adapter, servers.secondary?.adapter].filter(a => a !== undefined);
@@ -764,9 +824,11 @@ export function registerFixMetadata(
         operation: 'fix_metadata',
         tier: 'destructive',
 
-        async plan({ service, query, id, user, isbn, files }): Promise<WritePlan> {
+        async plan({ service, query, id, user, isbn, files, tmdb_id }): Promise<WritePlan> {
             if (id === undefined && query === undefined) throw new Error('Name a film or series as `query`, or give its `id`.');
             const retag = lidarrTarget(music, id);
+            const book = id === 'grimmory' || id?.startsWith('grimmory:') === true;
+            if (tmdb_id !== undefined && (retag !== undefined || book)) throw new Error(FILMS_ONLY);
             if (retag !== undefined) {
                 if (service !== undefined) throw new Error('`service` picks a media server; a `lidarr:` id is retagged in Lidarr. Drop `service`.');
                 if (user !== undefined) throw new Error('`user` picks whose media-server view to read; a music retag reads Lidarr alone. Drop it.');
@@ -778,7 +840,7 @@ export function registerFixMetadata(
                 throw new Error(forms === undefined ? '`files` is for music only, and no Lidarr is configured.' : `\`files\` is for music only, with \`id\` as ${forms}.`);
             }
             // Before any media-server request: a book never reaches that path.
-            if (id === 'grimmory' || id?.startsWith('grimmory:') === true) return planBookFix(books, id, { service, user, isbn });
+            if (book) return planBookFix(books, id, { service, user, isbn });
             if (isbn !== undefined) throw new Error('`isbn` is for a book: give the book as `id: "grimmory:<book id>"`.');
             if (id === undefined && query !== undefined) {
                 // The resolver's own choice, before a media server is needed: an
@@ -800,8 +862,13 @@ export function registerFixMetadata(
             if (series.kind === 'movie') {
                 const films = await adapter.readMovieMetadata(viewer, series.itemId);
                 parts = films;
-                mismatches = findMovieMismatches(films, await managedFilms(loader));
+                const managed = await managedFilms(loader);
+                if (tmdb_id !== undefined && films.some(hasPath)) {
+                    return planChosenFilm(adapter, series, films, tmdb_id, { films: managed, radarr: music.find(a => a.type === 'radarr') });
+                }
+                mismatches = findMovieMismatches(films, managed);
             } else {
+                if (tmdb_id !== undefined) throw new Error(FILMS_ONLY);
                 ({ rows: parts, mismatches } = await withLocks(adapter, await adapter.readEpisodeMetadata(viewer, series.itemId), findMismatches));
             }
             const target = `${adapter.id}:${series.itemId}`;
@@ -939,9 +1006,7 @@ export function registerFixMetadata(
                                   ? `EXPECTED TO ACHIEVE NOTHING. All ${pinned} mismatching episodes were matched to a specific provider episode, and a refresh does not re-derive an episode's season, number or title from its file. Those are stored on the item from the original scan. Measured on a real library in this exact state: a full refresh changed nothing, and so did clearing an episode's provider ids and refreshing it again. The repair that does work is upstream: trigger_scan with action "rename" on the Sonarr series to give the files proper SxxExx names, then trigger_scan on the media server to rescan them.`
                                   : `${pinned} of the ${mismatches.length} mismatching episodes were matched to a specific provider episode, and a refresh will not move those. An episode's numbers and title are stored on the item from the original scan, not re-derived from the file. For those, trigger_scan with action "rename" on the Sonarr series and then a media server rescan is the repair that works.`
                           ]),
-                    adapter.type === 'plex'
-                        ? 'Re-matches the item in Plex (Fix Match) and refreshes all of its metadata in the background. Hand edits are overwritten unless the field is locked; Fix Match or Unmatch on the item in Plex is the way back.'
-                        : `Replaces every metadata field on the ${series.kind === 'movie' ? 'film' : 'series and its episodes'}. Hand edits are overwritten unless the field or the item is locked, and the previous values are not recoverable.`,
+                    replaces(adapter, series.kind),
                     ...(provider.id === undefined
                         ? [
                               'No provider id is known for this title, so the identity is not pinned before the refresh. The server may re-match it the same wrong way. Fix it in Radarr or Sonarr first.'
