@@ -8659,6 +8659,7 @@ export interface components {
             oidcClientSecret?: string | null;
             oidcUserIdentifier?: string | null;
             oidcScopes?: string | null;
+            oidcProviderName?: string | null;
             logLevel?: string | null;
             /** Format: int32 */
             logSizeLimit?: number;
