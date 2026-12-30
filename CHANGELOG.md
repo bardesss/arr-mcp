@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.14.0](https://github.com/bardesss/arr-mcp/compare/v2.13.0...v2.14.0) (2026-12-30)
+
+
+### Features
+
+* choose the film by TMDB id in fix_metadata ([#849](https://github.com/bardesss/arr-mcp/issues/849)) ([b9b8680](https://github.com/bardesss/arr-mcp/commit/b9b8680af900433744412d38f4e14719adc9ce83)), closes [#844](https://github.com/bardesss/arr-mcp/issues/844)
+
+
+### Bug Fixes
+
+* flag a film Radarr has under another TMDB id ([#847](https://github.com/bardesss/arr-mcp/issues/847)) ([6491d20](https://github.com/bardesss/arr-mcp/commit/6491d207b9574a1e6245402446ee9cef07dd4b4f))
+
 ## [2.13.0](https://github.com/bardesss/arr-mcp/compare/v2.12.0...v2.13.0) (2026-12-29)
 
 
