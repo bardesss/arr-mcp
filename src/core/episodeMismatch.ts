@@ -64,7 +64,7 @@ export type ItemLocks = { item: boolean; fields: readonly string[] };
 export const pinnedToProvider = (item: { providerIds?: Record<string, string> }): boolean =>
     item.providerIds !== undefined && Object.keys(item.providerIds).length > 0;
 
-type MismatchReason = 'numbering' | 'title' | 'year';
+type MismatchReason = 'numbering' | 'title' | 'year' | 'id';
 
 /**
  * A film, which has no episode numbering to compare and so needs its own
@@ -96,6 +96,9 @@ export type Mismatch = {
     /** Films only. */
     serverYear?: number;
     fileYear?: number;
+    /** With reason `id`: the film Radarr has this file as, and the server's id. */
+    managed?: { title: string; tmdbId: number };
+    serverTmdbId?: number;
     /** Most trustworthy first: `numbering` before `title`. */
     reasons: MismatchReason[];
     /** A field this mismatch is about is locked, so no rematch or refresh
@@ -117,6 +120,8 @@ export type Mismatch = {
 const LOCKS: Record<MismatchReason, readonly string[]> = {
     title: ['title'],
     year: ['year', 'originallyAvailableAt'],
+    // A rematch moves the id, but a locked title keeps the wrong film's name.
+    id: ['title'],
     numbering: []
 };
 
@@ -500,21 +505,56 @@ export function managedSeriesOf(items: readonly EpisodeRecord[], folders: readon
     const owners = new Map<string, ManagedFolder>();
     for (const item of items) {
         if (item.path === undefined || item.path.trim() === '') continue;
-        const dirs = segments(item.path).slice(0, -1);
-        let best: { folder: ManagedFolder; score: number } | undefined;
-        let tied = false;
-        for (const folder of folders) {
-            const own = segments(folder.path);
-            const at = dirs.lastIndexOf(own.at(-1) ?? '');
-            if (at < 0) continue;
-            let score = 0;
-            while (score < own.length && score <= at && own[own.length - 1 - score] === dirs[at - score]) score += 1;
-            if (best === undefined || score > best.score) [best, tied] = [{ folder, score }, false];
-            else if (score === best.score && folder.key !== best.folder.key) tied = true;
-        }
-        if (best !== undefined && !tied && !owners.has(best.folder.key)) owners.set(best.folder.key, best.folder);
+        const best = bestFolder(segments(item.path).slice(0, -1), folders);
+        if (best !== undefined && !owners.has(best.folder.key)) owners.set(best.folder.key, best.folder);
     }
     return [...owners.values()];
+}
+
+/** The folder that agrees with `dirs` on the most trailing names, or none when two tie. */
+function bestFolder<T extends ManagedFolder>(dirs: readonly string[], folders: readonly T[]): { folder: T; score: number } | undefined {
+    let best: { folder: T; score: number } | undefined;
+    let tied = false;
+    for (const folder of folders) {
+        const own = segments(folder.path);
+        const at = dirs.lastIndexOf(own.at(-1) ?? '');
+        if (at < 0) continue;
+        let score = 0;
+        while (score < own.length && score <= at && own[own.length - 1 - score] === dirs[at - score]) score += 1;
+        if (best === undefined || score > best.score) [best, tied] = [{ folder, score }, false];
+        else if (score === best.score && folder.key !== best.folder.key) tied = true;
+    }
+    return tied ? undefined : best;
+}
+
+/** A film a Radarr manages and holds a file for. */
+export type ManagedFilm = ManagedFolder & { tmdbId: number; year?: number; imdbId?: string };
+
+/**
+ * The Radarr film whose folder directly holds this file. Stricter than the
+ * series match, because the answer picks the id a repair pins: a file in a
+ * folder of its own below is another film, and a year in the file name has to
+ * agree with Radarr's. Without one, a bare folder name (`Crash`) is not enough.
+ */
+export function managedFilmOf(path: string, films: readonly ManagedFilm[]): ManagedFilm | undefined {
+    const parent = segments(path).at(-2);
+    if (parent === undefined) return undefined;
+    const best = bestFolder(segments(path).slice(0, -1), films.filter(f => segments(f.path).at(-1) === parent));
+    if (best === undefined) return undefined;
+    const { year } = parseMovieFile(path);
+    const agrees = year === undefined || best.folder.year === undefined ? best.score > 1 : Math.abs(year - best.folder.year) <= 2;
+    return agrees ? best.folder : undefined;
+}
+
+/** Radarr's film for this file, when the server matched it to another TMDB id. */
+function otherFilm(item: MovieRecord, films: readonly ManagedFilm[]): { managed: ManagedFilm; serverTmdbId: number } | undefined {
+    const serverTmdbId = Number(item.providerIds?.Tmdb);
+    if (item.path === undefined || !Number.isInteger(serverTmdbId) || serverTmdbId <= 0) return undefined;
+    const managed = managedFilmOf(item.path, films);
+    if (managed === undefined || managed.tmdbId === serverTmdbId) return undefined;
+    // TMDB can hold one film twice; a shared IMDb id says it is the same one.
+    if (managed.imdbId !== undefined && managed.imdbId === item.providerIds?.Imdb) return undefined;
+    return { managed, serverTmdbId };
 }
 
 /**
@@ -554,6 +594,7 @@ export const movieRemedy = (
     server: { keepsOwnYear?: boolean } = {}
 ): Remedy => {
     if (locked) return 'unlock_fields';
+    if (reasons.includes('id')) return 'refresh_metadata';
     // Plex: a repair re-pins the id Plex already holds and the Plex Movie
     // agent keeps its own year, so a matched film's year does not move (#312).
     if (server.keepsOwnYear === true && pinned && reasons.length === 1 && reasons[0] === 'year') return 'inspect';
@@ -644,8 +685,11 @@ export function parseMovieFile(path: string): { title?: string; year?: number } 
 /**
  * Films whose file disagrees with their metadata. Same bias as the episode
  * pass: anything it cannot read confidently produces no finding.
+ *
+ * `films` is what Radarr manages. With it, a film matched to another TMDB id
+ * than Radarr's is found even when its title and year pass (#844).
  */
-export function findMovieMismatches(items: readonly MovieRecord[]): Mismatch[] {
+export function findMovieMismatches(items: readonly MovieRecord[], films: readonly ManagedFilm[] = []): Mismatch[] {
     const out: Mismatch[] = [];
 
     for (const item of items) {
@@ -654,6 +698,8 @@ export function findMovieMismatches(items: readonly MovieRecord[]): Mismatch[] {
 
         const { title: fileTitle, year: fileYear } = parseMovieFile(path);
         const reasons: MismatchReason[] = [];
+        const other = otherFilm(item, films);
+        if (other !== undefined) reasons.push('id');
 
         // Three years apart, not one or two. Radarr names a file with the
         // release year it held at import, and festival, limited and regional
@@ -673,6 +719,7 @@ export function findMovieMismatches(items: readonly MovieRecord[]): Mismatch[] {
             ...(item.year === undefined ? {} : { serverYear: item.year }),
             ...(fileYear === undefined ? {} : { fileYear }),
             ...(fileTitle === undefined ? {} : { fileTitle }),
+            ...(other === undefined ? {} : { managed: { title: other.managed.title, tmdbId: other.managed.tmdbId }, serverTmdbId: other.serverTmdbId }),
             reasons,
             ...(lockedFor(item, reasons) ? { locked: true } : {})
         });

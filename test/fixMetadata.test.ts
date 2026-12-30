@@ -560,6 +560,8 @@ function plexHarness(
         reads?: Record<string, unknown>[][];
         /** The same for the film read. */
         filmReads?: Record<string, unknown>[];
+        /** More of the index, as the row Radarr holds for a film Plex matched to another. */
+        others?: MergedItem[];
         /** How many reads after the write answer 503, as Plex does mid-refresh. */
         failAfterWrite?: number;
     } = {}
@@ -601,6 +603,7 @@ function plexHarness(
             }
             return listed((written ? opts.repaired : undefined) ?? opts.episodes ?? [plexEpisode(1)]);
         }
+        if (url.pathname === '/library/sections/1/all') return listed(opts.films ?? []);
         const episode = (opts.episodes ?? [plexEpisode(1)]).find(e => url.pathname === `/library/metadata/${String(e.ratingKey)}`);
         if (episode !== undefined) return jsonResponse({ MediaContainer: { Metadata: [episode] } });
         if (url.pathname.endsWith('/matches')) {
@@ -628,7 +631,7 @@ function plexHarness(
         }
     };
     const loader = {
-        load: async () => ({ index: { search: () => [opts.item ?? plexSeries()], searchRanked: () => [{ item: opts.item ?? plexSeries(), rank: 0 }], all: () => [opts.item ?? plexSeries()] }, degraded: [] }),
+        load: async () => ({ index: { search: () => [opts.item ?? plexSeries()], searchRanked: () => [{ item: opts.item ?? plexSeries(), rank: 0 }], all: () => [opts.item ?? plexSeries(), ...(opts.others ?? [])] }, degraded: [] }),
         invalidate: vi.fn()
     } as unknown as LibraryLoader;
 
@@ -787,6 +790,83 @@ describe('fix_metadata on Plex', () => {
             const effects = (await preview()).effects.join('\n');
             expect(effects).toContain('already matched to TMDB 903');
             expect(effects).toContain('not expected to change the year');
+        });
+    });
+
+    /** #844: Plex matched the file of Control (2022) to Under Her Control (2022). */
+    describe('a film Radarr knows by another TMDB id', () => {
+        const film = (over: Record<string, unknown> = {}) => ({
+            ratingKey: '900400',
+            type: 'movie',
+            title: 'Under Her Control',
+            year: 2022,
+            librarySectionID: 1,
+            Guid: [{ id: 'tmdb://946703' }],
+            Media: [{ Part: [{ file: '/library/movies/Control (2022)/Control (2022).mkv' }] }],
+            ...over
+        });
+        const right = film({ title: 'Control', Guid: [{ id: 'tmdb://986088' }] });
+        const onPlex = plexSeries({
+            kind: 'movie',
+            title: 'Under Her Control',
+            year: 2022,
+            ids: { tmdb: 946703 },
+            playback: { user: 'Sam', itemId: '900400' },
+            presence: 'jellyfin_only'
+        });
+        const { playback: _p, ...bare } = plexSeries();
+        const inRadarr: MergedItem = {
+            ...bare,
+            kind: 'movie',
+            title: 'Control',
+            year: 2022,
+            ids: { tmdb: 986088 },
+            acquisition: { service: 'radarr', id: '7', monitored: true, hasFile: true, path: '/movies/Control (2022)' },
+            presence: 'arr_only'
+        };
+        const harnessed = (over: Parameters<typeof plexHarness>[0] = {}) => plexHarness({ item: onPlex, others: [inRadarr], films: [film()], ...over });
+        const args = { id: 'plex:900400' };
+
+        it('previews both ids, and says Radarr could be the wrong one', async () => {
+            const { summary, effects, confirm_token } = (await harnessed().call(args)).structuredContent;
+            expect(summary).toContain('TMDB 986088');
+            expect(summary).toContain('TMDB 946703');
+            expect(effects.join('\n')).toContain('If Radarr has the wrong film');
+            expect(effects.join('\n')).not.toContain("the media server's own id");
+            expect(confirm_token).toBeDefined();
+        });
+
+        it("re-matches to Radarr's id and checks that Plex took it", async () => {
+            const h = harnessed({ filmReads: [right] });
+            const preview = await h.call(args);
+            const { structuredContent } = await h.call({ ...args, confirm: preview.structuredContent.confirm_token });
+
+            expect(h.sent.find(s => s.path.endsWith('/matches'))?.params.title).toBe('tmdb-986088');
+            expect(structuredContent.result).toMatchObject({ verified: true, mismatchesBefore: 1, mismatchesAfter: 0 });
+        });
+
+        it('does not call a film with no id yet repaired', async () => {
+            const h = harnessed({ filmReads: [film({ title: 'Control', Guid: [] })] });
+            const preview = await h.call(args);
+            const { structuredContent } = await h.call({ ...args, confirm: preview.structuredContent.confirm_token });
+            expect(structuredContent.result).toMatchObject({ verified: false, mismatchesAfter: 1 });
+        });
+
+        it("finds the Plex item by Radarr's title", async () => {
+            const h = harnessed({ item: inRadarr, others: [onPlex] });
+            const { structuredContent } = await h.call({ query: 'Control' });
+            expect(structuredContent.target).toBe('plex:900400');
+            expect(structuredContent.confirm_token).toBeDefined();
+        });
+
+        it('still says a film Plex has no file for is not there', async () => {
+            const h = harnessed({ item: inRadarr, others: [], films: [] });
+            await expect(h.call({ query: 'Control' })).rejects.toThrow(/is not in Plex/);
+        });
+
+        it('leaves a film whose ids agree alone', async () => {
+            const h = harnessed({ item: { ...inRadarr, playback: { user: 'Sam', itemId: '900400' } }, others: [], films: [film({ Guid: [{ id: 'tmdb://986088' }] })] });
+            expect((await h.call(args)).structuredContent.noop).toBe(true);
         });
     });
 

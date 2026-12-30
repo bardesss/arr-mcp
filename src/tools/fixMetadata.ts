@@ -4,9 +4,11 @@ import { MEDIA_SERVER_NAMES, type MediaServerId } from '../config/schema.ts';
 import {
     findMismatches,
     findMovieMismatches,
+    managedFilmOf,
     managedSeriesOf,
     pinnedToProvider,
     type EpisodeRecord,
+    type ManagedFilm,
     type ManagedFolder,
     type Mismatch,
     type MovieRecord
@@ -32,6 +34,7 @@ import {
     type MetadataRepairCapable,
     type RetagFile,
     type ServiceAdapter,
+    type ServiceUser,
     type TagRepairCapable
 } from '../services/types.ts';
 import { bestCandidate, describeBookChange, diffBookFields, FIX_FIELDS, normaliseIsbn } from './bookMetadata.ts';
@@ -321,6 +324,37 @@ export async function managedFolders(loader: LibraryLoader): Promise<ManagedFold
     }
 }
 
+/** Radarr's films that have a file, from the library index. Empty when no
+ *  Radarr is configured or the index cannot be read. */
+export async function managedFilms(loader: LibraryLoader): Promise<ManagedFilm[]> {
+    try {
+        const { index } = await loader.load();
+        return index.all().flatMap(i => {
+            const path = i.acquisition?.path;
+            if (i.kind !== 'movie' || i.acquisition?.hasFile !== true || path === undefined || i.ids.tmdb === undefined) return [];
+            return [
+                {
+                    key: `tmdb:${i.ids.tmdb}`,
+                    title: i.title,
+                    path,
+                    tmdbId: i.ids.tmdb,
+                    ...(i.year === undefined ? {} : { year: i.year }),
+                    ...(i.ids.imdb === undefined ? {} : { imdbId: i.ids.imdb })
+                }
+            ];
+        });
+    } catch (err) {
+        logger.warn({ err }, 'could not read Radarr films');
+        return [];
+    }
+}
+
+/** Both sides of an `id` finding, for the preview and the sweep. */
+export const otherFilmLine = (m: Mismatch, server: string): string | undefined =>
+    m.managed === undefined
+        ? undefined
+        : `Radarr has this file as ${m.managed.title} (TMDB ${m.managed.tmdbId}), but ${server} matched it to TMDB ${m.serverTmdbId}`;
+
 /** An episode as a refusal names it: by its code, else its name, else its id. */
 const episodeLabel = (e: { id: string; name: string; season?: number; episode?: number }): string => {
     if (e.season !== undefined && e.episode !== undefined) return episodeCode(e.season, e.episode);
@@ -419,7 +453,13 @@ const pinnedProvider = (
  * almost universally, and a year that disagrees means the server matched a
  * different film rather than the same one worded differently.
  */
-async function resolve(loader: LibraryLoader, query: string, adapter: ServiceAdapter, isSecondary: boolean): Promise<Resolved> {
+async function resolve(
+    loader: LibraryLoader,
+    query: string,
+    adapter: ServiceAdapter & MetadataInspectCapable,
+    viewer: ServiceUser,
+    isSecondary: boolean
+): Promise<Resolved> {
     let best: FilmOrSeries;
     try {
         best = await buildResolvedMediaDetails(loader, query);
@@ -448,6 +488,15 @@ async function resolve(loader: LibraryLoader, query: string, adapter: ServiceAda
                     ? `Check that services.${adapter.id}.default_user is set and names a real user.`
                     : `Check get_stack_health for ${adapter.id}.`
             });
+        }
+        // Matched to another film, its server item shares no id with Radarr's
+        // row, so only the file can tie the two together (#844).
+        if (best.kind === 'movie' && best.ids.tmdb !== undefined) {
+            const films = await managedFilms(loader);
+            const held = (await adapter.readMovieMetadata(viewer)).filter(
+                m => m.path !== undefined && managedFilmOf(m.path, films)?.tmdbId === best.ids.tmdb
+            );
+            if (held[0] !== undefined && held.length === 1) return fromMerged(best, held[0].id);
         }
         throw new ServiceError('NotFound', adapter.id, `"${best.title}" is not in ${serverName(adapter)}`, {
             remedy:
@@ -743,7 +792,7 @@ export function registerFixMetadata(
             }
             const { adapter, identity } = chooseServer(servers, service, id);
             const viewer = await identity.resolve(user);
-            const series = id !== undefined ? await resolveById(loader, id, adapter) : await resolve(loader, query ?? '', adapter, adapter.id === servers.secondary?.adapter.id);
+            const series = id !== undefined ? await resolveById(loader, id, adapter) : await resolve(loader, query ?? '', adapter, viewer, adapter.id === servers.secondary?.adapter.id);
 
             let parts: readonly (EpisodeRecord | MovieRecord)[];
             let mismatches: Mismatch[];
@@ -751,7 +800,7 @@ export function registerFixMetadata(
             if (series.kind === 'movie') {
                 const films = await adapter.readMovieMetadata(viewer, series.itemId);
                 parts = films;
-                mismatches = findMovieMismatches(films);
+                mismatches = findMovieMismatches(films, await managedFilms(loader));
             } else {
                 ({ rows: parts, mismatches } = await withLocks(adapter, await adapter.readEpisodeMetadata(viewer, series.itemId), findMismatches));
             }
@@ -826,7 +875,11 @@ export function registerFixMetadata(
             const film = series.kind === 'movie' ? mismatches[0] : undefined;
             // One decision, used by the summary, the warning and the token
             // binding, so the three cannot disagree about which id is pinned.
-            const provider = pinnedProvider(series);
+            // Radarr's id wins over the item's own, which is the wrong one.
+            const other = film?.managed;
+            const provider = pinnedProvider(other === undefined ? series : { ...series, tmdbId: other.tmdbId });
+            const otherLine = film === undefined ? undefined : otherFilmLine(film, serverName(adapter));
+            const differs = otherLine ?? `its file names a different ${film?.reasons.includes('year') === true ? 'year' : 'title'}`;
             // The Plex Movie agent takes a film's year from Plex's own metadata,
             // so re-matching to the id Plex already holds leaves it alone (#312).
             const plexFilm = film !== undefined && adapter.type === 'plex';
@@ -854,9 +907,9 @@ export function registerFixMetadata(
                         : pinned === mismatches.length
                           ? `${series.title} has ${mismatches.length} of ${comparable} episodes disagreeing with their files, but every one of them was matched to a specific provider episode. A refresh will not move those, and this repair is expected to change nothing.`
                           : plexFilm
-                            ? `Re-match ${series.title} in Plex${provider.id === undefined ? '' : ` using ${provider.label}`} and refresh it from Plex's own metadata: its file names a different ${film.reasons.includes('year') ? 'year' : 'title'}.`
+                            ? `Re-match ${series.title} in Plex${provider.id === undefined ? '' : ` using ${provider.label}`} and refresh it from Plex's own metadata: ${differs}.`
                             : film !== undefined
-                            ? `Re-identify ${series.title} against ${provider.label} and replace all of its metadata: its file names a different ${film.reasons.includes('year') ? 'year' : 'title'}.`
+                            ? `Re-identify ${series.title} against ${provider.label} and replace all of its metadata: ${differs}.`
                             : `Re-identify ${series.title} against ${provider.label} and replace all of its metadata: ${mismatches.length} of ${comparable} ${unit} disagree with their files.`,
                 effects: [
                     ...(sameMatch
@@ -897,14 +950,16 @@ export function registerFixMetadata(
                     // m3: an id that came only from the media server is not
                     // independent evidence; it may be the wrong id that caused
                     // this. Say so rather than presenting it as a fix.
-                    ...(provider.id !== undefined && series.unmanaged
+                    ...(provider.id !== undefined && series.unmanaged && other === undefined
                         ? [
                               `${provider.label} is the media server's own id for this title, and no Radarr or Sonarr manages it. So re-identifying may pin exactly the id that is already wrong.`
                           ]
                         : []),
                     ...(film !== undefined
                         ? [
-                              film.reasons.includes('year')
+                              otherLine !== undefined
+                                  ? `The repair takes Radarr's id. If Radarr has the wrong film for this file, correct it there instead.`
+                                  : film.reasons.includes('year')
                                   ? "The year in the filename disagrees with the server's, the stronger signal: it usually means a different film was matched."
                                   : 'Only the title text disagrees, the weaker signal, and legitimate for an alternate or regional title.'
                           ]
@@ -943,7 +998,9 @@ export function registerFixMetadata(
                     // The id `apply` will actually pin, not just the series one:
                     // a film pins TMDB, and binding only TVDB left a change to
                     // the film's merged TMDB id invisible to the token.
-                    ...(provider.id === undefined ? {} : { providerId: provider.id })
+                    ...(provider.id === undefined ? {} : { providerId: provider.id }),
+                    // Checked after the write: the server has to hold this id.
+                    ...(other === undefined ? {} : { expectTmdbId: other.tmdbId })
                 }
             };
         },
@@ -971,6 +1028,7 @@ ${note}`;
                       itemId: string;
                       kind: 'movie' | 'series' | 'book';
                       providerId?: { tvdbId?: number; tmdbId?: number };
+                      expectTmdbId?: number;
                       changes?: BookFields;
                   };
             if (bound.kind === 'retag') {
@@ -992,7 +1050,16 @@ ${note}`;
             const read = async (locks = false): Promise<Reading> => {
                 if (series.kind === 'movie') {
                     const films = await adapter.readMovieMetadata(viewer, series.itemId);
-                    return { mismatches: findMovieMismatches(films), compared: films.filter(hasPath).length };
+                    const compared = films.filter(hasPath);
+                    // Judged on the id alone: mid-refresh a film can hold none,
+                    // which finds nothing and must not read as repaired.
+                    const mismatches =
+                        bound.expectTmdbId === undefined
+                            ? findMovieMismatches(films)
+                            : compared
+                                  .filter(m => m.providerIds?.Tmdb !== String(bound.expectTmdbId))
+                                  .map(m => ({ id: m.id, path: m.path ?? '', serverTitle: m.name, reasons: ['id' as const] }));
+                    return { mismatches, compared: compared.length };
                 }
                 const episodes = await adapter.readEpisodeMetadata(viewer, series.itemId);
                 const { mismatches } = locks ? await withLocks(adapter, episodes, findMismatches) : { mismatches: findMismatches(episodes) };
