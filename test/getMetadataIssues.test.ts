@@ -566,6 +566,34 @@ describe('films a Plex repair cannot move', () => {
         expect(row).toMatchObject({ remedy: 'refresh_metadata' });
     });
 
+    /** #844: the title and year pass, and only Radarr knows it is another film. */
+    it('sends a film Radarr knows by another TMDB id to a repair, naming both', async () => {
+        const library = {
+            load: async () => ({
+                index: {
+                    all: () => [
+                        {
+                            kind: 'movie',
+                            title: 'Control',
+                            year: 2022,
+                            ids: { tmdb: 986088 },
+                            acquisition: { service: 'radarr', id: '7', monitored: true, hasFile: true, path: '/data/movies/Control (2022)' },
+                            presence: 'arr_only'
+                        }
+                    ]
+                },
+                degraded: []
+            })
+        } as unknown as LibraryLoader;
+        const film = { id: 'p2', name: 'Under Her Control', year: 2022, path: '/movies/Control (2022)/Control (2022).mkv', providerIds: { Tmdb: '946703' } };
+        const [row] = (await buildGetMetadataIssues([plex([film])], identity, { detail: 'full', limit: 50, offset: 0, library })).items;
+
+        expect(row).toMatchObject({ itemId: 'p2', kind: 'movie', numbering: 1, titleOnly: 0, remedy: 'refresh_metadata' });
+        expect(row?.fix).toContain('TMDB 986088');
+        expect(row?.fix).toContain('TMDB 946703');
+        expect(row?.fix).toContain('allow_metadata_repair');
+    });
+
     // Jellyfin refreshes a film from TMDB, so a stale year there can move.
     it('leaves the same film on Jellyfin to a refresh', async () => {
         const [row] = (await sweep(adapterWith({}, [], [matched]))).items;

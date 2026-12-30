@@ -10,7 +10,8 @@ import {
     parseMovieFile,
     managedSeriesOf,
     summariseSeries,
-    type EpisodeRecord
+    type EpisodeRecord,
+    type ManagedFilm
 } from '../src/core/episodeMismatch.ts';
 import { fenceText } from '../src/core/fence.ts';
 
@@ -558,6 +559,52 @@ describe('false positives on a real Plex library', () => {
 
     it('still flags a matched film whose year and title both disagree', () => {
         expect(findMovieMismatches([plexFilm('Something Else Entirely', 2015, 'Mad Max 2 (1981)')])[0]?.reasons).toEqual(['year', 'title']);
+    });
+
+    /** #844: Plex matched the file of Control (2022) to Under Her Control (2022). */
+    describe('a film Radarr knows by another TMDB id', () => {
+        const wrong = { ...plexFilm('Under Her Control', 2022, 'Control (2022)'), providerIds: { Tmdb: '946703', Imdb: 'tt0000002' } };
+        const radarr = (over: Partial<ManagedFilm> = {}): ManagedFilm => ({
+            key: 'tmdb:986088',
+            title: 'Control',
+            path: '/data/media/movies/Control (2022)',
+            tmdbId: 986088,
+            year: 2022,
+            imdbId: 'tt0000001',
+            ...over
+        });
+
+        it('is flagged on the id, with both sides named', () => {
+            expect(findMovieMismatches([wrong], [radarr()])).toMatchObject([
+                { id: 'Under Her Control', reasons: ['id'], managed: { title: 'Control', tmdbId: 986088 }, serverTmdbId: 946703 }
+            ]);
+        });
+
+        it('is flagged when the title and year both agree', () => {
+            const remake = { ...plexFilm('Control', 2022, 'Control (2022)'), providerIds: { Tmdb: '946703' } };
+            expect(findMovieMismatches([remake], [radarr()])[0]?.reasons).toEqual(['id']);
+        });
+
+        it('stays quiet on another title for the same film', () => {
+            const film = { ...plexFilm('The Road Warrior', 1981, 'Mad Max 2 (1981)'), providerIds: { Tmdb: '8810' } };
+            expect(findMovieMismatches([film], [radarr({ title: 'Mad Max 2', path: '/movies/Mad Max 2 (1981)', tmdbId: 8810, year: 1981 })])).toEqual([]);
+        });
+
+        it.each([
+            ['Radarr does not manage it', wrong, []],
+            ['two films share the folder', wrong, [radarr(), radarr({ key: 'tmdb:5', tmdbId: 5 })]],
+            ['the server holds no TMDB id', { ...wrong, providerIds: { Imdb: 'tt0000002' } }, [radarr()]],
+            ['both sides hold the same IMDb id', { ...wrong, providerIds: { Tmdb: '946703', Imdb: 'tt0000001' } }, [radarr()]],
+            ['the file names another year than Radarr', wrong, [radarr({ year: 1998 })]],
+            ['the file sits below a film folder of its own', { ...wrong, path: '/movies/Control (2022)/Other Film (2022)/Other Film (2022).mkv', name: 'Other Film' }, [radarr()]],
+            ['only a folder name without a year agrees', { ...wrong, name: 'Control', path: '/old/Control/control.mkv' }, [radarr({ path: '/movies/Control' })]]
+        ])('makes no claim when %s', (_why, film, films) => {
+            expect(findMovieMismatches([film], films)).toEqual([]);
+        });
+
+        it('is held by a locked title, which would keep the wrong name', () => {
+            expect(findMovieMismatches([{ ...wrong, lockedFields: ['title'] }], [radarr()])[0]?.locked).toBe(true);
+        });
     });
 
     const episode = (name: string, file: string): EpisodeRecord =>
