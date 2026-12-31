@@ -68,13 +68,24 @@ describe('updating something already in the library', () => {
         expect(put?.body).not.toHaveProperty('path');
     });
 
-    it('replaces the tag set', async () => {
-        const s = stack('movie');
-        await new RadarrAdapter(keyed(7878), s.impl).updateMedia('15', { tagIds: [2], moveFiles: false });
+    it.each([
+        ['omitted defaults to replace on Radarr', 'movie', RadarrAdapter, 'movieIds', undefined, 'replace'],
+        ['replace on Radarr', 'movie', RadarrAdapter, 'movieIds', 'replace', 'replace'],
+        ['add on Radarr', 'movie', RadarrAdapter, 'movieIds', 'add', 'add'],
+        ['remove on Radarr', 'movie', RadarrAdapter, 'movieIds', 'remove', 'remove'],
+        ['add on Sonarr', 'series', SonarrAdapter, 'seriesIds', 'add', 'add'],
+        ['remove on Sonarr', 'series', SonarrAdapter, 'seriesIds', 'remove', 'remove']
+    ] as const)('sends applyTags when %s', async (_name, resource, Adapter, idsField, applyTags, expectedApplyTags) => {
+        const s = stack(resource);
+        await new Adapter(keyed(7878), s.impl).updateMedia('15', {
+            tagIds: [2],
+            ...(applyTags === undefined ? {} : { applyTags }),
+            moveFiles: false
+        });
         expect(s.sent.find(x => x.method === 'PUT')?.body).toEqual({
-            movieIds: [15],
+            [idsField]: [15],
             tags: [2],
-            applyTags: 'replace',
+            applyTags: expectedApplyTags,
             moveFiles: false
         });
     });

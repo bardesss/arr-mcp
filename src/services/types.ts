@@ -2425,6 +2425,9 @@ export interface MetadataProfileCapable {
 export const hasMetadataProfiles = (a: ServiceAdapter): a is ServiceAdapter & MetadataProfileCapable =>
     typeof (a as Partial<MetadataProfileCapable>).listMetadataProfiles === 'function';
 
+/** How `tagIds` applies to an item's tags on the *arr editor endpoints. */
+export type ApplyTagsMode = 'add' | 'remove' | 'replace';
+
 /**
  * Changing something already in the library. Every field is optional and
  * **absent means leave it alone**: Radarr and Sonarr both replace the whole
@@ -2439,6 +2442,8 @@ export type MediaUpdateOptions = {
     minimumAvailability?: string;
     seriesType?: string;
     tagIds?: number[];
+    /** How `tagIds` applies to the item's tags. Defaults to `replace`. */
+    applyTags?: ApplyTagsMode;
     /** Lidarr only: its second profile, beside the quality profile. */
     metadataProfileId?: number;
     /** Sonarr only: whether seasons it finds later are monitored (`all` or

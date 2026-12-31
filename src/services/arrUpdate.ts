@@ -69,7 +69,7 @@ export async function updateArrMedia(
     if (opts.rootFolderPath !== undefined) body.rootFolderPath = opts.rootFolderPath;
     if (opts.tagIds !== undefined) {
         body.tags = opts.tagIds;
-        body.applyTags = 'replace';
+        body.applyTags = opts.applyTags ?? 'replace';
     }
     // `moveFiles` is only ever true alongside a new root folder: the flag
     // means "move to the folder this body names", and sending it without one

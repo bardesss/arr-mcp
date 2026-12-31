@@ -940,8 +940,9 @@ export class LidarrAdapter
      * whole artist and queues a `MoveArtist` on every call, even with
      * `moveFiles=false` and the path unchanged, where the editor moves only
      * when given a root folder. The editor sets only the fields it is sent, so
-     * there is nothing to read back first, and `tags` replace the set as on
-     * Radarr and Sonarr (`applyTags: "replace"`).
+     * there is nothing to read back first, and `applyTags` defaults to
+     * `"replace"` (also taking `"add"` and `"remove"`), as on Radarr and
+     * Sonarr.
      *
      * Unlike `PUT /artist/{id}`, the editor publishes no `ArtistEditedEvent`,
      * so a new metadata profile starts no refresh: it applies at the artist's
@@ -955,7 +956,7 @@ export class LidarrAdapter
             ...(opts.qualityProfileId === undefined ? {} : { qualityProfileId: opts.qualityProfileId }),
             ...(opts.metadataProfileId === undefined ? {} : { metadataProfileId: opts.metadataProfileId }),
             ...(opts.rootFolderPath === undefined ? {} : { rootFolderPath: opts.rootFolderPath }),
-            ...(opts.tagIds === undefined ? {} : { tags: opts.tagIds, applyTags: 'replace' }),
+            ...(opts.tagIds === undefined ? {} : { tags: opts.tagIds, applyTags: opts.applyTags ?? 'replace' }),
             // Only ever true beside a new root folder, as on Radarr and Sonarr.
             moveFiles: opts.rootFolderPath !== undefined && opts.moveFiles
         });
