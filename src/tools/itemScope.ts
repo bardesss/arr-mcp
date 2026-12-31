@@ -17,6 +17,11 @@ export function refuseBoth(season: number | undefined, episodes: readonly string
     }
 }
 
+/** Turning a monitored flag on only stores it: none of the *arrs queues a search for that edit. */
+export function monitoredEffect(service: string, scope: string): string {
+    return `${service} can grab new releases for ${scope} as they appear, but this starts no search. Use trigger_search to look for what is already out.`;
+}
+
 /**
  * Refuses a season or episode id the item does not have. Sonarr accepts a
  * command or an edit matching nothing and reports success, so an unchecked id

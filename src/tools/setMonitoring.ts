@@ -13,7 +13,7 @@ import type { LibraryLoader } from './library.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
 import { titled } from '../core/labels.ts';
 import { targetInput, serviceTarget } from './serviceTarget.ts';
-import { checkScope, EPISODE_LIMIT, refuseBoth } from './itemScope.ts';
+import { checkScope, EPISODE_LIMIT, monitoredEffect, refuseBoth } from './itemScope.ts';
 
 const TARGET = serviceTarget({
     services: ['sonarr', 'whisparr', 'lidarr'],
@@ -186,7 +186,7 @@ export function registerSetMonitoring(
 
             const effects = [
                 monitored
-                    ? `${who} will search for missing ${service === 'lidarr' ? 'tracks' : 'episodes'} in ${scope}.`
+                    ? monitoredEffect(who, scope)
                     : `${who} will stop searching for ${scope}. Files already on disk are untouched.`
             ];
 

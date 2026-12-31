@@ -184,6 +184,13 @@ describe('update_media previews', () => {
         expect(structuredContent.confirm_token).toBeUndefined();
     });
 
+    it('says that monitoring starts no search', async () => {
+        const s = stack('movie', { ...MOVIE, monitored: false });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', monitored: true });
+        expect(structuredContent.effects.join(' ')).toMatch(/starts no search.*trigger_search/);
+    });
+
     it('refuses when no field was named', async () => {
         const h = harness();
         await expect(h.call({ service: 'radarr', id: '15', dry_run: true })).rejects.toThrow(/nothing to change/i);
