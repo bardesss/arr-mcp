@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.14.1](https://github.com/bardesss/arr-mcp/compare/v2.14.0...v2.14.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* say that turning monitoring on starts no search ([#853](https://github.com/bardesss/arr-mcp/issues/853)) ([9cbc1e0](https://github.com/bardesss/arr-mcp/commit/9cbc1e0f2b05b39edaad8376e457678c3b8050b6))
+
 ## [2.14.0](https://github.com/bardesss/arr-mcp/compare/v2.13.0...v2.14.0) (2026-12-30)
 
 
