@@ -282,6 +282,8 @@ tells you which key you would need to set.
 `set_monitoring` (safe: nothing is deleted and Sonarr can undo it) turns
 monitoring on or off for a whole series, one season, or specific episodes: give
 `season` or `episodes`, never both, and giving neither targets the whole series.
+Turning monitoring on starts no search. Follow it with `trigger_search` to look
+for releases that are already out.
 
 `trigger_search` takes the same `season` and `episodes` pair, refusing both
 together: on Sonarr they select `SeasonSearch` or `EpisodeSearch` instead of

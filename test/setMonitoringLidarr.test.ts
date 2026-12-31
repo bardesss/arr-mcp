@@ -133,6 +133,13 @@ describe('set_monitoring on lidarr', () => {
             );
         });
 
+        it('says that monitoring starts no search', async () => {
+            const h = harness({ ...DEFAULT_ROUTES, '/api/v1/album/7': { ...ALBUM, monitored: false } });
+            const preview = await h.call({ service: 'lidarr', level: 'album', id: '7', monitored: true });
+
+            expect(String(preview.structuredContent.effects)).toMatch(/Lidarr .*starts no search.*trigger_search/);
+        });
+
         it('refuses a season on an album, before a token is issued or a call is made', async () => {
             const h = harness();
             await expect(h.call({ service: 'lidarr', level: 'album', id: '7', monitored: false, season: 1 })).rejects.toThrow(

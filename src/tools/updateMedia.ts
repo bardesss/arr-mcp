@@ -17,6 +17,7 @@ import {
 } from '../services/types.ts';
 import { applyArtistPolicy, planArtistPolicy } from './artistPolicy.ts';
 import { chooseOne, freeSpace, isNumeric, FOLDER_MATCH, PROFILE_MATCH, TAG_MATCH } from './chooseOne.ts';
+import { monitoredEffect } from './itemScope.ts';
 import { NO_ALBUMS_PROFILE, SEARCH_AFTER_REFRESH } from './lidarrProfiles.ts';
 import { registerWriteTool, type WriteContext, type WritePlan } from './write.ts';
 import { titled } from '../core/labels.ts';
@@ -454,7 +455,7 @@ export function registerUpdateMedia(
                     lidarr
                         ? artistMonitoredEffect(service, label, monitored)
                         : monitored
-                          ? `${service} will search for anything missing from ${label}.`
+                          ? monitoredEffect(service, label)
                           : `${service} will stop searching for ${label}. Files already on disk are untouched.`
                 );
                 changes.push('monitoring');
