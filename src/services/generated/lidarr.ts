@@ -1967,6 +1967,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delayprofile/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DelayProfileResource"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/diskspace": {
         parameters: {
             query?: never;
@@ -5515,6 +5550,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PluginResource"][];
+                        "application/json": components["schemas"]["PluginResource"][];
+                        "text/json": components["schemas"]["PluginResource"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/qualitydefinition/{id}": {
         parameters: {
             query?: never;
@@ -5949,7 +6021,7 @@ export interface paths {
                     includeArtist?: boolean;
                     includeAlbum?: boolean;
                     artistIds?: number[];
-                    protocol?: components["schemas"]["DownloadProtocol"];
+                    protocol?: string;
                     quality?: number[];
                 };
                 header?: never;
@@ -6888,6 +6960,51 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    rootFolderPaths?: string[];
+                    rootFolderPathsNot?: boolean;
+                    tagIds?: number[];
+                    tagIdsNot?: boolean;
+                    qualityProfileIds?: number[];
+                    qualityProfileIdsNot?: boolean;
+                    metadataProfileIds?: number[];
+                    metadataProfileIdsNot?: boolean;
+                    monitored?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatisticsResource"];
+                    };
                 };
             };
         };
@@ -7883,9 +8000,9 @@ export interface components {
             duration?: number;
             /** Format: int32 */
             trackCount?: number;
-            media?: components["schemas"]["MediumResource"][] | null;
             /** Format: int32 */
             readonly mediumCount?: number;
+            media?: components["schemas"]["MediumResource"][] | null;
             disambiguation?: string | null;
             country?: string[] | null;
             label?: string[] | null;
@@ -7909,13 +8026,13 @@ export interface components {
             duration?: number;
             albumType?: string | null;
             secondaryTypes?: string[] | null;
-            /** Format: int32 */
-            readonly mediumCount?: number;
             ratings?: components["schemas"]["Ratings"];
             /** Format: date-time */
             releaseDate?: string | null;
             releases?: components["schemas"]["AlbumReleaseResource"][] | null;
             genres?: string[] | null;
+            /** Format: int32 */
+            readonly mediumCount?: number;
             media?: components["schemas"]["MediumResource"][] | null;
             artist?: components["schemas"]["ArtistResource"];
             images?: components["schemas"]["MediaCover"][] | null;
@@ -7959,6 +8076,11 @@ export interface components {
             artist?: components["schemas"]["AlbumStudioArtistResource"][] | null;
             monitoringOptions?: components["schemas"]["MonitoringOptions"];
             monitorNewItems?: components["schemas"]["NewItemMonitorTypes"];
+        };
+        AlbumTypeStatisticsResource: {
+            albumType?: string | null;
+            /** Format: int32 */
+            albumCount?: number;
         };
         AlbumsMonitoredResource: {
             albumIds?: number[] | null;
@@ -8095,7 +8217,7 @@ export interface components {
             customFormats?: components["schemas"]["CustomFormatResource"][] | null;
             /** Format: date-time */
             date?: string;
-            protocol?: components["schemas"]["DownloadProtocol"];
+            protocol?: string | null;
             indexer?: string | null;
             message?: string | null;
             artist?: components["schemas"]["ArtistResource"];
@@ -8200,16 +8322,28 @@ export interface components {
         };
         /** @enum {string} */
         DatabaseType: "sqLite" | "postgreSQL";
+        DecadeStatisticsResource: {
+            /** Format: int32 */
+            decade?: number | null;
+            /** Format: int32 */
+            albumCount?: number;
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
+        };
+        DelayProfileProtocolItemResource: {
+            name?: string | null;
+            protocol?: string | null;
+            allowed?: boolean;
+            /** Format: int32 */
+            delay?: number;
+        };
         DelayProfileResource: {
             /** Format: int32 */
             id?: number;
-            enableUsenet?: boolean;
-            enableTorrent?: boolean;
-            preferredProtocol?: components["schemas"]["DownloadProtocol"];
-            /** Format: int32 */
-            usenetDelay?: number;
-            /** Format: int32 */
-            torrentDelay?: number;
+            name?: string | null;
+            items?: components["schemas"]["DelayProfileProtocolItemResource"][] | null;
             bypassIfHighestQuality?: boolean;
             bypassIfAboveCustomFormatScore?: boolean;
             /** Format: int32 */
@@ -8259,14 +8393,12 @@ export interface components {
             tags?: number[] | null;
             presets?: components["schemas"]["DownloadClientResource"][] | null;
             enable?: boolean;
-            protocol?: components["schemas"]["DownloadProtocol"];
+            protocol?: string | null;
             /** Format: int32 */
             priority?: number;
             removeCompletedDownloads?: boolean;
             removeFailedDownloads?: boolean;
         };
-        /** @enum {string} */
-        DownloadProtocol: "unknown" | "usenet" | "torrent";
         /** @enum {string} */
         EntityHistoryEventType: "unknown" | "grabbed" | "artistFolderImported" | "trackFileImported" | "downloadFailed" | "trackFileDeleted" | "trackFileRenamed" | "albumImportIncomplete" | "downloadImported" | "trackFileRetagged" | "downloadIgnored";
         Field: {
@@ -8291,6 +8423,15 @@ export interface components {
         };
         /** @enum {string} */
         FileDateType: "none" | "albumReleaseDate";
+        GenreStatisticsResource: {
+            genre?: string | null;
+            /** Format: int32 */
+            albumCount?: number;
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
+        };
         /** @enum {string} */
         HealthCheckResult: "ok" | "notice" | "warning" | "error";
         HealthResource: {
@@ -8350,6 +8491,7 @@ export interface components {
             launchBrowser?: boolean;
             authenticationMethod?: components["schemas"]["AuthenticationType"];
             authenticationRequired?: components["schemas"]["AuthenticationRequiredType"];
+            allowedHosts?: string | null;
             analyticsEnabled?: boolean;
             username?: string | null;
             password?: string | null;
@@ -8363,6 +8505,7 @@ export interface components {
             sslCertPath?: string | null;
             sslCertPassword?: string | null;
             urlBase?: string | null;
+            trustedNetworks?: string | null;
             instanceName?: string | null;
             applicationUrl?: string | null;
             updateAutomatically?: boolean;
@@ -8477,7 +8620,7 @@ export interface components {
             enableInteractiveSearch?: boolean;
             supportsRss?: boolean;
             supportsSearch?: boolean;
-            protocol?: components["schemas"]["DownloadProtocol"];
+            protocol?: string | null;
             /** Format: int32 */
             priority?: number;
             /** Format: int32 */
@@ -8492,6 +8635,15 @@ export interface components {
             id?: number;
             name?: string | null;
             readonly nameLower?: string | null;
+        };
+        LargestArtistStatisticsResource: {
+            /** Format: int32 */
+            artistId?: number;
+            artistName?: string | null;
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
         };
         Links: {
             url?: string | null;
@@ -8585,13 +8737,18 @@ export interface components {
             rejections?: components["schemas"]["Rejection"][] | null;
         };
         MediaCover: {
-            url?: string | null;
             coverType?: components["schemas"]["MediaCoverTypes"];
-            readonly extension?: string | null;
+            url?: string | null;
             remoteUrl?: string | null;
+            readonly extension?: string | null;
         };
         /** @enum {string} */
         MediaCoverTypes: "unknown" | "poster" | "banner" | "fanart" | "screenshot" | "headshot" | "cover" | "disc" | "logo" | "clearlogo";
+        MediaFormatStatisticsResource: {
+            mediaFormat?: string | null;
+            /** Format: int32 */
+            albumCount?: number;
+        };
         MediaInfoModel: {
             audioFormat?: string | null;
             /** Format: int32 */
@@ -8658,6 +8815,13 @@ export interface components {
             primaryAlbumTypes?: components["schemas"]["ProfilePrimaryAlbumTypeItemResource"][] | null;
             secondaryAlbumTypes?: components["schemas"]["ProfileSecondaryAlbumTypeItemResource"][] | null;
             releaseStatuses?: components["schemas"]["ProfileReleaseStatusItemResource"][] | null;
+        };
+        MetadataProfileStatisticsResource: {
+            /** Format: int32 */
+            metadataProfileId?: number;
+            name?: string | null;
+            /** Format: int32 */
+            artistCount?: number;
         };
         MetadataProviderConfigResource: {
             /** Format: int32 */
@@ -8768,6 +8932,9 @@ export interface components {
             artistTitleInfo?: components["schemas"]["ArtistTitleInfo"];
             quality?: components["schemas"]["QualityModel"];
             releaseDate?: string | null;
+            /** Format: int32 */
+            releaseYear?: number | null;
+            yearConfidence?: components["schemas"]["YearMatchConfidence"];
             discography?: boolean;
             /** Format: int32 */
             discographyStart?: number;
@@ -8808,6 +8975,16 @@ export interface components {
         };
         PingResource: {
             status?: string | null;
+        };
+        PluginResource: {
+            /** Format: int32 */
+            id?: number;
+            name?: string | null;
+            owner?: string | null;
+            githubUrl?: string | null;
+            installedVersion?: string | null;
+            availableVersion?: string | null;
+            updateAvailable?: boolean;
         };
         PrimaryAlbumType: {
             /** Format: int32 */
@@ -8898,6 +9075,24 @@ export interface components {
             cutoffFormatScore?: number;
             formatItems?: components["schemas"]["ProfileFormatItemResource"][] | null;
         };
+        QualityProfileStatisticsResource: {
+            /** Format: int32 */
+            qualityProfileId?: number;
+            name?: string | null;
+            /** Format: int32 */
+            artistCount?: number;
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
+        };
+        QualityStatisticsResource: {
+            quality?: components["schemas"]["Quality"];
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
+        };
         QueueBulkResource: {
             ids?: number[] | null;
         };
@@ -8931,7 +9126,7 @@ export interface components {
             statusMessages?: components["schemas"]["TrackedDownloadStatusMessage"][] | null;
             errorMessage?: string | null;
             downloadId?: string | null;
-            protocol?: components["schemas"]["DownloadProtocol"];
+            protocol?: string | null;
             downloadClient?: string | null;
             downloadClientHasPostImportCategory?: boolean;
             indexer?: string | null;
@@ -9037,7 +9232,7 @@ export interface components {
             seeders?: number | null;
             /** Format: int32 */
             leechers?: number | null;
-            protocol?: components["schemas"]["DownloadProtocol"];
+            protocol?: string | null;
             /** Format: int32 */
             indexerFlags?: number;
             /** Format: int32 */
@@ -9127,6 +9322,11 @@ export interface components {
             id?: number;
             name?: string | null;
         };
+        SecondaryTypeStatisticsResource: {
+            secondaryType?: string | null;
+            /** Format: int32 */
+            albumCount?: number;
+        };
         SelectOption: {
             /** Format: int32 */
             value?: number;
@@ -9137,6 +9337,54 @@ export interface components {
         };
         /** @enum {string} */
         SortDirection: "default" | "ascending" | "descending";
+        StatisticsResource: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            artistCount?: number;
+            /** Format: int32 */
+            monitoredArtistCount?: number;
+            /** Format: int32 */
+            completedArtistCount?: number;
+            /** Format: int32 */
+            continuingArtistCount?: number;
+            /** Format: int32 */
+            endedArtistCount?: number;
+            /** Format: int32 */
+            deletedArtistCount?: number;
+            /** Format: int32 */
+            albumCount?: number;
+            /** Format: int32 */
+            monitoredAlbumCount?: number;
+            /** Format: int32 */
+            completedAlbumCount?: number;
+            /** Format: int32 */
+            missingAlbumCount?: number;
+            /** Format: int32 */
+            totalTrackCount?: number;
+            /** Format: int32 */
+            monitoredTrackCount?: number;
+            /** Format: int32 */
+            downloadedTrackCount?: number;
+            /** Format: int32 */
+            missingTrackCount?: number;
+            /** Format: int32 */
+            unreleasedTrackCount?: number;
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
+            qualityProfileStatistics?: components["schemas"]["QualityProfileStatisticsResource"][] | null;
+            metadataProfileStatistics?: components["schemas"]["MetadataProfileStatisticsResource"][] | null;
+            qualityStatistics?: components["schemas"]["QualityStatisticsResource"][] | null;
+            tagStatistics?: components["schemas"]["TagStatisticsResource"][] | null;
+            albumTypeStatistics?: components["schemas"]["AlbumTypeStatisticsResource"][] | null;
+            secondaryTypeStatistics?: components["schemas"]["SecondaryTypeStatisticsResource"][] | null;
+            decadeStatistics?: components["schemas"]["DecadeStatisticsResource"][] | null;
+            genreStatistics?: components["schemas"]["GenreStatisticsResource"][] | null;
+            largestArtistStatistics?: components["schemas"]["LargestArtistStatisticsResource"][] | null;
+            mediaFormatStatistics?: components["schemas"]["MediaFormatStatisticsResource"][] | null;
+        };
         SystemResource: {
             appName?: string | null;
             instanceName?: string | null;
@@ -9156,6 +9404,7 @@ export interface components {
             isOsx?: boolean;
             isWindows?: boolean;
             isDocker?: boolean;
+            isContainerized?: boolean;
             mode?: components["schemas"]["RuntimeMode"];
             branch?: string | null;
             databaseType?: components["schemas"]["DatabaseType"];
@@ -9195,6 +9444,17 @@ export interface components {
             /** Format: int32 */
             id?: number;
             label?: string | null;
+        };
+        TagStatisticsResource: {
+            /** Format: int32 */
+            tagId?: number;
+            label?: string | null;
+            /** Format: int32 */
+            artistCount?: number;
+            /** Format: int32 */
+            trackFileCount?: number;
+            /** Format: int64 */
+            sizeOnDisk?: number;
         };
         TaskResource: {
             /** Format: int32 */
@@ -9322,6 +9582,8 @@ export interface components {
         };
         /** @enum {string} */
         WriteAudioTagsType: "no" | "newFiles" | "allFiles" | "sync";
+        /** @enum {string} */
+        YearMatchConfidence: "none" | "low" | "medium" | "high";
     };
     responses: never;
     parameters: never;
