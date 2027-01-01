@@ -2270,6 +2270,21 @@ the structured result can still pass them to `grab_release`. A guid shaped
 like an id (no whitespace, brackets or angle brackets) appears bare; any other
 is fenced like a title, and that row can be grabbed by `release_title` instead.
 
+`title_contains` and `quality` narrow the list before `limit` and `offset`
+apply. `title_contains` takes one or more texts and keeps a release whose name
+has any of them, without regard to case, accents or apostrophes and with dots
+and dashes read as spaces, so `directors cut` finds `Director's.Cut`. `quality`
+takes quality names as the service reports them (`WEBDL-1080p`), matched whole,
+or resolutions (`1080p`; `4K` is read as `2160p`). With both, a release has to
+pass both. `total` then counts the matches and `counts` keeps everything the
+search found, which the text gives as `14 of 1132 releases match`. When nothing
+matches, `note` names the qualities there are instead.
+
+One search answers the calls after it for five minutes, so the next page or
+another filter does not poll the indexers again, and `note` says when that
+happened. Only the last search per instance is kept, and a search that failed
+or found nothing is not. `grab_release` always runs its own.
+
 This call is slow: the service polls every configured indexer before
 answering. Its per-call timeout is 120 seconds rather than the usual 10. A long
 wait here is not a hang; retrying it starts a second full indexer sweep.

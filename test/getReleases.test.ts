@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KeyedServiceConfig } from '../src/config/schema.ts';
 import { RadarrAdapter } from '../src/services/radarr.ts';
 import { SonarrAdapter } from '../src/services/sonarr.ts';
 import type { ServiceAdapter } from '../src/services/types.ts';
-import { buildGetReleases } from '../src/tools/getReleases.ts';
+import { buildGetReleases, releasesSummary } from '../src/tools/getReleases.ts';
 import { repeat } from './helpers/bigFixture.ts';
 import { expectWithinBudget } from './helpers/budget.ts';
 import { serving } from './helpers/serve.ts';
@@ -149,5 +149,152 @@ describe('get_releases', () => {
         const many = repeat(RADARR_RELEASES[0]!, 500);
         const result = await buildGetReleases([radarr(many)], { service: 'radarr', id: '340', detail: 'standard', limit: 500 });
         expectWithinBudget(result, 40_000);
+    });
+});
+
+const named = (title: string, quality?: string, n = 0) => ({
+    guid: `guid-${title}-${n}`,
+    indexerId: n,
+    indexer: `Indexer ${n}`,
+    title,
+    ...(quality === undefined ? {} : { quality: { quality: { name: quality } } }),
+    rejected: false,
+    rejections: []
+});
+
+const MIXED = [
+    named('Some.Movie.2024.2160p.UHD.Remux', 'Remux-2160p'),
+    named('Some.Movie.2024.Directors.Cut.1080p.WEB-DL', 'WEBDL-1080p'),
+    named('Some Movie 2024 EXTENDED 1080p BluRay', 'Bluray-1080p'),
+    named('Some.Movie.2024.Extended.2160p.WEB-DL', 'WEBDL-2160p'),
+    named('Some.Movie.2024.1080p.Remux', 'Remux-1080p'),
+    named('Some.Movie.2024')
+];
+
+describe('get_releases filters', () => {
+    const find = (filters: { title_contains?: string[]; quality?: string[]; limit?: number; offset?: number }) =>
+        buildGetReleases([radarr(MIXED)], { ...opts, service: 'radarr', id: '340', ...filters });
+    const guids = async (filters: Parameters<typeof find>[0]) => (await find(filters)).items.map(i => i.guid);
+    const at = (...rows: number[]) => rows.map(i => MIXED[i]?.guid);
+
+    it.each([
+        ['ignores case', ['extended'], [2, 3]],
+        ['matches any of the words', ['extended', 'directors'], [1, 2, 3]],
+        ['reads dots and dashes as spaces', ['directors cut'], [1]],
+        ['drops an apostrophe', ["Director's Cut"], [1]],
+        ['does not match across a separator', ['hdr'], []],
+        ['does not match the fence around the name', ['untrusted'], []]
+    ])('title_contains %s', async (_name, title_contains, rows) => {
+        expect(await guids({ title_contains })).toEqual(at(...rows));
+    });
+
+    it.each([
+        ['an exact name, in any case', ['webdl-1080p'], [1]],
+        ['a name without its Remux sibling', ['Bluray-1080p'], [2]],
+        ['several names', ['WEBDL-1080p', 'Remux-2160p'], [0, 1]],
+        ['a resolution', ['1080p'], [1, 2, 4]],
+        ['a resolution without the p', ['1080'], [1, 2, 4]],
+        ['4K as 2160p', ['4K'], [0, 3]]
+    ])('quality takes %s', async (_name, quality, rows) => {
+        expect(await guids({ quality })).toEqual(at(...rows));
+    });
+
+    it('needs both when both are given', async () => {
+        expect(await guids({ title_contains: ['extended'], quality: ['1080p'] })).toEqual(at(2));
+    });
+
+    it('pages the matches, and keeps the count of everything found', async () => {
+        const result = await find({ quality: ['1080p'], limit: 1, offset: 1 });
+        expect(result.items.map(i => i.guid)).toEqual(at(2));
+        expect(result).toMatchObject({ total: 3, returned: 1, offset: 1, truncated: true, counts: { radarr: 6 } });
+        expect(releasesSummary(result, 'radarr', '340', 'radarr', true)).toContain('3 of 6 releases match for radarr 340, 1 returned');
+    });
+
+    it('names the qualities of the releases whose name matched when none has the quality asked for', async () => {
+        const result = await find({ title_contains: ['directors cut'], quality: ['2160p'] });
+        expect(result.total).toBe(0);
+        expect(result.note).toContain('WEBDL-1080p (1)');
+        expect(result.note).not.toContain('Remux-2160p');
+    });
+
+    it('names every quality found when no name matches', async () => {
+        const result = await find({ title_contains: ['imax'] });
+        expect(result.note).toContain('Remux-2160p (1)');
+        expect(result.note).toContain('unknown (1)');
+    });
+
+    it('refuses a filter with no letter or digit, which would match everything', async () => {
+        await expect(find({ title_contains: ['...'] })).rejects.toThrow(/title_contains/);
+    });
+
+    it('leaves an unfiltered answer as it was', async () => {
+        const result = await find({});
+        expect(result).not.toHaveProperty('note');
+        expect(releasesSummary(result, 'radarr', '340', 'radarr', false)).toBe('6 of 6 releases for radarr 340.');
+    });
+});
+
+describe('get_releases reusing a search', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const counting = (answers: unknown[][]) => {
+        const calls: string[] = [];
+        const impl = (async (input: string | URL | Request) => {
+            calls.push(String(input instanceof Request ? input.url : input));
+            return Response.json(answers[Math.min(calls.length, answers.length) - 1]);
+        }) as typeof fetch;
+        return { calls, adapter: new RadarrAdapter(keyed(7878), impl) };
+    };
+    const ask = (adapter: ServiceAdapter, extra: Record<string, unknown> = {}) =>
+        buildGetReleases([adapter], { ...opts, service: 'radarr', id: '340', ...extra });
+
+    it('runs one search for the next page and for another filter, and says so', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { calls, adapter } = counting([MIXED]);
+        expect(await ask(adapter, { limit: 2 })).not.toHaveProperty('note');
+        vi.setSystemTime(Date.now() + 2 * 60_000);
+        const second = await ask(adapter, { limit: 2, offset: 2 });
+        expect(second.note).toContain('2 min ago');
+        expect((await ask(adapter, { quality: ['1080p'] })).total).toBe(3);
+        expect(calls).toHaveLength(1);
+    });
+
+    it('searches again after five minutes', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { calls, adapter } = counting([MIXED]);
+        await ask(adapter);
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        expect(await ask(adapter)).not.toHaveProperty('note');
+        expect(calls).toHaveLength(2);
+    });
+
+    it('searches again for another item', async () => {
+        const { calls, adapter } = counting([MIXED]);
+        await ask(adapter);
+        await ask(adapter, { id: '341' });
+        expect(calls).toHaveLength(2);
+    });
+
+    it('does not reuse an empty answer, which may be an indexer that was down', async () => {
+        const { calls, adapter } = counting([[], MIXED]);
+        expect((await ask(adapter)).total).toBe(0);
+        expect((await ask(adapter)).total).toBe(6);
+        expect(calls).toHaveLength(2);
+    });
+
+    it('does not reuse a failed search', async () => {
+        let n = 0;
+        const adapter = new RadarrAdapter(keyed(7878), (async () =>
+            ++n === 1 ? new Response('no', { status: 400 }) : Response.json(MIXED)) as typeof fetch);
+        await expect(ask(adapter)).rejects.toThrow();
+        expect((await ask(adapter)).total).toBe(6);
+    });
+
+    it('keeps two instances apart', async () => {
+        const a = counting([MIXED]);
+        const b = counting([MIXED]);
+        await ask(a.adapter);
+        await ask(b.adapter);
+        expect([a.calls.length, b.calls.length]).toEqual([1, 1]);
     });
 });

@@ -94,4 +94,4 @@ export const instanceArgs = (instanceId: string): { service: string; instance?: 
  * three chances to conclude they mean different things.
  */
 export const INSTANCE_PARAM_DESCRIPTION =
-    'Which instance (e.g. "4k") when several of this service exist. Omit it when there is one.';
+    'Only when the service has several instances, e.g. "4k".';
