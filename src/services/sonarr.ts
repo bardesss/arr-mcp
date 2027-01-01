@@ -9,6 +9,7 @@ import { seasonsOf, seriesHit } from './arrSeries.ts';
 import { fenceText } from '../core/fence.ts';
 import type { RawImage } from '../core/display.ts';
 import { arrDisplay } from './arrDisplay.ts';
+import { lookupFacts } from './lookupFacts.ts';
 import { applyLimit } from '../core/shape.ts';
 import type { IndexInput } from '../core/resolver.ts';
 import {
@@ -130,6 +131,8 @@ type RawSeries = {
     tmdbId?: number;
     imdbId?: string;
     genres?: string[];
+    /** On a lookup row: see `lookupFacts`. */
+    originalLanguage?: { name?: string | null } | null;
     qualityProfileId?: number;
     /** Flat, unlike Radarr's per-source map: see `flattenSeriesRating`. */
     ratings?: RawRating;
@@ -558,7 +561,7 @@ export class SonarrAdapter
     /** The shared hit plus Sonarr's display block. */
     #toHit(s: RawSeries, source: SearchSource): SearchHit {
         const display = arrDisplay(s, this.id, 'series', { lookup: source === 'discover' });
-        return { ...seriesHit(this.id, s, source), ...(display === undefined ? {} : { display }) };
+        return { ...seriesHit(this.id, s, source), ...(source === 'discover' ? lookupFacts(this.id, s) : {}), ...(display === undefined ? {} : { display }) };
     }
 
     async search(query: string, source: SearchSource): Promise<SearchHit[]> {

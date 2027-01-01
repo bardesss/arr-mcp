@@ -7,6 +7,7 @@ import type { ImportExclusion } from './types.ts';
 import { fenceText } from '../core/fence.ts';
 import type { RawImage } from '../core/display.ts';
 import { arrDisplay } from './arrDisplay.ts';
+import { lookupFacts } from './lookupFacts.ts';
 import type { IndexInput } from '../core/resolver.ts';
 import {
     addArrMedia,
@@ -113,6 +114,9 @@ type RawMovie = {
     tmdbId?: number;
     imdbId?: string;
     genres?: string[];
+    /** Both on a lookup row: see `lookupFacts`. */
+    originalLanguage?: { name?: string | null } | null;
+    keywords?: string[] | null;
     qualityProfileId?: number;
     ratings?: Record<string, RawRating>;
     /** Minutes; `0` when Radarr does not know. */
@@ -440,6 +444,7 @@ export class RadarrAdapter
             },
             ...(m.hasFile === undefined ? {} : { hasFile: m.hasFile }),
             ...(m.monitored === undefined ? {} : { monitored: m.monitored }),
+            ...(source === 'discover' ? lookupFacts(this.id, m) : {}),
             ...((display => (display === undefined ? {} : { display }))(
                 arrDisplay(m, this.id, 'movie', { lookup: source === 'discover' })
             ))

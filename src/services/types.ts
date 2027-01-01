@@ -1490,6 +1490,10 @@ export type SearchHit = {
      * for the IMDb dataset, which fills it for a hit carrying an imdb id.
      */
     ratings?: Record<string, number>;
+    /** These three on a Radarr or Sonarr `discover` hit only: see `lookupFacts`. */
+    genres?: string[];
+    originalLanguage?: string;
+    anime?: true;
     hasFile?: boolean;
     monitored?: boolean;
     /** An album only: the artist it is under, by name (fenced) and by Lidarr id (set only for an artist already in the library). */
