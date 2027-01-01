@@ -356,6 +356,14 @@ Woman 1984` comes before `Wonder Woman`. Only years from 1870 to five years ahea
 count, which leaves `Blade Runner 2049` whole, and an indexer search keeps the
 year, because release names carry it.
 
+**What kind of title it is** comes with a Radarr or Sonarr hit from
+`search_media` with `source: "discover"`, at `standard` and `full`: `genres`,
+`originalLanguage` and `anime: true`. That is enough to choose between an anime
+instance and an ordinary one before `add_media`. Sonarr has a genre for anime;
+for Radarr the mark comes from TMDB's `anime` keyword. Without the mark a title
+can still be anime, since nobody may have tagged it. Seerr, Lidarr, Whisparr and
+Shelfmark hits do not carry these fields.
+
 ## Poster cards
 
 `get_media_details`, `search_media` and `get_library` name the
