@@ -3,7 +3,7 @@ import { instantOf } from '../core/instant.ts';
 import type { ConfigByService, ServiceId } from '../config/schema.ts';
 import { apiKeyHeader, noAuth } from '../core/auth.ts';
 import { ServiceError } from '../core/errors.ts';
-import { fenceText } from '../core/fence.ts';
+import { bareName, fenceText } from '../core/fence.ts';
 import { ServiceHttp } from '../core/http.ts';
 import { RELEASE_SEARCH_TIMEOUT_MS } from './arrRelease.ts';
 import {
@@ -251,7 +251,7 @@ export class ShelfmarkAdapter
         return (await this.#finished()).flatMap(row => {
             const event = FINISHED_EVENTS[row.status];
             if (event === undefined || row.at === undefined || (opts.since !== undefined && instantOf(row.at) < instantOf(opts.since))) return [];
-            const format = str(row.task.format);
+            const format = bareName(row.task.format);
             const source = str(row.task.source_display_name);
             const reason = event === 'failed' ? this.#fencedReason(row.task) : undefined;
             const entry: HistoryEntry = {
@@ -368,9 +368,10 @@ export class ShelfmarkAdapter
         if (opts.album !== undefined) throw new ServiceError('NotFound', this.id, '`album` is for a Lidarr artist, and a book has none', { remedy: 'Leave out `album`.' });
         const ranked = [...(await this.#rawReleases(opts.id))].sort((a, b) => (downloadsOf(b) ?? -1) - (downloadsOf(a) ?? -1));
         return ranked.map(raw => {
-            const language = str(raw.language);
-            const format = str(raw.format);
-            const protocol = str(raw.protocol);
+            const language = bareName(raw.language);
+            // The source's own words, and these reach the model outside a fence.
+            const format = bareName(raw.format);
+            const protocol = bareName(raw.protocol);
             const downloads = downloadsOf(raw);
             const sizeBytes = sizeOf(raw);
             return {
