@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.15.0](https://github.com/bardesss/arr-mcp/compare/v2.14.1...v2.15.0) (2027-01-01)
+
+
+### Features
+
+* add incremental add_tags and remove_tags to update_media ([#862](https://github.com/bardesss/arr-mcp/issues/862)) ([f637655](https://github.com/bardesss/arr-mcp/commit/f6376553147f935bcfb78194af7161af02382f60))
+* filter get_releases by name and quality, and reuse the search ([#863](https://github.com/bardesss/arr-mcp/issues/863)) ([bef2fb1](https://github.com/bardesss/arr-mcp/commit/bef2fb141d396b0fb37277d9aa4182cf954d2b52)), refs [#860](https://github.com/bardesss/arr-mcp/issues/860)
+* say what a discovered title is in search_media ([#864](https://github.com/bardesss/arr-mcp/issues/864)) ([1ed7a88](https://github.com/bardesss/arr-mcp/commit/1ed7a886aa3ed63b9e37ba69ae2d5085ab034caf)), refs [#861](https://github.com/bardesss/arr-mcp/issues/861)
+
+
+### Bug Fixes
+
+* **deps:** bump hono from 4.13.28 to 5.0.6 ([#858](https://github.com/bardesss/arr-mcp/issues/858)) ([8b4a869](https://github.com/bardesss/arr-mcp/commit/8b4a8698e0de9a568385ee37d6df45e4a903af05))
+* **deps:** bump node from 54f84b4 to fc3d17e ([#855](https://github.com/bardesss/arr-mcp/issues/855)) ([35152ed](https://github.com/bardesss/arr-mcp/commit/35152ed240b502265985d37cda0525fa7b192238))
+* **deps:** bump the non-major group with 7 updates ([#857](https://github.com/bardesss/arr-mcp/issues/857)) ([5088451](https://github.com/bardesss/arr-mcp/commit/508845185bbacdcf1410a4e790db9500cade20e8))
+
 ## [2.14.1](https://github.com/bardesss/arr-mcp/compare/v2.14.0...v2.14.1) (2026-12-31)
 
 
