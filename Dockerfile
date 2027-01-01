@@ -3,7 +3,7 @@
 # Pinned by digest, not by tag. This file records an arm64 startup death
 # caused by a glibc mismatch; a silent upstream re-tag would change glibc
 # under a release build with no diff to review. Dependabot keeps it current.
-FROM node:24-trixie-slim@sha256:54f84b4cf8432b21aaffd5d3ce8d41e12cea0d10d33c09d2f3c9879d49d6b446 AS build
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # --ignore-scripts: npm ci from the lockfile still runs node-gyp rebuild on
@@ -18,7 +18,7 @@ RUN npm run build && npm prune --omit=dev
 # addon imports fmod@GLIBC_2.38, so on bookworm the arm64 image died at startup
 # while amd64 (needing only 2.34) ran fine. test/dockerGlibc.test.ts fails if
 # a future prebuild outgrows this base.
-FROM node:24-trixie-slim@sha256:54f84b4cf8432b21aaffd5d3ce8d41e12cea0d10d33c09d2f3c9879d49d6b446 AS runtime
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS runtime
 WORKDIR /app
 
 ARG ARR_MCP_VERSION=0.0.0-dev
