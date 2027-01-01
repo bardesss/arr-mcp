@@ -41,7 +41,7 @@ export const acceptsStream = (request: Request): boolean =>
  * The same request, accepting both media types.
  *
  * Headers only; the body is not touched and not read. `/mcp` always hands the
- * handler a `parsedBody` (the Hono adapter parses one from a clone), so the
+ * handler a `parsedBody` (`claimJsonBody` parses one from a clone), so the
  * request stream itself is never consumed here or afterwards.
  */
 export function acceptingBoth(request: Request): Request {
