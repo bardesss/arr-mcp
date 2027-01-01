@@ -3970,11 +3970,19 @@ records. Switching back restores only the artist's folder: Lidarr skips the
 move, and with it those paths, when the folder it moves from is not on disk. The
 preview says so.
 
-`tags` replaces the whole set rather than adding to it; `[]` clears it. The
-preview names the current tags beside the new ones, and a tag the instance no
-longer lists by its id. An unknown label is refused, listing the ones that exist.
+`tags` replaces the whole set rather than adding to it; `[]` clears it.
+`add_tags` and `remove_tags` add or remove tags incrementally without touching
+unrelated tags, using the editor's `add` and `remove` modes. Pass only one of
+`tags`, `add_tags` or `remove_tags` per call; combining them is refused rather
+than dropped. On Lidarr, `add_tags` and `remove_tags` are refused with no `id`
+or alongside `monitor_new_items`, the same as `tags`. The preview names the
+current or remaining tags beside the change, and a tag the instance no longer
+lists by its id. Already-present tags in `add_tags` and already-absent tags in
+`remove_tags` are idempotent no-ops when nothing else changes. An unknown label
+is refused, listing the ones that exist.
 
-`create_tags: true` creates the missing ones instead. The preview names each tag
+`create_tags: true` creates missing labels in `tags` or `add_tags` (refused
+without either, including with `remove_tags` alone). The preview names each tag
 it would create, and nothing is created before the confirm. With it on, only an
 exact label or id counts as an existing tag, so `kid` is created beside `kids`
 rather than read as it. A new label takes `a-z`, `0-9` and `-`, which is
@@ -3984,11 +3992,7 @@ The tags are created first. When the change to the item then fails, the error
 names the tags that were created. They stay, and calling again uses them.
 Renaming or deleting a tag is left to the service's own settings.
 
-**Unverified live** (Radarr): creating a tag with `create_tags`.
-
-**Unverified live** (Sonarr): creating a tag with `create_tags`.
-
-**Unverified live** (Lidarr): creating a tag with `create_tags`.
+**Unverified live** (Lidarr): creating a tag with `create_tags`, and adding or removing tags with `add_tags` or `remove_tags`.
 
 Safe tier. Every field is one the same tool sets back, and a move loses
 nothing: the undo is moving it back. A Lidarr metadata profile is the one

@@ -411,9 +411,7 @@ exercise. Where the tool has its own section, the same path carries an
 | `trigger_search` | `sonarr` | `SeasonSearch` and `EpisodeSearch` payloads | Posting one runs a real search on the stack, and Sonarr reports success for a command that matches nothing |
 | `add_media` | `radarr` | Adopting an existing folder with `path` | Never posted to a live Radarr |
 | `add_media` | `sonarr` | Adopting an existing folder with `path` | Never posted to a live Sonarr |
-| `update_media` | `radarr` | Creating a tag with `create_tags` | Never posted to a live Radarr; written from its spec and source |
-| `update_media` | `sonarr` | Creating a tag with `create_tags` | Never posted to a live Sonarr; written from its spec and source |
-| `update_media` | `lidarr` | Creating a tag with `create_tags` | Never posted to a live Lidarr; written from its spec and source |
+| `update_media` | `lidarr` | Creating a tag with `create_tags`, and adding or removing tags with `add_tags` or `remove_tags` | Never posted to a live Lidarr; written from its spec and source |
 | `remove_queue_item` | `radarr` | The grab-record read behind `blocklist: true` | Never run against a live Radarr; read from its source |
 | `remove_queue_item` | `sonarr` | The grab-record read behind `blocklist: true` | Never run against a live Sonarr; read from its source |
 | `remove_queue_item` | `whisparr` | The grab-record read behind `blocklist: true` | Never run against a live Whisparr; read from its source |

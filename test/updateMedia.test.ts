@@ -498,6 +498,173 @@ describe('update_media creating tags', () => {
     });
 });
 
+describe('update_media incremental tags (add_tags and remove_tags)', () => {
+    const writes = (sent: ReturnType<typeof stack>['sent']) =>
+        sent.filter(x => x.method !== 'GET').map(x => ({ call: `${x.method} ${x.path}`, body: x.body }));
+
+    it.each([
+        {
+            name: 'adds a tag while keeping existing ones on Radarr',
+            service: 'radarr' as const,
+            resource: 'movie' as const,
+            item: { ...MOVIE, tags: [2] },
+            Adapter: RadarrAdapter,
+            extra: { add_tags: ['4k'] },
+            expectedEffect: 'Adds the tag 4k, keeping the current ones: kids.',
+            expectedBody: { movieIds: [15], tags: [1], applyTags: 'add', moveFiles: false }
+        },
+        {
+            name: 'adds a tag when the item has none on Sonarr',
+            service: 'sonarr' as const,
+            resource: 'series' as const,
+            item: { ...SERIES, tags: [] },
+            Adapter: SonarrAdapter,
+            extra: { add_tags: ['4k', '4k'] },
+            expectedEffect: 'Adds the tag 4k. It has none now.',
+            expectedBody: { seriesIds: [7], tags: [1], applyTags: 'add', moveFiles: false }
+        },
+        {
+            name: 'only previews and sends tags not already on the item',
+            service: 'radarr' as const,
+            resource: 'movie' as const,
+            item: { ...MOVIE, tags: [2] },
+            Adapter: RadarrAdapter,
+            extra: { add_tags: ['kids', '4k'] },
+            expectedEffect: 'Adds the tag 4k, keeping the current ones: kids.',
+            expectedBody: { movieIds: [15], tags: [1], applyTags: 'add', moveFiles: false }
+        },
+        {
+            name: 'removes a tag while keeping unrelated ones on Radarr',
+            service: 'radarr' as const,
+            resource: 'movie' as const,
+            item: { ...MOVIE, tags: [1, 2] },
+            Adapter: RadarrAdapter,
+            extra: { remove_tags: ['4k'] },
+            expectedEffect: 'Removes the tag 4k, keeping the remaining ones: kids.',
+            expectedBody: { movieIds: [15], tags: [1], applyTags: 'remove', moveFiles: false }
+        },
+        {
+            name: 'names an unlisted remaining tag by id when removing another',
+            service: 'radarr' as const,
+            resource: 'movie' as const,
+            item: { ...MOVIE, tags: [1, 9] },
+            Adapter: RadarrAdapter,
+            extra: { remove_tags: ['4k'] },
+            expectedEffect: 'Removes the tag 4k, keeping the remaining ones: tag id 9.',
+            expectedBody: { movieIds: [15], tags: [1], applyTags: 'remove', moveFiles: false }
+        },
+        {
+            name: 'says none left when removing the last tag on Sonarr',
+            service: 'sonarr' as const,
+            resource: 'series' as const,
+            item: { ...SERIES, tags: [1] },
+            Adapter: SonarrAdapter,
+            extra: { remove_tags: ['4k', 'kids'] },
+            expectedEffect: 'Removes the tag 4k. It will have none left.',
+            expectedBody: { seriesIds: [7], tags: [1], applyTags: 'remove', moveFiles: false }
+        }
+    ])('$name', async ({ service, resource, item, Adapter, extra, expectedEffect, expectedBody }) => {
+        const s = stack(resource, item);
+        const h = harness({ adapters: [new Adapter(keyed(7878), s.impl)] });
+        const args = { service, id: String(item.id), ...extra };
+
+        const preview = await h.call(args);
+        expect(unfence(preview.structuredContent.effects.join(' '))).toBe(expectedEffect);
+        expect(writes(s.sent)).toEqual([]);
+
+        const done = await h.call({ ...args, confirm: preview.structuredContent.confirm_token });
+        expect(done.structuredContent.applied).toBe(true);
+        expect(writes(s.sent)).toEqual([{ call: `PUT /api/v3/${resource}/editor`, body: expectedBody }]);
+    });
+
+    it.each([
+        ['add_tags already present', { ...MOVIE, tags: [1, 2] }, { add_tags: ['4k'] }],
+        ['remove_tags already absent', { ...MOVIE, tags: [2] }, { remove_tags: ['4k'] }],
+        ['remove_tags on item with no tags', MOVIE, { remove_tags: ['4k'] }]
+    ] as const)('is a no-op when %s', async (_name, item, extra) => {
+        const s = stack('movie', item);
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const { structuredContent } = await h.call({ service: 'radarr', id: '15', ...extra });
+        expect(structuredContent.noop).toBe(true);
+        expect(structuredContent.confirm_token).toBeUndefined();
+        expect(writes(s.sent)).toEqual([]);
+    });
+
+    it('omits tags from the PUT when incremental tags are already satisfied alongside another change', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [1] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const done = await apply(h, { service: 'radarr', id: '15', add_tags: ['4k'], monitored: false });
+        expect(done.structuredContent.applied).toBe(true);
+        expect(writes(s.sent)).toEqual([
+            { call: 'PUT /api/v3/movie/editor', body: { movieIds: [15], monitored: false, moveFiles: false } }
+        ]);
+    });
+
+    it('refuses an add_tags token for a replace that lands on the same tag ids', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [2] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        const preview = await h.call({ service: 'radarr', id: '15', add_tags: ['4k'] });
+        const swapped = await h.call({
+            service: 'radarr',
+            id: '15',
+            tags: ['4k'],
+            confirm: preview.structuredContent.confirm_token
+        });
+        expect(swapped.structuredContent.confirm_error).toContain('different operation or different arguments');
+        expect(writes(s.sent)).toEqual([]);
+    });
+
+    it.each([
+        ['radarr', 'movie', MOVIE, 'movieIds', RadarrAdapter],
+        ['sonarr', 'series', SERIES, 'seriesIds', SonarrAdapter]
+    ] as const)('creates missing tags with create_tags + add_tags on %s then sends applyTags: add', async (service, resource, item, idsField, Adapter) => {
+        const s = stack(resource, { ...item, tags: [2] });
+        const h = harness({ adapters: [new Adapter(keyed(7878), s.impl)] });
+        const args = { service, id: String(item.id), add_tags: ['kids', 'Sci-Fi'], create_tags: true };
+
+        const preview = await h.call(args);
+        expect(unfence(preview.structuredContent.effects.join(' '))).toBe(
+            `Creates the tag sci-fi on ${service}. Adds the tag sci-fi, keeping the current ones: kids.`
+        );
+        expect(preview.structuredContent.summary).toContain('Create the tag sci-fi, then change the tags of');
+        expect(writes(s.sent)).toEqual([]);
+
+        const done = await h.call({ ...args, confirm: preview.structuredContent.confirm_token });
+        expect(done.structuredContent.applied).toBe(true);
+        expect(writes(s.sent)).toEqual([
+            { call: 'POST /api/v3/tag', body: { label: 'sci-fi' } },
+            { call: `PUT /api/v3/${resource}/editor`, body: { [idsField]: [item.id], tags: [50], applyTags: 'add', moveFiles: false } }
+        ]);
+    });
+
+    it('reports the created tag if the add_tags editor PUT fails', async () => {
+        const s = stack('movie', { ...MOVIE, tags: [2] }, { editorStatus: 500 });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        await expect(apply(h, { service: 'radarr', id: '15', add_tags: ['new'], create_tags: true })).rejects.toMatchObject({
+            kind: 'UpstreamError',
+            status: 500,
+            message: expect.stringMatching(/created the tag new.*still there/)
+        });
+    });
+
+    it.each([
+        ['tags and add_tags', { tags: ['4k'], add_tags: ['kids'] }, /only one of `tags`, `add_tags` or `remove_tags`/],
+        ['tags and remove_tags', { tags: ['4k'], remove_tags: ['kids'] }, /only one of `tags`, `add_tags` or `remove_tags`/],
+        ['add_tags and remove_tags', { add_tags: ['4k'], remove_tags: ['kids'] }, /only one of `tags`, `add_tags` or `remove_tags`/],
+        ['all three tag modes', { tags: ['4k'], add_tags: ['kids'], remove_tags: ['kids'] }, /only one of `tags`, `add_tags` or `remove_tags`/],
+        ['create_tags with remove_tags', { remove_tags: ['kids'], create_tags: true }, /`create_tags` needs `tags` or `add_tags`/],
+        ['unknown tag in add_tags without create_tags', { add_tags: ['nope'] }, /no tag on radarr matches "nope"/],
+        ['unknown tag in remove_tags', { remove_tags: ['nope'] }, /no tag on radarr matches "nope"/],
+        ['empty add_tags', { add_tags: [] }, /too_small/],
+        ['empty remove_tags', { remove_tags: [] }, /too_small/]
+    ] as const)('refuses %s', async (_name, extra, pattern) => {
+        const s = stack('movie', { ...MOVIE, tags: [2] });
+        const h = harness({ adapters: [new RadarrAdapter(keyed(7878), s.impl)] });
+        await expect(Promise.resolve().then(() => h.call({ service: 'radarr', id: '15', ...extra }))).rejects.toThrow(pattern);
+        expect(writes(s.sent)).toEqual([]);
+    });
+});
+
 describe('chooseOne', () => {
     it('refuses a blank request rather than letting it match every name', () => {
         for (const blank of ['', '  ']) {

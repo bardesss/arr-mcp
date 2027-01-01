@@ -8,6 +8,7 @@ import {
     hasMediaAdd,
     hasMediaUpdate,
     hasMetadataProfiles,
+    type ApplyTagsMode,
     type ArtistMonitorNewItems,
     type MediaAddCapable,
     type MediaUpdateCapable,
@@ -160,15 +161,32 @@ function resolveTags(known: readonly Tag[], requested: readonly string[], create
     return { existing: [...existing.values()], missing: [...missing] };
 }
 
+const tagList = (labels: readonly string[]): string => `the tag${labels.length === 1 ? '' : 's'} ${labels.join(', ')}`;
+
+const formatTagIds = (ids: readonly number[], known: readonly Tag[]): string =>
+    [...new Set(ids)].map(id => known.find(t => t.id === id)?.display ?? `tag id ${id}`).join(', ');
+
 /** The current tags beside the new ones, so a dropped tag is seen before the confirm. */
 function tagsEffect(currentIds: readonly number[], known: readonly Tag[], next: readonly string[]): string {
-    const current = [...new Set(currentIds)].map(id => known.find(t => t.id === id)?.display ?? `tag id ${id}`).join(', ');
+    const current = formatTagIds(currentIds, known);
     if (next.length === 0) return `Removes every tag: ${current}.`;
     const head = `Sets the tags to ${next.join(', ')}`;
     return current === '' ? `${head}. It has none now.` : `${head}, replacing the current ones: ${current}.`;
 }
 
-const tagList = (labels: readonly string[]): string => `the tag${labels.length === 1 ? '' : 's'} ${labels.join(', ')}`;
+/** The tags being added beside the existing ones that stay untouched. */
+function addTagsEffect(currentIds: readonly number[], known: readonly Tag[], added: readonly string[]): string {
+    const current = formatTagIds(currentIds, known);
+    const head = `Adds ${tagList(added)}`;
+    return current === '' ? `${head}. It has none now.` : `${head}, keeping the current ones: ${current}.`;
+}
+
+/** The tags being removed beside any remaining ones that stay untouched. */
+function removeTagsEffect(remainingIds: readonly number[], known: readonly Tag[], removed: readonly string[]): string {
+    const remaining = formatTagIds(remainingIds, known);
+    const head = `Removes ${tagList(removed)}`;
+    return remaining === '' ? `${head}. It will have none left.` : `${head}, keeping the remaining ones: ${remaining}.`;
+}
 
 /**
  * A failure after a tag was created. The tag is not taken back: another item
@@ -203,7 +221,7 @@ const UpdateMediaInput = z.object({
         .min(1)
         .optional()
         .describe(
-            "The item's id within that service: `acquisition.id` on a get_library or get_media_details record. [[lidarr: Omit it with `monitored` or `monitor_new_items` alone to reach every artist.]]"
+            'Item id (`acquisition.id` from get_library or get_media_details). [[lidarr: Omit it with `monitored` or `monitor_new_items` alone to reach every artist.]]'
         ),
     quality_profile: z.string().min(1).optional().describe('Profile name or id to switch to.'),
     root_folder: z
@@ -219,7 +237,7 @@ const UpdateMediaInput = z.object({
         .enum(['all', 'none', 'new'])
         .optional()
         .describe(
-            '[[lidarr: Lidarr: the standing rule for albums Lidarr discovers later. `none` is what a finished, stable library wants. Alone or with `monitored`, no other setting.]][[sonarr:  Sonarr: `all` or `none`, whether seasons it finds later are monitored.]]'
+            '[[lidarr: Lidarr: rule for albums found later (`none` for a finished library). Alone or with `monitored` only.]][[sonarr:  Sonarr: `all` or `none` for future seasons.]]'
         ),
     minimum_availability: z
         .enum(['announced', 'inCinemas', 'released'])
@@ -234,19 +252,27 @@ const UpdateMediaInput = z.object({
         .min(1)
         .optional()
         .describe(
-            '[[lidarr: Lidarr only: metadata profile name or id to switch to, which decides the album types and release statuses the artist gets. It applies at the artist’s next refresh, which this does not start. A name that matches none is refused, listing the ones the instance has.]]'
+            '[[lidarr: Lidarr only: metadata profile name or id; sets album types and release statuses. Applies at the artist’s next refresh, which this does not start.]]'
         ),
     tags: z
         .array(z.string().min(1))
         .optional()
         .describe('Tag labels or ids. Replaces the whole set: pass [] to clear it.'),
-    create_tags: z.boolean().default(false).describe('Create any label in `tags` that does not exist yet.'),
+    add_tags: z
+        .array(z.string().min(1))
+        .min(1)
+        .optional()
+        .describe('Tag labels or ids to add, keeping existing ones.'),
+    remove_tags: z
+        .array(z.string().min(1))
+        .min(1)
+        .optional()
+        .describe('Tag labels or ids to remove, keeping others.'),
+    create_tags: z.boolean().default(false).describe('Create missing labels in `tags` or `add_tags`.'),
     move_files: z
         .boolean()
         .default(true)
-        .describe(
-            'With root_folder: whether the service moves the files to the new folder. Defaults to true. False only when you have already moved them yourself.'
-        )
+        .describe('With root_folder: move files on disk (default true). False only if already moved.')
 });
 
 export function registerUpdateMedia(
@@ -258,7 +284,7 @@ export function registerUpdateMedia(
         name: 'update_media',
         title: 'Change what a library item is set to',
         description:
-            '[[radarr|sonarr|lidarr: Changes settings on an item already in {{or: radarr=Radarr; sonarr=Sonarr; lidarr=Lidarr}}: quality profile, root folder, monitoring, tags]][[radarr: , Radarr\'s minimum availability]][[sonarr: , Sonarr\'s series type and rule for new seasons]][[lidarr: , Lidarr\'s metadata profile]][[radarr|sonarr|lidarr: .]] [[radarr: The only way to change a Radarr item\'s monitoring.]] [[grimmory: A Grimmory book is update_book.]] [[lidarr: On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist (`none` stops the wanted list growing by itself). The artist flag is not the album flag: albums keep their own, so stop wanting one with set_monitoring `level: "album"`. A new metadata profile applies at the artist\'s next refresh, which can remove albums.]] Takes `service` and `id`. Changing `root_folder` **moves the files on disk** unless `move_files: false`. `tags` replaces the whole set and an unknown tag is refused unless `create_tags`; get_instance_options lists profiles, folders and tags. Previews first; confirm to apply. Field reference: arr://docs/update_media.',
+            '[[radarr|sonarr|lidarr: Changes settings on an item already in {{or: radarr=Radarr; sonarr=Sonarr; lidarr=Lidarr}}: quality profile, root folder, monitoring, tags]][[radarr: , Radarr\'s minimum availability]][[sonarr: , Sonarr\'s series type and rule for new seasons]][[lidarr: , Lidarr\'s metadata profile]][[radarr|sonarr|lidarr: .]] [[radarr: The only way to change a Radarr item\'s monitoring.]] [[grimmory: A Grimmory book is update_book.]] [[lidarr: On Lidarr, `id` is an artist; omit it with `monitored` or `monitor_new_items` to set every artist (`none` stops the wanted list growing by itself). The artist flag is not the album flag: albums keep their own, so stop wanting one with set_monitoring `level: "album"`. A new metadata profile applies at the artist\'s next refresh, which can remove albums.]] Takes `service` and `id`. `root_folder` **moves files on disk** unless `move_files: false`. Use one of `tags` (replaces), `add_tags` or `remove_tags`; unknown tags are refused unless `create_tags`. get_instance_options lists profiles, folders and tags. Previews first; confirm to apply. Field reference: arr://docs/update_media.',
         inputSchema: UpdateMediaInput,
         target: { adapters, to: TARGET },
         operation: 'update_media',
@@ -276,6 +302,8 @@ export function registerUpdateMedia(
             minimum_availability,
             series_type,
             tags,
+            add_tags,
+            remove_tags,
             create_tags,
             move_files,
             metadata_profile
@@ -296,8 +324,19 @@ export function registerUpdateMedia(
                 });
             }
 
-            if (create_tags && tags === undefined) {
-                throw new Error('`create_tags` needs `tags`: name the whole set the item should have, or drop it.');
+            const tagModes = [
+                ['tags', tags],
+                ['add_tags', add_tags],
+                ['remove_tags', remove_tags]
+            ].filter(([, v]) => v !== undefined);
+            if (tagModes.length > 1) {
+                throw new Error(
+                    `Use only one of \`tags\`, \`add_tags\` or \`remove_tags\` per call (got ${tagModes.map(([k]) => `\`${String(k)}\``).join(', ')}).`
+                );
+            }
+
+            if (create_tags && tags === undefined && add_tags === undefined) {
+                throw new Error('`create_tags` needs `tags` or `add_tags`: name the tags to set or add, or drop it.');
             }
 
             // Lidarr's artist policy: every artist when `id` is omitted, or the
@@ -321,6 +360,8 @@ export function registerUpdateMedia(
                     ['quality_profile', quality_profile],
                     ['root_folder', root_folder],
                     ['tags', tags],
+                    ['add_tags', add_tags],
+                    ['remove_tags', remove_tags],
                     ['metadata_profile', metadata_profile]
                 ].filter(([, v]) => v !== undefined);
                 if (others.length > 0) {
@@ -350,11 +391,13 @@ export function registerUpdateMedia(
                 minimum_availability === undefined &&
                 series_type === undefined &&
                 tags === undefined &&
+                add_tags === undefined &&
+                remove_tags === undefined &&
                 metadata_profile === undefined &&
                 monitor_new_items === undefined
             ) {
                 throw new Error(
-                    'Nothing to change. Name at least one of quality_profile, root_folder, monitored, tags, minimum_availability, series_type, monitor_new_items or metadata_profile.'
+                    'Nothing to change. Name at least one of quality_profile, root_folder, monitored, tags, add_tags, remove_tags, minimum_availability, series_type, monitor_new_items or metadata_profile.'
                 );
             }
 
@@ -384,7 +427,7 @@ export function registerUpdateMedia(
                 adapter.readForUpdate(id),
                 quality_profile === undefined ? Promise.resolve([]) : adapter.listQualityProfiles(),
                 root_folder === undefined ? Promise.resolve([]) : adapter.listRootFolders(),
-                tags === undefined ? Promise.resolve([]) : adapter.listTags(),
+                tagModes.length === 0 ? Promise.resolve([]) : adapter.listTags(),
                 metadata_profile === undefined || !hasMetadataProfiles(adapter) ? Promise.resolve([]) : adapter.listMetadataProfiles()
             ]);
 
@@ -414,7 +457,11 @@ export function registerUpdateMedia(
                           'metadata profile',
                           service
                       );
-            const resolvedTags = tags === undefined ? undefined : resolveTags(knownTags, tags, create_tags, service);
+            const requestedTags = tags ?? add_tags ?? remove_tags;
+            const resolvedTags =
+                requestedTags === undefined
+                    ? undefined
+                    : resolveTags(knownTags, requestedTags, remove_tags === undefined && create_tags, service);
 
             const effects: string[] = [];
             const changes: string[] = [];
@@ -481,17 +528,43 @@ export function registerUpdateMedia(
                 changes.push('rule for new seasons');
             }
 
-            const tagIds = resolvedTags?.existing.map(t => t.id);
+            const currentTagSet = new Set(current.tagIds);
             const newTags = resolvedTags?.missing ?? [];
-            const tagsChanged =
-                tagIds !== undefined &&
-                (newTags.length > 0 ||
-                    tagIds.length !== new Set(current.tagIds).size ||
-                    tagIds.some(t => !current.tagIds.includes(t)));
-            if (tagsChanged) {
-                if (newTags.length > 0) effects.push(`Creates ${tagList(newTags)} on ${adapter.id}.`);
-                effects.push(tagsEffect(current.tagIds, knownTags, [...(resolvedTags?.existing.map(t => t.display) ?? []), ...newTags]));
-                changes.push('tags');
+            let plannedTagIds: number[] | undefined;
+            let plannedApplyTags: ApplyTagsMode | undefined;
+
+            if (tags !== undefined && resolvedTags !== undefined) {
+                const nextIds = resolvedTags.existing.map(t => t.id);
+                const changed =
+                    newTags.length > 0 ||
+                    nextIds.length !== currentTagSet.size ||
+                    nextIds.some(t => !currentTagSet.has(t));
+                if (changed) {
+                    if (newTags.length > 0) effects.push(`Creates ${tagList(newTags)} on ${adapter.id}.`);
+                    effects.push(tagsEffect(current.tagIds, knownTags, [...resolvedTags.existing.map(t => t.display), ...newTags]));
+                    changes.push('tags');
+                    plannedTagIds = nextIds;
+                    plannedApplyTags = 'replace';
+                }
+            } else if (add_tags !== undefined && resolvedTags !== undefined) {
+                const toAdd = resolvedTags.existing.filter(t => !currentTagSet.has(t.id));
+                if (toAdd.length > 0 || newTags.length > 0) {
+                    if (newTags.length > 0) effects.push(`Creates ${tagList(newTags)} on ${adapter.id}.`);
+                    effects.push(addTagsEffect(current.tagIds, knownTags, [...toAdd.map(t => t.display), ...newTags]));
+                    changes.push('tags');
+                    plannedTagIds = toAdd.map(t => t.id);
+                    plannedApplyTags = 'add';
+                }
+            } else if (remove_tags !== undefined && resolvedTags !== undefined) {
+                const toRemove = resolvedTags.existing.filter(t => currentTagSet.has(t.id));
+                if (toRemove.length > 0) {
+                    const removingIds = new Set(toRemove.map(t => t.id));
+                    const remainingIds = [...currentTagSet].filter(tagId => !removingIds.has(tagId));
+                    effects.push(removeTagsEffect(remainingIds, knownTags, toRemove.map(t => t.display)));
+                    changes.push('tags');
+                    plannedTagIds = toRemove.map(t => t.id);
+                    plannedApplyTags = 'remove';
+                }
             }
 
             const target = `${adapter.id}:${id}`;
@@ -524,7 +597,8 @@ export function registerUpdateMedia(
                     ...(minimum_availability === undefined ? {} : { minimumAvailability: minimum_availability }),
                     ...(series_type === undefined ? {} : { seriesType: series_type }),
                     ...(newItemsChanged ? { monitorNewItems: monitor_new_items } : {}),
-                    ...(tagIds === undefined ? {} : { tagIds }),
+                    ...(plannedTagIds === undefined ? {} : { tagIds: plannedTagIds }),
+                    ...(plannedApplyTags === undefined ? {} : { applyTags: plannedApplyTags }),
                     ...(newTags.length === 0 ? {} : { newTags }),
                     ...(metadataProfile === undefined || metadataProfile.id === current.metadataProfileId
                         ? {}
@@ -567,6 +641,7 @@ export function registerUpdateMedia(
                 seriesType?: string;
                 monitorNewItems?: ArtistMonitorNewItems;
                 tagIds?: number[];
+                applyTags?: ApplyTagsMode;
                 newTags?: string[];
                 metadataProfileId?: number;
             };
@@ -585,6 +660,7 @@ export function registerUpdateMedia(
                     ...(a.seriesType === undefined ? {} : { seriesType: a.seriesType }),
                     ...(a.monitorNewItems === undefined ? {} : { monitorNewItems: a.monitorNewItems }),
                     ...(a.tagIds === undefined ? {} : { tagIds: [...a.tagIds, ...created.map(t => t.id)] }),
+                    ...(a.applyTags === undefined ? {} : { applyTags: a.applyTags }),
                     ...(a.metadataProfileId === undefined ? {} : { metadataProfileId: a.metadataProfileId }),
                     moveFiles: a.moveFiles ?? false
                 });

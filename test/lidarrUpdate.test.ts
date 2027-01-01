@@ -6,6 +6,7 @@ import type { AnyServiceConfig, KeyedServiceConfig, ServiceId } from '../src/con
 import { WriteAudit } from '../src/core/audit.ts';
 import { ConfirmTokens } from '../src/core/confirm.ts';
 import { permissionSourceFrom } from '../src/core/permissions.ts';
+import { unfence } from '../src/core/fence.ts';
 import { unfenced } from '../src/core/titleMatch.ts';
 import { scopeText } from '../src/mcp/toolSurface.ts';
 import { LidarrAdapter } from '../src/services/lidarr.ts';
@@ -98,6 +99,12 @@ describe('LidarrAdapter updating an artist', () => {
             moveFiles: false
         });
         expect(state).toMatchObject({ monitored: false, qualityProfileId: 11, metadataProfileId: 12, tagIds: [1] });
+    });
+
+    it.each(['add', 'remove', 'replace'] as const)('passes applyTags: %s through the Artist Editor', async applyTags => {
+        const { adapter, sent } = lidarr();
+        await adapter.updateMedia('101', { tagIds: [1], applyTags, moveFiles: false });
+        expect(sent[0]?.body).toEqual({ artistIds: [101], tags: [1], applyTags, moveFiles: false });
     });
 
     it('moves files only alongside a new root folder', async () => {
@@ -196,6 +203,65 @@ describe('update_media on Lidarr', () => {
         await call({ ...args, create_tags: true, confirm: preview.structuredContent.confirm_token });
         expect(create).toHaveBeenCalledExactlyOnceWith('vinyl');
         expect(sent.find(s => s.method === 'PUT')?.body).toEqual({ artistIds: [101], tags: [1, 50], applyTags: 'replace', moveFiles: false });
+    });
+
+    it('adds and removes tags incrementally on Lidarr, including create_tags with add_tags', async () => {
+        const existingTags = [
+            { id: 1, label: 'tag-1' },
+            { id: 2, label: 'manual' }
+        ];
+        const added = lidarr({ '/api/v1/artist/101': { ...ARTIST, tags: [2] }, '/api/v1/tag': existingTags });
+        const create = vi.spyOn(added.adapter, 'createTag').mockResolvedValue({ id: 50, label: 'vinyl', display: 'vinyl' });
+        const callAdd = updateMedia([added.adapter]);
+
+        const addPreview = await callAdd({ service: 'lidarr', id: '101', add_tags: ['tag-1', 'Vinyl'], create_tags: true });
+        expect(unfence(addPreview.structuredContent.effects.join(' '))).toBe(
+            'Creates the tag vinyl on lidarr. Adds the tags tag-1, vinyl, keeping the current ones: manual.'
+        );
+        await callAdd({
+            service: 'lidarr',
+            id: '101',
+            add_tags: ['tag-1', 'Vinyl'],
+            create_tags: true,
+            confirm: addPreview.structuredContent.confirm_token
+        });
+        expect(create).toHaveBeenCalledExactlyOnceWith('vinyl');
+        expect(added.sent.find(s => s.method === 'PUT')?.body).toEqual({
+            artistIds: [101],
+            tags: [1, 50],
+            applyTags: 'add',
+            moveFiles: false
+        });
+
+        const removed = lidarr({ '/api/v1/artist/101': { ...ARTIST, tags: [1, 2] }, '/api/v1/tag': existingTags });
+        const callRemove = updateMedia([removed.adapter]);
+        const removePreview = await callRemove({ service: 'lidarr', id: '101', remove_tags: ['tag-1'] });
+        expect(unfence(removePreview.structuredContent.effects.join(' '))).toBe(
+            'Removes the tag tag-1, keeping the remaining ones: manual.'
+        );
+        await callRemove({
+            service: 'lidarr',
+            id: '101',
+            remove_tags: ['tag-1'],
+            confirm: removePreview.structuredContent.confirm_token
+        });
+        expect(removed.sent.find(s => s.method === 'PUT')?.body).toEqual({
+            artistIds: [101],
+            tags: [1],
+            applyTags: 'remove',
+            moveFiles: false
+        });
+    });
+
+    it.each([
+        ['add_tags with no id', { service: 'lidarr', add_tags: ['tag-1'] }],
+        ['remove_tags with no id', { service: 'lidarr', remove_tags: ['tag-1'] }],
+        ['add_tags with monitor_new_items', { service: 'lidarr', id: '101', monitor_new_items: 'none', add_tags: ['tag-1'] }],
+        ['remove_tags with monitor_new_items', { service: 'lidarr', id: '101', monitor_new_items: 'none', remove_tags: ['tag-1'] }]
+    ] as const)('refuses %s on Lidarr artist policy calls', async (_name, args) => {
+        const { adapter, sent } = lidarr();
+        await expect(updateMedia([adapter])(args)).rejects.toThrow(/one artist at a time/);
+        expect(sent).toEqual([]);
     });
 
     it('posts a new tag to the v1 API', async () => {
