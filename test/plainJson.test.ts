@@ -141,9 +141,8 @@ describe('a client that asks for JSON gets JSON', () => {
 /**
  * The last place a JSON client could still be handed something it cannot parse.
  *
- * The Hono adapter parses the body of anything declaring `application/json` and
- * answers a failure with `text/plain` "Invalid JSON", before the request
- * reaches the transport, so nothing downstream can put it right. That is the
+ * A body that does not parse, answered with `text/plain` "Invalid JSON" before
+ * the request reaches the transport, cannot be put right downstream. That is the
  * same shape of failure as the 406 and the SSE frame: a caller that asked in
  * JSON, got a non-JSON answer, and has nothing to read it with. A JSON-RPC
  * parse error costs the same bytes and says the same thing in a form the client

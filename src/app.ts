@@ -1,4 +1,3 @@
-import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import {
     McpServer,
     OAuthError,
@@ -31,7 +30,6 @@ import { cappedTo, oauthRefusal, tiersFor, tokenRefusal } from './mcp/scopes.ts'
 import type { ServiceInstance } from './config/instances.ts';
 import type { WriteTier } from './core/permissions.ts';
 import { registerAllTools, type ToolContext } from './tools/register.ts';
-import { apiJsonBody } from './api/body.ts';
 import { registerApiRoutes } from './api/index.ts';
 import { WebhookEvents } from './core/webhookEvents.ts';
 import type { PlayHistory } from './core/playHistory.ts';
@@ -317,41 +315,23 @@ export function buildApp(opts: {
     const rejections = new LogLimiter();
 
     // The listener binds every interface because the container must be
-    // reachable across the LAN, so the SDK's localhost Host/Origin validation
-    // is not wanted. `host` is read for nothing else: a loopback name installs
-    // that validation, and `0.0.0.0` or `::` prints a plain-text warning to
-    // stderr that bypasses pino and names an option this app does not use.
-    // Any other value gets neither; the startup line below says the same thing
-    // in terms of `auth.allowed_hosts`.
+    // reachable across the LAN, so no localhost Host/Origin validation is
+    // installed; the startup line below says so in terms of
+    // `auth.allowed_hosts`.
     //
-    // `allowedHosts` is deliberately NOT passed to the adapter, even though it
-    // accepts one. The adapter installs its middleware when the app is
-    // constructed, which would freeze the value at build time, so pinning a
-    // hostname from the config UI would silently do nothing until a restart,
-    // and that is the one kind of security setting that must never appear to
-    // have applied when it has not.
-    //
-    // Validating here instead means the list is read from the runtime on every
-    // request, like the MCP tokens, and takes effect the moment it is saved.
-    const transport = createMcpHonoApp({ host: 'all-interfaces' });
+    // That list is read from the runtime on every request, like the MCP
+    // tokens, so pinning a hostname from the config UI takes effect the moment
+    // it is saved. This is the one kind of security setting that must never
+    // appear to have applied when it has not.
     if (runtime.config.auth.allowed_hosts.length === 0) {
         logger.info(
             'auth.allowed_hosts is empty, so any Host name is accepted. Pin the names you reach arr-mcp by to guard against DNS rebinding'
         );
     }
 
-    /**
-     * An outer app purely for ordering.
-     *
-     * The adapter installs its JSON body parser when it is constructed, so
-     * anything registered on the app it returns is already behind that parser,
-     * and a body it rejects never reaches a route of ours. Mounting it inside
-     * an app of our own is what puts `claimJsonBody` in front of it, which is
-     * the only position from which the refusal can be JSON. See `jsonBody.ts`.
-     */
     const app = new Hono();
     // First, ahead of `claimJsonBody` and therefore ahead of the Host
-    // allowlist and the token check below: both body parsers buffer the whole
+    // allowlist and the token check below: the body parser buffers the whole
     // request, so an unauthenticated peer could otherwise spend our memory.
     app.use(
         '*',
@@ -382,12 +362,9 @@ export function buildApp(opts: {
     );
     // The API answers its own malformed bodies in its own `{message}` shape, and a
     // webhook in plain text, since an *arr is not speaking JSON-RPC.
-    app.use('/api/*', apiJsonBody);
-    app.use('/webhooks/*', apiJsonBody);
     app.use('*', (c: Context, next: Next) =>
         c.req.path.startsWith('/api/') || c.req.path.startsWith('/webhooks/') ? next() : claimJsonBody(c, next)
     );
-    app.route('/', transport);
 
     // Ahead of the Host allowlist on purpose: the container probes
     // `localhost:${ARR_MCP_PORT}`, a name nobody pinning a proxy hostname
@@ -397,11 +374,10 @@ export function buildApp(opts: {
 
     /**
      * An empty list means "accept any Host", which is the right default for a
-     * LAN container reached by IP, and the reason the adapter's own option
-     * could not be used naively: it gates on `if (allowedHosts)`, and `[]` is
-     * truthy, so an empty array installed validation with an empty allow-list
-     * and rejected *every* request with 403. A container that rejects 100% of
-     * traffic looks healthy until someone uses it.
+     * LAN container reached by IP. It has to be tested by length: `[]` is
+     * truthy, and validating against an empty allow-list would reject *every*
+     * request with 403. A container that rejects 100% of traffic looks healthy
+     * until someone uses it.
      */
     app.use('*', async (c: Context, next) => {
         const allowed = runtime.config.auth.allowed_hosts;
@@ -608,10 +584,8 @@ export function buildApp(opts: {
         // a client asking for a stream. What the caller actually wanted is
         // decided on the way out, not by whether it guessed the header.
         const streaming = acceptsStream(c.req.raw);
-        // `?? undefined` because a body-less request is marked with null rather
-        // than left unset; that is what makes the adapter's own parser stand
-        // down. The transport must still see "no body", or a GET would be
-        // answered as a malformed request instead of as the wrong method.
+        // `?? undefined` so a body that is the JSON literal `null` counts as no
+        // parsed body, and the transport reads and refuses the request itself.
         const response = await handler.fetch(acceptingBoth(c.req.raw), {
             ...(authInfo === undefined ? {} : { authInfo }),
             parsedBody: c.get('parsedBody') ?? undefined

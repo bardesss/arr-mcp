@@ -1,16 +1,7 @@
 import { isJsonContentType } from '@modelcontextprotocol/server';
-import type { Context, Next } from 'hono';
+import type { Context } from 'hono';
 import type * as z from 'zod/v4';
 import { apiError } from './http.ts';
-
-/**
- * Keeps the MCP transport's parser off `/api` bodies, which it would refuse
- * in plain text. Parsing waits for `readObject`, after the key check.
- */
-export function apiJsonBody(c: Context, next: Next): Promise<void> {
-    if (isJsonContentType(c.req.header('content-type'))) c.set('parsedBody', null);
-    return next();
-}
 
 export async function readObject(c: Context): Promise<Record<string, unknown> | Response> {
     if (!isJsonContentType(c.req.header('content-type'))) return apiError(c, 415, 'Send the body as application/json.');

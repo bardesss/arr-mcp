@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
-    "@modelcontextprotocol/hono": "^2.0.2",
     "@modelcontextprotocol/server": "^2.6.0",
     "better-sqlite3": "^13.2.0",
     "hono": "^5.0.6",
