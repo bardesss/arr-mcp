@@ -114,7 +114,7 @@ export function resolveSecrets(config: Config, readers: SecretReaders = {}): Con
         if (value === undefined) continue;
         const type = key as ServiceId;
         services[key] = Array.isArray(value)
-            ? value.map(entry => resolveEntry(type, entry as Record<string, unknown>, read, problems))
+            ? value.map(entry => resolveEntry(type, entry, read, problems))
             : resolveEntry(type, value, read, problems);
     }
     if (problems.length > 0) throw new SecretSourceError(problems);

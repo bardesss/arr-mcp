@@ -30,12 +30,12 @@
     "docs:tool-map": "node scripts/tool-map.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/hono": "^2.0.2",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "better-sqlite3": "^13.2.0",
     "hono": "^4.13.28",
-    "jose": "^6.2.18",
+    "jose": "^6.3.1",
     "pino": "^10.4.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
@@ -43,11 +43,11 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^24.19.4",
-    "eslint": "^10.16.0",
-    "playwright": "^1.65.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "playwright": "^1.66.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
   }
 }
