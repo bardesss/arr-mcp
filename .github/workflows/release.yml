@@ -22,7 +22,7 @@ jobs:
       version: ${{ steps.rp.outputs.version }}
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
         id: rp
         with:
           # Without this, the action falls back to GITHUB_TOKEN and opens the
