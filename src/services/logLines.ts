@@ -48,6 +48,7 @@ type LogLine = {
     logger: string;
     message: string;
     exceptionType?: string | null | undefined;
+    cause?: string | undefined;
 };
 
 /** Takes lines newest first, and folds those differing only in a date-time into one row with a count. */
@@ -55,7 +56,9 @@ export function foldLogLines(lines: readonly LogLine[], id: string): LogEntry[] 
     const folded = new Map<string, LogEntry>();
     for (const line of lines) {
         const message = removeCredentials(line.message);
-        const key = `${line.level}\u0000${line.logger}\u0000${message.replace(LOG_DATE_TIME, '\u0000')}`;
+        const cause = removeCredentials(line.cause ?? '');
+        // The cause counts: one message with two causes is two problems.
+        const key = [line.level, line.logger, ...[message, cause].map(text => text.replace(LOG_DATE_TIME, '\u0000'))].join('\u0000');
         const seen = folded.get(key);
         if (seen !== undefined) {
             // Rows arrive newest first, so a later row only moves firstSeen back.
@@ -70,6 +73,7 @@ export function foldLogLines(lines: readonly LogLine[], id: string): LogEntry[] 
             // Log lines quote hosts, paths, release names and indexer errors.
             message: fenceText(message, { service: id, field: 'message' }),
             ...(line.exceptionType ? { exceptionType: fenceText(line.exceptionType, { service: id, field: 'exceptionType' }) } : {}),
+            ...(cause ? { cause: fenceText(cause, { service: id, field: 'cause' }) } : {}),
             count: 1,
             firstSeen: line.time,
             lastSeen: line.time

@@ -71,8 +71,30 @@ export async function arrFailedHealthChecks(http: ServiceHttp, id: string): Prom
 type RawLogPage = {
     pageSize?: number | null;
     totalRecords?: number | null;
-    records?: { time?: string; level?: string | null; logger?: string | null; message?: string | null; exceptionType?: string | null }[] | null;
+    records?: { time?: string; level?: string | null; logger?: string | null; message?: string | null; exception?: string | null; exceptionType?: string | null }[] | null;
 };
+
+/**
+ * The innermost exception as `Type: message`. .NET writes each inner exception
+ * on a line starting with `--->`, outermost first, and the stack frames after
+ * the last one. Left out when `message` already says it, which an *arr's often
+ * does because it ends with the outer exception's own message.
+ */
+function innerCause(message: string, exception: string): string | undefined {
+    const lines = exception.split(/\r?\n/);
+    const start = lines.findLastIndex(line => line.trimStart().startsWith('--->'));
+    if (start === -1) return undefined;
+    const frame = lines.findIndex((line, i) => i > start && /^\s*(?:at |--- )/.test(line));
+    const cause = lines
+        .slice(start, frame === -1 ? undefined : frame)
+        .join('\n')
+        .trim()
+        // An AggregateException numbers its causes and closes each with `<---`.
+        .replace(/^--->\s*(?:\(Inner Exception #\d+\)\s*)?/, '')
+        .replace(/<---$/, '');
+    const text = cause.replace(/^[\w.+`]+(?: \([^)]*\))?: /, '');
+    return message.includes(text) ? undefined : cause;
+}
 
 /**
  * Warnings and errors, newest first, lines differing only in a date-time folded
@@ -88,11 +110,12 @@ export async function arrRecentLogs(http: ServiceHttp, id: string): Promise<Rece
     );
     if (page.pageSize === 0) return { entries: [], read: 0, total: 0, logDbEnabled: false };
     const records = page.records ?? [];
-    const lines = records.flatMap(r =>
-        typeof r.time === 'string'
-            ? [{ time: r.time, level: r.level ?? 'warn', logger: r.logger ?? 'unknown', message: r.message ?? '', exceptionType: r.exceptionType }]
-            : []
-    );
+    const lines = records.flatMap(r => {
+        if (typeof r.time !== 'string') return [];
+        const message = r.message ?? '';
+        const cause = r.exception ? innerCause(message, r.exception) : undefined;
+        return [{ time: r.time, level: r.level ?? 'warn', logger: r.logger ?? 'unknown', message, exceptionType: r.exceptionType, cause }];
+    });
     return { entries: foldLogLines(lines, id), read: records.length, total: page.totalRecords ?? records.length };
 }
 

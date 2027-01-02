@@ -218,6 +218,16 @@ describe('NZBGet fixture anonymisers', () => {
         expect(JSON.stringify(output)).not.toMatch(/Real\.Release|\/downloads\//);
     });
 
+    it('keeps the types of inner exceptions in an arr log, and replaces their text', () => {
+        const exception = 'HttpRequestException: Aborted (real-host:443)\r\n ---> System.IO.IOException: real-host closed\r\n ---> System.Net.Sockets.SocketException (104): real-host reset\r\n   at Real.Frame()';
+        const output = anonymiseArrLog({ records: [{ level: 'error', logger: 'X', message: 'real-host', exception, exceptionType: 'HttpRequestException' }] }) as {
+            records: { exception: string }[];
+        };
+        expect(output.records[0]?.exception).toBe(
+            'HttpRequestException: Fixture message 1\n ---> System.IO.IOException: Fixture cause 1\n ---> System.Net.Sockets.SocketException: Fixture cause 1'
+        );
+    });
+
     it('replaces arr log text and stack traces, keeping identical lines identical', () => {
         const failure = {
             level: 'error',

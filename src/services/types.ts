@@ -99,6 +99,8 @@ export type LogEntry = {
     message: string;
     /** The type only: the service already appends the exception's message to `message`. */
     exceptionType?: string;
+    /** The innermost exception, when there is one and `message` does not already say it. */
+    cause?: string;
     /** Within the lines read, not the whole log. */
     count: number;
     /** Within the lines read, not the whole log. */

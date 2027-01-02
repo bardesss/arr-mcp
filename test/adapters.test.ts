@@ -273,6 +273,66 @@ describe('arr recent logs', () => {
         const { entries } = await logsOf(line);
         expect(entries[0]?.message).toContain(line);
     });
+
+    const failed = 'HTTP request failed: The request was aborted.';
+    const HTTP2 = "System.Net.Http.HttpProtocolException: The HTTP/2 server closed the connection. HTTP/2 error code 'COMPRESSION_ERROR' (0x9). (HttpProtocolError)";
+    const FRAMES = '   at System.Net.Http.Http2Connection.SendAsync()\n   --- End of inner exception stack trace ---\n   at NzbDrone.Common.Http.HttpClient.Execute()';
+    const wrapping = (...inner: string[]) => `System.Net.Http.HttpRequestException: The request was aborted.\n${inner.map(i => ` ---> ${i}\n`).join('')}${FRAMES}`;
+    const causesOf = async (...rows: { message?: string; exception?: string }[]) => {
+        const records = rows.map((row, i) => ({
+            time: `2026-11-05T05:${String(59 - i).padStart(2, '0')}:00Z`,
+            level: 'error',
+            logger: 'Cardigann',
+            message: failed,
+            exceptionType: 'System.Net.Http.HttpRequestException',
+            ...row
+        }));
+        return (await new RadarrAdapter(keyed(7878), serving({ '/api/v3/log': { records } })).getRecentLogs()).entries;
+    };
+
+    it('gives the inner exception as the cause, without its stack frames', async () => {
+        const [row] = await causesOf({ exception: wrapping(HTTP2) });
+        expect(row?.cause).toBe(`<<untrusted:radarr.cause>>${HTTP2}<</>>`);
+    });
+
+    it('reads an exception written with Windows line ends', async () => {
+        const [row] = await causesOf({ exception: wrapping(HTTP2).replaceAll('\n', '\r\n') });
+        expect(row?.cause).toBe(`<<untrusted:radarr.cause>>${HTTP2}<</>>`);
+    });
+
+    it('gives the innermost of several causes', async () => {
+        const [row] = await causesOf({ exception: wrapping('System.IO.IOException: Unable to read data.', 'System.Net.Sockets.SocketException (104): Connection reset by peer') });
+        expect(row?.cause).toContain('>>System.Net.Sockets.SocketException (104): Connection reset by peer<<');
+    });
+
+    it('drops the label and end mark an AggregateException puts around a cause', async () => {
+        const [row] = await causesOf({ exception: `System.AggregateException: One or more errors occurred.\n ---> (Inner Exception #0) ${HTTP2}<---\n` });
+        expect(row?.cause).toContain(`>>${HTTP2}<<`);
+    });
+
+    it('has no cause without an inner exception', async () => {
+        const [plain, none] = await causesOf({ exception: wrapping() }, { message: 'Another line' });
+        expect(plain).not.toHaveProperty('cause');
+        expect(none).not.toHaveProperty('cause');
+    });
+
+    it('leaves out a cause the message already gives', async () => {
+        const message = 'Unable to connect to indexer: Resource temporarily unavailable (indexer:443)';
+        const [row] = await causesOf({ message, exception: wrapping('System.Net.Sockets.SocketException (00000001, 11): Resource temporarily unavailable') });
+        expect(row).not.toHaveProperty('cause');
+    });
+
+    it('keeps the same message apart when the cause differs, and folds it when only a date-time in it does', async () => {
+        const at = (time: string) => ({ exception: wrapping(`System.Exception: Blocked until ${time}`) });
+        expect(await causesOf({ exception: wrapping(HTTP2) }, { exception: wrapping('System.IO.IOException: Broken pipe') })).toHaveLength(2);
+        expect(await causesOf(at('2026-11-05 05:05:01'), at('2026-11-05 05:55:01'))).toHaveLength(1);
+    });
+
+    it('removes a credential from the cause', async () => {
+        const [row] = await causesOf({ exception: wrapping('System.Exception: GET /api?apikey=secret123&t=search failed') });
+        expect(row?.cause).toContain('apikey=(removed)&t=search');
+        expect(JSON.stringify(row)).not.toContain('secret123');
+    });
 });
 
 describe('Prowlarr recent logs', () => {
@@ -287,6 +347,7 @@ describe('Prowlarr recent logs', () => {
         expect(new URL(asked).pathname).toBe('/api/v1/log');
         expect(new URL(asked).searchParams.get('level')).toBe('warn');
         expect(entries.every(l => l.service === 'prowlarr' && l.message.startsWith('<<'))).toBe(true);
+        expect(entries.filter(l => l.cause?.includes('>>System.Net.Sockets.SocketException: Fixture cause')).length).toBeGreaterThan(0);
         expect([read, total]).toEqual([page.records.length, page.totalRecords]);
     });
 });
