@@ -39,6 +39,11 @@ describe('parseVersion', () => {
         expect(parseVersion('unknown')).toBeUndefined();
         expect(parseVersion('')).toBeUndefined();
     });
+
+    it('does not read the commit hash of a development build as a version', () => {
+        expect(parseVersion('development-1f0238c')).toBeUndefined();
+        expect(parseVersion('develop-0f1238c')).toBeUndefined();
+    });
 });
 
 describe('compareVersions', () => {
@@ -121,6 +126,13 @@ describe('assertVersionSupported', () => {
         // an old version, and refusing to talk to it would be worse than the
         // uncertainty. The adapter's own reads will fail loudly if it is wrong.
         expect(() => assertVersionSupported('bazarr', 'nightly')).not.toThrow();
+    });
+
+    it.each([
+        ['maintainerr', 'development-1f0238c'],
+        ['seerr', 'develop-0f1238c']
+    ] as const)('accepts a %s development build whatever its commit hash (%s)', (service, version) => {
+        expect(() => assertVersionSupported(service, version)).not.toThrow();
     });
 
     it('has a floor for every service', () => {

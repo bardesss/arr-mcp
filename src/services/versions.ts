@@ -108,9 +108,13 @@ export const MINIMUM_VERSIONS: Record<ServiceId, string> = {
     tdarr: '2.86.01'
 };
 
-/** Digits only; a build suffix such as Transmission's "(838877323f)" is dropped. */
+/**
+ * Digits only; a build suffix such as Transmission's "(838877323f)" is dropped.
+ * Only the start counts: Maintainerr and Seerr name a development build after
+ * its commit ("development-1f0238c"), and a digit in that hash is no version.
+ */
 export function parseVersion(raw: string): number[] | undefined {
-    const match = /(\d+(?:\.\d+)*)/.exec(raw.trim().replace(/^v/i, ''));
+    const match = /^(\d+(?:\.\d+)*)/.exec(raw.trim().replace(/^v/i, ''));
     if (match?.[1] === undefined) return undefined;
     return match[1].split('.').map(Number);
 }
