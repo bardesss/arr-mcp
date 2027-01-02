@@ -436,8 +436,8 @@ export function anonymiseArrHealth(body: unknown): unknown {
  * release or a path, so each is replaced. Identical lines get the same text,
  * because folding them is what the fixture is for. Ids, times and
  * `totalRecords` are synthetic, so nothing says how long the log is or when it
- * ran. `level`, `logger` and `exceptionType` stay: the service's own
- * vocabulary.
+ * ran. `level`, `logger`, `exceptionType` and the types of inner exceptions
+ * stay: the service's own vocabulary.
  */
 export function anonymiseArrLog(body: unknown): unknown {
     if (!isFixtureRow(body) || !Array.isArray(body.records)) return body;
@@ -452,13 +452,15 @@ export function anonymiseArrLog(body: unknown): unknown {
             const n = seen.get(key) ?? seen.size + 1;
             seen.set(key, n);
             const text = `Fixture message ${n}`;
+            const inner = typeof row.exception === 'string' ? row.exception.matchAll(/^ *---> ([\w.+`]*(?:Exception|Error))(?=:| \()/gm) : [];
+            const causes = [...inner].map(match => `\n ---> ${match[1]}: Fixture cause ${n}`).join('');
             return {
                 ...row,
                 id: records.length - index,
                 // Newest first, as the service sorted them.
                 time: new Date(1_700_000_000_000 - 60_000 * index).toISOString().replace('.000Z', 'Z'),
                 message: text,
-                ...(typeof row.exception === 'string' ? { exception: `${String(row.exceptionType ?? 'Exception')}: ${text}` } : {})
+                ...(typeof row.exception === 'string' ? { exception: `${String(row.exceptionType ?? 'Exception')}: ${text}${causes}` } : {})
             };
         })
     };

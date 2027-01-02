@@ -882,11 +882,8 @@ const ENDPOINTS: Record<ServiceId, Endpoint[]> = {
         { name: 'history', path: '/api/v1/history?pageSize=20', anonymise: body => indexerScrubber.history(body) },
         { name: 'command', path: '/api/v1/command' },
         {
-            // Every level, unlike the Radarr, Sonarr and Lidarr entries: the
-            // adapter asks for warnings and worse, but a healthy Prowlarr has
-            // none, and an empty list records no shape.
             name: 'log',
-            path: '/api/v1/log?page=1&pageSize=20&sortKey=time&sortDirection=descending',
+            path: '/api/v1/log?page=1&pageSize=20&sortKey=time&sortDirection=descending&level=warn',
             anonymise: anonymiseArrLog
         },
         // Deliberately a query nothing will match well: this is captured for

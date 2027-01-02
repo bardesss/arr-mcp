@@ -7,142 +7,156 @@
   "records": [
     {
       "time": "2023-11-14T22:13:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
+      "exception": "NzbDrone.Common.Http.HttpException: Fixture message 1",
+      "exceptionType": "NzbDrone.Common.Http.HttpException",
+      "level": "warn",
+      "logger": "Cardigann",
       "message": "Fixture message 1",
       "id": 20
     },
     {
       "time": "2023-11-14T22:12:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
+      "level": "warn",
+      "logger": "Cardigann",
       "message": "Fixture message 2",
       "id": 19
     },
     {
       "time": "2023-11-14T22:11:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
+      "level": "warn",
+      "logger": "Cardigann",
       "message": "Fixture message 3",
       "id": 18
     },
     {
       "time": "2023-11-14T22:10:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
+      "level": "warn",
+      "logger": "Cardigann",
       "message": "Fixture message 4",
       "id": 17
     },
     {
       "time": "2023-11-14T22:09:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 5",
+      "exception": "NzbDrone.Common.Http.HttpException: Fixture message 1",
+      "exceptionType": "NzbDrone.Common.Http.HttpException",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 1",
       "id": 16
     },
     {
       "time": "2023-11-14T22:08:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 6",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 2",
       "id": 15
     },
     {
       "time": "2023-11-14T22:07:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 1",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 5",
       "id": 14
     },
     {
       "time": "2023-11-14T22:06:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 2",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 6",
       "id": 13
     },
     {
       "time": "2023-11-14T22:05:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 4",
+      "exception": "NzbDrone.Common.Http.HttpException: Fixture message 1",
+      "exceptionType": "NzbDrone.Common.Http.HttpException",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 1",
       "id": 12
     },
     {
       "time": "2023-11-14T22:04:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 3",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 2",
       "id": 11
     },
     {
       "time": "2023-11-14T22:03:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 6",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 7",
       "id": 10
     },
     {
       "time": "2023-11-14T22:02:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 5",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 8",
       "id": 9
     },
     {
       "time": "2023-11-14T22:01:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 7",
+      "exception": "NzbDrone.Common.Http.HttpException: Fixture message 1",
+      "exceptionType": "NzbDrone.Common.Http.HttpException",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 1",
       "id": 8
     },
     {
       "time": "2023-11-14T22:00:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 8",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 2",
       "id": 7
     },
     {
       "time": "2023-11-14T21:59:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
+      "level": "warn",
+      "logger": "Cardigann",
       "message": "Fixture message 9",
       "id": 6
     },
     {
       "time": "2023-11-14T21:58:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
+      "level": "warn",
+      "logger": "Cardigann",
       "message": "Fixture message 10",
       "id": 5
     },
     {
       "time": "2023-11-14T21:57:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 2",
+      "exception": "System.Net.Http.HttpRequestException: Fixture message 11\n ---> System.Net.Sockets.SocketException: Fixture cause 11",
+      "exceptionType": "System.Net.Http.HttpRequestException",
+      "level": "warn",
+      "logger": "Newznab",
+      "message": "Fixture message 11",
       "id": 4
     },
     {
       "time": "2023-11-14T21:56:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 1",
+      "exception": "System.Net.Http.HttpRequestException: Fixture message 12\n ---> System.Net.Sockets.SocketException: Fixture cause 12",
+      "exceptionType": "System.Net.Http.HttpRequestException",
+      "level": "error",
+      "logger": "CommandExecutor",
+      "message": "Fixture message 12",
       "id": 3
     },
     {
       "time": "2023-11-14T21:55:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 6",
+      "exception": "NzbDrone.Core.Indexers.Exceptions.IndexerException: Fixture message 13",
+      "exceptionType": "NzbDrone.Core.Indexers.Exceptions.IndexerException",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 13",
       "id": 2
     },
     {
       "time": "2023-11-14T21:54:20Z",
-      "level": "info",
-      "logger": "ReleaseSearchService",
-      "message": "Fixture message 5",
+      "level": "warn",
+      "logger": "Cardigann",
+      "message": "Fixture message 14",
       "id": 1
     }
   ]

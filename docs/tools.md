@@ -1255,8 +1255,10 @@ unavailable"); the log line says *why* ("Name does not resolve
 
 The last 50 warning-or-worse lines are read per instance, and lines that differ
 only in a date-time are folded into one row: `level`, `logger`, `message`,
-`exceptionType`, `count`, `firstSeen` and `lastSeen`. `message` is the newest
-line as written. Hosts, ports, IP addresses and other numbers stay in the comparison, so
+`exceptionType`, `cause`, `count`, `firstSeen` and `lastSeen`. `message` is the newest
+line as written. `cause` is the innermost exception behind an *arr's error, without
+the stack trace; it is left out when there is none or `message` already says it, and
+the same message with another cause is its own row. Hosts, ports, IP addresses and other numbers stay in the comparison, so
 `server1:8080` and `server2:8080` stay apart. `logs` is an envelope with its own
 `limit` budget. A log that cannot be read marks the instance `degraded`.
 

@@ -634,12 +634,10 @@ const CONTRACTS: Record<string, ServiceContract> = {
                 fields: ['id', 'name', 'commandName', 'status', 'queued', 'started', 'ended']
             },
             {
-                // Captured at every level, since this Prowlarr had no warnings,
-                // so no row here carries the `exceptionType` the adapter also reads.
                 path: '/api/v1/log',
                 method: 'get',
                 fixture: 'test/fixtures/prowlarr/log.json',
-                fields: ['totalRecords', 'records.time', 'records.level', 'records.logger', 'records.message']
+                fields: ['totalRecords', 'records.time', 'records.level', 'records.logger', 'records.message', 'records.exception', 'records.exceptionType']
             }
             // No `search` entry: the capture used a deliberately unmatchable
             // query, so no release shape was recorded. Publishing real release
