@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.16.0](https://github.com/bardesss/arr-mcp/compare/v2.15.0...v2.16.0) (2027-01-02)
+
+
+### Features
+
+* show the inner cause of an error in get_stack_health logs ([#869](https://github.com/bardesss/arr-mcp/issues/869)) ([95bfa1b](https://github.com/bardesss/arr-mcp/commit/95bfa1beb72996d924410552f4efd45bb22f96d2)), refs [#865](https://github.com/bardesss/arr-mcp/issues/865)
+
+
+### Bug Fixes
+
+* stop reading a development build's commit hash as its version ([#867](https://github.com/bardesss/arr-mcp/issues/867)) ([6015175](https://github.com/bardesss/arr-mcp/commit/6015175851e6055665f199228a4953e3b90ddd8c)), refs [#866](https://github.com/bardesss/arr-mcp/issues/866)
+
 ## [2.15.0](https://github.com/bardesss/arr-mcp/compare/v2.14.1...v2.15.0) (2027-01-01)
 
 
